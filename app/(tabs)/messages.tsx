@@ -103,9 +103,9 @@ export default function MessagesScreen() {
       if (item.group || !blockedUserIds.length) {
         return false;
       }
-      const participants = conversations[item.id] ?? [];
+      const participants = item.participantUserIds ?? item.participantIds ??
+        (conversations[item.id] ?? []).map((message) => message.authorId);
       const others = participants
-        .map((message) => message.authorId)
         .filter((authorId) => authorId && authorId !== currentUserId);
       return others.length > 0 && others.every((authorId) => blockedUserIds.includes(authorId));
     },

@@ -197,16 +197,18 @@ function OnboardingGate({ children }: { children: React.ReactNode }) {
   const searchParams = useGlobalSearchParams();
   const router = useRouter();
   const isResetRoute = segments[0] === '(auth)' && segments[1] === 'reset';
+  const isSettingsRoute = segments[0] === 'settings';
+  const onboardingDismissed = Boolean(state.users?.[state.currentUserId]?.onboardingDismissed);
 
   React.useEffect(() => {
-    if (loading || hydrating || refreshing || refreshError || !session || isResetRoute) {
+    if (loading || hydrating || refreshing || refreshError || !session || isResetRoute || isSettingsRoute) {
       return;
     }
     const rootSegment = segments[0];
     const childSegment = segments[1];
     const inOnboarding = rootSegment === '(onboarding)';
     const needsOnboarding =
-      derived.canManageOnboardingAny && !derived.onboardingComplete;
+      derived.canManageOnboardingAny && !derived.onboardingComplete && !onboardingDismissed;
     const isJoinRoute = inOnboarding && childSegment === 'join';
     const nextRoute = '/(onboarding)/setup';
     const fromOnboardingRaw = searchParams.fromOnboarding;
@@ -234,6 +236,8 @@ function OnboardingGate({ children }: { children: React.ReactNode }) {
     refreshError,
     session,
     isResetRoute,
+    isSettingsRoute,
+    onboardingDismissed,
     segments,
     router,
     derived.canManageOnboardingAny,
@@ -241,7 +245,7 @@ function OnboardingGate({ children }: { children: React.ReactNode }) {
     searchParams.fromOnboarding,
   ]);
 
-  if (session && refreshError && !state.currentStableId && !isResetRoute) {
+  if (session && refreshError && !state.currentStableId && !isResetRoute && !isSettingsRoute) {
     return (
       <View style={errorStyles.container}>
         <Text style={errorStyles.title}>Kunde inte hämta stallet</Text>
@@ -259,7 +263,7 @@ function OnboardingGate({ children }: { children: React.ReactNode }) {
     );
   }
 
-  const waitingForStable = Boolean(session && hydrating && !state.currentUserId && !isResetRoute);
+  const waitingForStable = Boolean(session && hydrating && !state.currentUserId && !isResetRoute && !isSettingsRoute);
   return (
     <View style={{ flex: 1 }}>
       <View style={{ flex: 1 }} pointerEvents={waitingForStable ? 'none' : 'auto'}>{children}</View>

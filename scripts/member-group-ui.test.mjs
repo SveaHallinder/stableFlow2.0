@@ -196,6 +196,34 @@ test('custom chat exposes group information and removes the composer when partic
   find(tree, 'Till chattar').props.onPress(); assert.equal(f.routes.at(-1), '/messages');
 });
 
+test('blocked private direct links explain the block and expose no composer', () => {
+  for (const [metadata, history] of [
+    [{ participantUserIds: ['me', 'blocked'] }, []],
+    [{ participantUserIds: ['me', 'blocked'] }, [{ id: 'own', authorId: 'me', text: 'Eget' }]],
+    [{ participantIds: ['me', 'blocked'] }, []],
+    [{}, [{ id: 'peer', authorId: 'blocked', text: 'Dolt' }]],
+  ]) {
+    const f = fixture({ screen: 'chat' });
+    f.state.messages = [{ id: 'group', title: 'Blockerad medlem', group: false, chatKind: 'direct', ...metadata }];
+    f.state.conversations.group = history;
+    const tree = f.render();
+    assert.equal(find(tree, 'Meddelande'), undefined);
+    assert.equal(find(tree, 'Skicka meddelande'), undefined);
+    assert.ok(all(tree).some(node => node.props?.children?.includes('Du har blockerat den här användaren')));
+    assert.ok(find(tree, 'Till chattar'));
+  }
+});
+
+test('unblocked direct metadata and stable/custom groups keep their composers', () => {
+  for (const chatKind of ['direct', 'stable', 'custom']) {
+    const f = fixture({ screen: 'chat' });
+    Object.assign(f.state.messages[0], { chatKind, group: chatKind !== 'direct', participantUserIds: ['me', chatKind === 'direct' ? 'a' : 'blocked'] });
+    f.state.conversations.group = [{ id: 'hidden', authorId: 'blocked', text: 'Dolt' }];
+    assert.ok(find(f.render(), 'Meddelande'));
+    assert.ok(find(f.render(), 'Skicka meddelande'));
+  }
+});
+
 test('authoritative last-active-member failure offers a separate delete confirmation even when the roster still has inactive participants', async () => {
   const f = fixture();
   delete f.state.users.a; delete f.state.users.b;

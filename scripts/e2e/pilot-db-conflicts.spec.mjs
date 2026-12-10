@@ -145,6 +145,11 @@ for (const width of [390, 1280]) {
         return route.fulfill({ status: 409, json: { code: '23514', message: '[last owner] Stallet måste ha minst en ägare. Utse en ny ägare först.' } });
       });
       await page.goto(`/members/${memberId}?stableId=${stableId}`);
+      page.once('dialog', async dialog => {
+        expect(dialog.type()).toBe('confirm');
+        expect(dialog.message()).toBe('Ta bort medlem?\n\nMedlemmen förlorar åtkomst till stallet.');
+        await dialog.accept();
+      });
       await page.getByRole('button', { name: 'Ta bort från stallet', exact: true }).click();
       await expect(page.getByRole('alert').filter({ hasText: /minst en ägare.*ny ägare/i })).toBeVisible();
       await expect(page.getByText(memberName, { exact: true }).first()).toBeVisible();

@@ -57,6 +57,7 @@ export default {
     '**/invite-acceptance.spec.mjs',
     '**/invite-receipt.spec.mjs',
     '**/member-navigation-quality.spec.mjs',
+    '**/onboarding-exit-quality.spec.mjs',
     '**/paddock-horse-ids.spec.mjs',
     '**/paddock-save-failure.spec.mjs',
     '**/pilot-db-conflicts.spec.mjs',

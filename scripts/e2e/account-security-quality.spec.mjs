@@ -108,6 +108,10 @@ async function boot(page, { rejectUpdate = false } = {}) {
   await page.goto('/settings');
   await page.getByText('Konto', { exact: true }).click();
   await expect(visibleText(page, user.email)).toBeVisible();
+  // Auth email renders before the stable/profile hydration and deletion receipt
+  // settle. Their SDK session reads must finish before the action-only fault.
+  await expect(page.getByPlaceholder('Ditt namn', { exact: true })).toHaveValue(profile.full_name);
+  await expect(visibleText(page, 'Inget tidigare avslut har verifierats. Ägarvalet sparas före första raderingsanropet.')).toBeVisible();
   return controls;
 }
 

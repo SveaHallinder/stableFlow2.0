@@ -61,6 +61,11 @@ export default function ChatScreen() {
   const handleBack = () => { if (router.canGoBack()) router.back(); else router.replace('/messages'); };
 
   const conversationMessages = state.conversations[conversationId];
+  const participants = conversationPreview?.participantUserIds ?? conversationPreview?.participantIds
+    ?? (conversationMessages ?? []).map(message => message.authorId);
+  const otherParticipantIds = participants.filter(id => id && id !== state.currentUserId);
+  const isBlockedPrivateConversation = !isGroup && otherParticipantIds.length > 0
+    && otherParticipantIds.every(id => state.blockedUserIds.includes(id));
   const messages = React.useMemo(
     () =>
       (conversationMessages ?? []).filter(
@@ -71,9 +76,27 @@ export default function ChatScreen() {
   const [composerText, setComposerText] = React.useState('');
   const [sending, setSending] = React.useState(false);
   const [sendError, setSendError] = React.useState<string | null>(null);
-  const sendingRef = React.useRef(false);
+  const sendingRef = React.useRef<object | null>(null);
   const requestIdRef = React.useRef<string | null>(null);
   const attemptedTextRef = React.useRef('');
+  const sendIdentity = `${user?.id ?? ''}:${state.sessionUserId ?? ''}:${state.currentUserId}:${state.currentStableId}:${conversationId}`;
+  const sendScopeRef = React.useRef({ identity: sendIdentity, epoch: 0 });
+  if (sendScopeRef.current.identity !== sendIdentity) {
+    sendScopeRef.current = { identity: sendIdentity, epoch: sendScopeRef.current.epoch + 1 };
+  }
+  const sendEpoch = sendScopeRef.current.epoch;
+  React.useEffect(() => {
+    setComposerText('');
+    setSending(false);
+    setSendError(null);
+    sendingRef.current = null;
+    requestIdRef.current = null;
+    attemptedTextRef.current = '';
+  }, [sendIdentity]);
+  React.useEffect(() => () => {
+    sendScopeRef.current.epoch += 1;
+    sendingRef.current = null;
+  }, []);
   const toast = useToast();
   const scrollViewRef = React.useRef<ScrollView>(null);
 
@@ -101,7 +124,7 @@ export default function ChatScreen() {
     readScopeRef.current = { identity, epoch: readScopeRef.current.epoch + 1 };
   }
   const readReady = Boolean(conversationPreview?.readMessageIds && conversationPreview.unreadMessageIds)
-    && user?.id === state.sessionUserId && user?.id === state.currentUserId && !groupInfoOpen;
+    && user?.id === state.sessionUserId && user?.id === state.currentUserId && !groupInfoOpen && !isBlockedPrivateConversation;
   const unreadIds = React.useMemo(() => readReady && conversationPreview
     ? chatUnreadIds(conversationPreview, conversationMessages ?? [], state.currentUserId, state.blockedUserIds) : [],
   [readReady, conversationPreview, conversationMessages, state.currentUserId, state.blockedUserIds]);
@@ -251,10 +274,12 @@ export default function ChatScreen() {
 
   const handleSend = async () => {
     const trimmed = composerText.trim();
-    if (!conversationId || !trimmed || sendingRef.current) {
+    if (sendScopeRef.current.epoch !== sendEpoch || !conversationId || !trimmed || sendingRef.current) {
       return;
     }
-    sendingRef.current = true;
+    const attempt = {};
+    const sameScope = () => sendScopeRef.current.epoch === sendEpoch;
+    sendingRef.current = attempt;
     setSending(true);
     setSendError(null);
     if (attemptedTextRef.current !== trimmed) requestIdRef.current = null;
@@ -262,6 +287,7 @@ export default function ChatScreen() {
     attemptedTextRef.current = trimmed;
     try {
       const result = await sendConversationMessage(conversationId, trimmed, requestIdRef.current);
+      if (!sameScope()) return;
       if (result.success) {
         setComposerText('');
         requestIdRef.current = null;
@@ -270,8 +296,10 @@ export default function ChatScreen() {
         toast.showToast(result.reason, 'error');
       }
     } finally {
-      sendingRef.current = false;
-      setSending(false);
+      if (sendingRef.current === attempt && sameScope()) {
+        sendingRef.current = null;
+        setSending(false);
+      }
     }
   };
 
@@ -289,15 +317,17 @@ export default function ChatScreen() {
     );
   };
 
-  if (!conversationId || !customAccess || (!hydrating && !conversationPreview)) {
+  if (!conversationId || !customAccess || isBlockedPrivateConversation || (!hydrating && !conversationPreview)) {
     return (
       <LinearGradient colors={theme.gradients.background} style={styles.background}>
         <SafeAreaView style={styles.safeArea}>
           <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }}>
             <Text style={{ fontSize: 16, fontWeight: '600', color: palette.primaryText, marginBottom: 8 }}>
-              {conversationId ? 'Konversationen är inte tillgänglig' : 'Konversationen kunde inte hittas'}
+              {isBlockedPrivateConversation ? 'Du har blockerat den här användaren' : conversationId ? 'Konversationen är inte tillgänglig' : 'Konversationen kunde inte hittas'}
             </Text>
-            <Text style={styles.emptyText}>Du kan ha lämnat eller tagits bort från gruppen. Öppna chattlistan för aktuella konversationer.</Text>
+            <Text style={styles.emptyText}>{isBlockedPrivateConversation
+              ? 'Häv blockeringen via medlemmens profil för att chatta.'
+              : 'Du kan ha lämnat eller tagits bort från gruppen. Öppna chattlistan för aktuella konversationer.'}</Text>
             <TouchableOpacity accessibilityRole="button" accessibilityLabel="Till chattar" onPress={() => router.replace('/messages')} style={{ paddingVertical: 10, paddingHorizontal: 20, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.border, borderRadius: 999 }}>
               <Text style={{ color: palette.primaryText, fontWeight: '600', fontSize: 14 }}>Till chattar</Text>
             </TouchableOpacity>

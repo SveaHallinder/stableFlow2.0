@@ -20,6 +20,7 @@ import { useAppData } from '@/context/AppDataContext';
 import { useToast } from '@/components/ToastProvider';
 import { radius, space } from '@/design/tokens';
 import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
+import { confirmAction } from '@/lib/confirm';
 import { roleLabels, roleOrder, accessLabels } from '@/lib/roleLabels';
 import type { ActionResult, AssignmentSlot, DefaultPass, WeekdayIndex } from '@/context/AppDataContext';
 
@@ -53,21 +54,28 @@ export default function MemberProfileScreen() {
   const [memberSaving, setMemberSaving] = React.useState(false);
   const memberSavingRef = React.useRef(false);
   const [memberError, setMemberError] = React.useState<string | null>(null);
+  const memberScopeRef = React.useRef<object | null>(null);
+  const confirmingRemovalRef = React.useRef<object | null>(null);
+  const startingChatRef = React.useRef(false);
+  const [startingChat, setStartingChat] = React.useState(false);
   const runMemberChange = React.useCallback(async (operation: () => Promise<ActionResult<unknown>>) => {
     if (memberSavingRef.current) return false;
+    const scope = memberScopeRef.current;
+    if (!scope) return false;
     memberSavingRef.current = true;
     setMemberSaving(true);
     setMemberError(null);
     try {
       const result = await operation();
+      if (memberScopeRef.current !== scope) return false;
       if (!result.success) setMemberError(result.reason);
       return result.success;
     } catch {
+      if (memberScopeRef.current !== scope) return false;
       setMemberError('Medlemsändringen kunde inte sparas. Försök igen.');
       return false;
     } finally {
-      memberSavingRef.current = false;
-      setMemberSaving(false);
+      if (memberScopeRef.current === scope) { memberSavingRef.current = false; setMemberSaving(false); }
     }
   }, []);
   const { id: rawId, stableId: rawStableId } = useLocalSearchParams<{
@@ -79,6 +87,22 @@ export default function MemberProfileScreen() {
   const stableId = selectedStableId ?? state.currentStableId;
   const member = memberId ? state.users[memberId] : undefined;
   const stable = state.stables.find((item) => item.id === stableId);
+  const isSelf = member?.id === state.currentUserId;
+  const memberScope = React.useMemo(
+    () => ({ memberId, stableId, currentStableId: state.currentStableId, currentUserId: state.currentUserId, sessionUserId: state.sessionUserId }),
+    [memberId, stableId, state.currentStableId, state.currentUserId, state.sessionUserId],
+  );
+  memberScopeRef.current = memberScope;
+  React.useEffect(() => {
+    memberScopeRef.current = memberScope;
+    memberSavingRef.current = false;
+    startingChatRef.current = false;
+    confirmingRemovalRef.current = null;
+    setMemberSaving(false);
+    setStartingChat(false);
+    setMemberError(null);
+    return () => { if (memberScopeRef.current === memberScope) memberScopeRef.current = null; };
+  }, [memberScope]);
   const dialNumber = member?.phone?.replace(/[^\d+]/g, '') ?? '';
   const phoneUrl = /^\+?\d{3,}$/.test(dialNumber) ? `tel:${dialNumber}` : undefined;
 
@@ -155,17 +179,27 @@ export default function MemberProfileScreen() {
   );
 
   const handleMessage = React.useCallback(async () => {
-    if (!member) return;
-    const result = await actions.createPrivateConversation(member.id);
-    if (result.success && result.data) {
-      router.push({
-        pathname: '/chat/[id]',
-        params: { id: result.data, name: member.name },
-      });
-    } else {
-      toast.showToast(!result.success ? result.reason : 'Kunde inte starta chatt.', 'error');
+    if (!member || isSelf || startingChatRef.current) return;
+    const scope = memberScopeRef.current;
+    if (!scope) return;
+    startingChatRef.current = true;
+    setStartingChat(true);
+    try {
+      const result = await actions.createPrivateConversation(member.id);
+      if (memberScopeRef.current !== scope) return;
+      if (result.success && result.data) {
+        router.push({ pathname: '/chat/[id]', params: { id: result.data, name: member.name } });
+      } else {
+        toast.showToast(!result.success ? result.reason : 'Kunde inte starta chatt.', 'error');
+      }
+    } catch (error) {
+      if (memberScopeRef.current !== scope) return;
+      console.warn('[member chat] Kunde inte öppna chatten', error instanceof Error ? error.name : 'Unknown');
+      toast.showToast('Chatten kunde inte öppnas. Försök igen.', 'error');
+    } finally {
+      if (memberScopeRef.current === scope) { startingChatRef.current = false; setStartingChat(false); }
     }
-  }, [actions, member, router, toast]);
+  }, [actions, isSelf, member, router, toast]);
 
   const handleCall = React.useCallback(async () => {
     if (!phoneUrl) {
@@ -180,22 +214,27 @@ export default function MemberProfileScreen() {
     }
   }, [phoneUrl, toast]);
 
-  const isSelf = member?.id === state.currentUserId;
   const isBlocked = member ? state.blockedUserIds.includes(member.id) : false;
   const handleToggleBlock = React.useCallback(async () => {
-    if (!member) return;
-    const result = isBlocked
-      ? await actions.unblockUser(member.id)
-      : await actions.blockUser(member.id);
-    if (result.success) {
+    if (!member || memberSavingRef.current) return;
+    const scope = memberScopeRef.current;
+    if (!scope) return;
+    let reason = 'Kunde inte ändra blockeringen. Försök igen.';
+    const changed = await runMemberChange(async () => {
+      const result = isBlocked ? await actions.unblockUser(member.id) : await actions.blockUser(member.id);
+      if (!result.success) reason = result.reason;
+      return result;
+    });
+    if (memberScopeRef.current !== scope) return;
+    if (changed) {
       toast.showToast(
         isBlocked ? 'Blockeringen är hävd.' : `${member.name} är blockerad.`,
         'success',
       );
     } else {
-      toast.showToast(result.reason, 'error');
+      toast.showToast(reason, 'error');
     }
-  }, [actions, isBlocked, member, toast]);
+  }, [actions, isBlocked, member, runMemberChange, toast]);
 
   const handleRoleCycle = React.useCallback(() => {
     if (!member || !membership || !canManageMembers) {
@@ -207,14 +246,24 @@ export default function MemberProfileScreen() {
   }, [actions, canManageMembers, member, membership, stableId, runMemberChange]);
 
   const handleRemoveMember = React.useCallback(async () => {
-    if (!member) {
-      return;
+    const scope = memberScopeRef.current;
+    if (!scope || !member || isSelf || !canManageMembers || confirmingRemovalRef.current === scope) return;
+    confirmingRemovalRef.current = scope;
+    try {
+      const confirmed = await confirmAction({
+        title: 'Ta bort medlem?', message: 'Medlemmen förlorar åtkomst till stallet.',
+        confirmLabel: 'Ta bort', destructive: true,
+      });
+      if (!confirmed || memberScopeRef.current !== scope) return;
+      if (await runMemberChange(() => actions.removeMemberFromStable(member.id, stableId))) {
+        if (memberScopeRef.current !== scope) return;
+        toast.showToast('Medlem borttagen.', 'success');
+        handleBack();
+      }
+    } finally {
+      if (confirmingRemovalRef.current === scope) confirmingRemovalRef.current = null;
     }
-    if (await runMemberChange(() => actions.removeMemberFromStable(member.id, stableId))) {
-      toast.showToast('Medlem borttagen.', 'success');
-      handleBack();
-    }
-  }, [actions, handleBack, member, stableId, toast, runMemberChange]);
+  }, [actions, canManageMembers, handleBack, isSelf, member, stableId, toast, runMemberChange]);
 
   const wrapDesktop = (content: React.ReactNode) => {
     if (!isDesktopWeb) {
@@ -279,16 +328,20 @@ export default function MemberProfileScreen() {
           <Feather name="phone-call" size={16} color={palette.primaryText} />
           <Text style={styles.primaryActionLabel}>{phoneUrl ? 'Ring' : 'Nummer saknas'}</Text>
         </TouchableOpacity>
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Chatta med ${member.name}`} style={styles.secondaryActionButton} onPress={handleMessage} activeOpacity={0.85}>
-          <Feather name="message-circle" size={16} color={palette.primary} />
-          <Text style={styles.secondaryActionLabel}>Chatta</Text>
-        </TouchableOpacity>
+        {!isSelf ? (
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Chatta med ${member.name}`} accessibilityState={{ disabled: startingChat || isBlocked, busy: startingChat }} disabled={startingChat || isBlocked} style={[styles.secondaryActionButton, isBlocked && styles.unavailableAction]} onPress={handleMessage} activeOpacity={0.85}>
+            <Feather name="message-circle" size={16} color={palette.primary} />
+            <Text style={styles.secondaryActionLabel}>{startingChat ? 'Öppnar…' : isBlocked ? 'Blockerad' : 'Chatta'}</Text>
+          </TouchableOpacity>
+        ) : null}
         {!isSelf ? (
           <TouchableOpacity
             style={styles.blockActionButton}
             onPress={handleToggleBlock}
             activeOpacity={0.85}
             accessibilityRole="button"
+            disabled={memberSaving}
+            accessibilityState={{ disabled: memberSaving, busy: memberSaving }}
             accessibilityLabel={isBlocked ? 'Avblockera användare' : 'Blockera användare'}
           >
             <Feather

@@ -51,6 +51,12 @@ export default function AccountSettingsScreen() {
   const [profileError, setProfileError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
+    savingProfileRef.current = false;
+    setSavingProfile(false);
+    setProfileError(null);
+  }, [user?.id]);
+
+  React.useEffect(() => {
     if (draftUserIdRef.current !== currentUser?.id) {
       draftUserIdRef.current = currentUser?.id;
       dirtyProfileRef.current.clear();
@@ -68,19 +74,24 @@ export default function AccountSettingsScreen() {
         draft.phone !== (currentUser.phone ?? '') ||
         draft.location !== (currentUser.location ?? '')),
   );
-  const canSave = Boolean(currentUser && draft.name.trim().length > 0 && isDirty && !savingProfile);
+  const canSave = Boolean(currentUser && currentUser.id === user?.id && draftUserIdRef.current === currentUser.id
+    && draft.name.trim().length > 0 && isDirty && !savingProfile);
 
   const handleLogout = React.useCallback(() => {
-    signOut()
-      .then(() => {
+    const account = securityAccountRef.current;
+    if (!account.userId || account.userId !== user?.id) return;
+    return signOut()
+      .then((completed) => {
+        if (!completed || securityAccountRef.current !== account) return;
         toast.showToast('Du är utloggad.', 'success');
         router.replace('/(auth)');
       })
       .catch((error) => {
+        if (securityAccountRef.current !== account) return;
         toast.showToast(error instanceof PrimarySessionMutationUnsupportedError
           ? PRIMARY_SESSION_MUTATION_UNSUPPORTED_MESSAGE : 'Kunde inte logga ut.', 'error');
       });
-  }, [router, signOut, toast]);
+  }, [router, signOut, toast, user?.id]);
 
   const [security, setSecurity] = React.useState({
     userId: user?.id,
@@ -457,7 +468,9 @@ export default function AccountSettingsScreen() {
   }, [mediaAccount, refreshDeletionReceipt]);
 
   const handleSave = React.useCallback(async () => {
-    if (!currentUser || savingProfileRef.current) {
+    const account = securityAccountRef.current;
+    if (!currentUser || !account.userId || account.userId !== user?.id || currentUser.id !== account.userId
+      || draftUserIdRef.current !== account.userId || savingProfileRef.current) {
       return;
     }
     savingProfileRef.current = true;
@@ -469,6 +482,7 @@ export default function AccountSettingsScreen() {
         ...(dirtyProfileRef.current.has('phone') ? { phone: draft.phone } : {}),
         ...(dirtyProfileRef.current.has('location') ? { location: draft.location } : {}),
       });
+      if (securityAccountRef.current !== account) return;
       if (result.success && result.data) {
         dirtyProfileRef.current.clear();
         setDraft({ name: result.data.name, phone: result.data.phone ?? '', location: result.data.location ?? '' });
@@ -478,10 +492,13 @@ export default function AccountSettingsScreen() {
         toast.showToast(result.reason, 'error');
       }
     } catch (error) {
-      console.warn('[profile form] Kunde inte spara profil', error);
+      if (securityAccountRef.current !== account) return;
+      console.warn('[profile form] Kunde inte spara profil', error instanceof Error ? error.name : 'Unknown');
       setProfileError('Profilen kunde inte sparas. Dina uppgifter finns kvar. Försök igen.');
-    } finally { savingProfileRef.current = false; setSavingProfile(false); }
-  }, [actions, currentUser, draft.location, draft.name, draft.phone, toast]);
+    } finally {
+      if (securityAccountRef.current === account) { savingProfileRef.current = false; setSavingProfile(false); }
+    }
+  }, [actions, currentUser, draft.location, draft.name, draft.phone, toast, user?.id]);
 
   return (
     <LinearGradient colors={theme.gradients.background} style={styles.background}>

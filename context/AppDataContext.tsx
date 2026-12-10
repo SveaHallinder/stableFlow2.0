@@ -1585,6 +1585,9 @@ const initialState: AppDataState = {
   blockedUserIds: [],
 };
 
+// Browser history can remount the demo provider within the same document.
+const qaDemoBlockedUsers = new Map<string, string[]>();
+
 function addDaysIso(days: number) {
   const date = new Date();
   date.setDate(date.getDate() + days);
@@ -5157,6 +5160,7 @@ export function AppDataProvider({ children }: PropsWithChildren) {
         if (isQaDemoMode) {
           if (requestId === refreshRequestId.current) {
             const seed = createQaDemoState();
+            seed.blockedUserIds = [...(qaDemoBlockedUsers.get(seed.currentUserId) ?? seed.blockedUserIds)];
             const currentDemo = stateRef.current;
             const localGroups = currentDemo.currentUserId === seed.currentUserId && currentDemo.currentStableId === seed.currentStableId
               ? currentDemo.messages.filter(preview => preview.chatKind === 'custom').map(preview => {
@@ -7309,11 +7313,23 @@ export function AppDataProvider({ children }: PropsWithChildren) {
     async (conversationId: string, text: string, requestId?: string): Promise<ActionResult<ConversationMessage>> => {
       if (!text.trim()) return { success: false, reason: 'Meddelandet kan inte vara tomt.' };
       const current = stateRef.current;
-      if (!current.currentUserId) return { success: false, reason: 'Ingen inloggad användare.' };
+      const userId = user?.id;
+      const epoch = chatReadScope.current.epoch;
+      const sameAccount = () => Boolean(userId) && chatReadScope.current.epoch === epoch
+        && chatReadScope.current.userId === userId && stateRef.current.currentUserId === userId
+        && stateRef.current.sessionUserId === userId;
+      if (!sameAccount()) return { success: false, reason: 'Kontot har ändrats. Öppna chatten igen.' };
       const existingPreview = current.messages.find((msg) => msg.id === conversationId);
       if (!existingPreview) return { success: false, reason: 'Konversationen kunde inte hittas. Uppdatera och försök igen.' };
+      const participants = existingPreview.participantUserIds ?? existingPreview.participantIds
+        ?? (current.conversations[conversationId] ?? []).map(message => message.authorId);
+      const others = participants.filter(id => id && id !== current.currentUserId);
+      if (!existingPreview.group && others.length > 0 && others.every(id => current.blockedUserIds.includes(id))) {
+        return { success: false, reason: 'Du har blockerat den här användaren. Häv blockeringen för att chatta.' };
+      }
       const groupScope = existingPreview.chatKind === 'custom' ? recurringScopeRef.current : undefined;
       if (existingPreview.chatKind === 'custom' && !await verifyMemberGroupAccess(conversationId)) return { success: false, reason: 'Gruppens åtkomst kunde inte bekräftas. Texten finns kvar. Uppdatera och försök igen.' };
+      if (!sameAccount()) return { success: false, reason: 'Kontot har ändrats. Öppna chatten igen.' };
       if (groupScope && recurringScopeRef.current !== groupScope) return { success: false, reason: 'Stall eller konto har ändrats. Texten finns kvar.' };
       const message: ConversationMessage = {
         id: requestId ?? generateId(), conversationId, authorId: current.currentUserId,
@@ -7325,6 +7341,7 @@ export function AppDataProvider({ children }: PropsWithChildren) {
       dataWriteVersion.current += 1;
       try {
         const result = await persistConversationMessage(message);
+        if (!sameAccount()) return { success: false, reason: 'Kontot har ändrats. Öppna chatten igen.' };
         if (groupScope && (recurringScopeRef.current !== groupScope || !stateRef.current.messages.some(item => item.id === conversationId && hasCustomChatAccess(item, stateRef.current)))) return { success: false, reason: 'Stall eller gruppåtkomst har ändrats. Öppna chatten igen.' };
         if (!result.success) { if (groupScope) await verifyMemberGroupAccess(conversationId); return result; }
         if (!result.data) return { success: false, reason: 'Meddelandet kunde inte skickas. Försök igen.' };
@@ -7336,7 +7353,7 @@ export function AppDataProvider({ children }: PropsWithChildren) {
         return result;
       } finally { pendingDataWrites.current.delete(key); }
     },
-    [persistConversationMessage, verifyMemberGroupAccess],
+    [user, persistConversationMessage, verifyMemberGroupAccess],
   );
 
   const createPrivateConversation = React.useCallback(
@@ -7344,6 +7361,9 @@ export function AppDataProvider({ children }: PropsWithChildren) {
       const current = stateRef.current;
       if (!current.currentUserId) {
         return { success: false, reason: 'Ingen inloggad användare.' };
+      }
+      if (otherUserId === current.currentUserId) {
+        return { success: false, reason: 'Du kan inte starta en privat chatt med dig själv.' };
       }
       if (current.blockedUserIds.includes(otherUserId)) {
         return {
@@ -8944,65 +8964,102 @@ export function AppDataProvider({ children }: PropsWithChildren) {
   const blockUser = React.useCallback(
     async (targetUserId: string): Promise<ActionResult> => {
       const current = stateRef.current;
-      const userId = current.currentUserId;
+      const userId = isQaDemoMode ? current.currentUserId : user?.id;
       if (!userId) {
         return { success: false, reason: 'Ingen aktiv användare.' };
       }
+      const epoch = chatReadScope.current.epoch;
+      const isCurrent = () => chatReadScope.current.epoch === epoch
+        && (isQaDemoMode || chatReadScope.current.userId === userId)
+        && stateRef.current.currentUserId === userId && stateRef.current.sessionUserId === userId;
+      if (!isCurrent()) return { success: false, reason: 'Kontot har ändrats. Öppna profilen igen.' };
       if (targetUserId === userId) {
         return { success: false, reason: 'Du kan inte blockera dig själv.' };
       }
+      const key = `block:${userId}:${epoch}:${targetUserId}`;
+      if (pendingDataWrites.current.has(key)) return { success: false, reason: 'Blockeringen uppdateras redan. Vänta ett ögonblick.' };
       if (current.blockedUserIds.includes(targetUserId)) {
         return { success: true };
       }
-      // Optimistic: hide their content immediately.
-      const previous = current.blockedUserIds;
-      dispatch({ type: 'STATE_HYDRATE', payload: { blockedUserIds: [...previous, targetUserId] } });
-      if (isQaDemoMode) return { success: true };
-      const { error } = await supabase.from('blocked_users').insert({
-        id: generateId(),
-        blocker_user_id: userId,
-        blocked_user_id: targetUserId,
-      });
-      if (error) {
-        // Roll back the optimistic update so UI never lies about a failed write.
-        dispatch({ type: 'STATE_HYDRATE', payload: { blockedUserIds: previous } });
-        reportPersistErrorRef.current('Kunde inte blockera användaren', error);
-        return { success: false, reason: 'Kunde inte blockera användaren.' };
+      const publishBlockedUserIds = (blockedUserIds: string[]) => {
+        // Keep simultaneous target changes visible before the next render.
+        if (isQaDemoMode) qaDemoBlockedUsers.set(userId, [...blockedUserIds]);
+        stateRef.current = { ...stateRef.current, blockedUserIds };
+        dispatch({ type: 'STATE_HYDRATE', payload: { blockedUserIds } });
+      };
+      pendingDataWrites.current.add(key);
+      dataWriteVersion.current += 1;
+      try {
+        // Optimistic: hide their content immediately.
+        publishBlockedUserIds([...current.blockedUserIds, targetUserId]);
+        if (!isQaDemoMode) {
+          const { error } = await supabase.from('blocked_users').insert({
+            id: generateId(),
+            blocker_user_id: userId,
+            blocked_user_id: targetUserId,
+          });
+          if (error) throw error;
+        }
+        if (!isCurrent()) return { success: false, reason: 'Kontot har ändrats. Öppna profilen igen.' };
+        return { success: true };
+      } catch (error) {
+        if (!isCurrent()) return { success: false, reason: 'Kontot har ändrats. Öppna profilen igen.' };
+        publishBlockedUserIds(stateRef.current.blockedUserIds.filter(id => id !== targetUserId));
+        reportPersistErrorRef.current('[member block] Kunde inte blockera användaren', error);
+        return { success: false, reason: 'Kunde inte blockera användaren. Försök igen.' };
+      } finally {
+        pendingDataWrites.current.delete(key);
       }
-      return { success: true };
     },
-    [],
+    [user],
   );
 
   const unblockUser = React.useCallback(
     async (targetUserId: string): Promise<ActionResult> => {
       const current = stateRef.current;
-      const userId = current.currentUserId;
+      const userId = isQaDemoMode ? current.currentUserId : user?.id;
       if (!userId) {
         return { success: false, reason: 'Ingen aktiv användare.' };
       }
+      const epoch = chatReadScope.current.epoch;
+      const isCurrent = () => chatReadScope.current.epoch === epoch
+        && (isQaDemoMode || chatReadScope.current.userId === userId)
+        && stateRef.current.currentUserId === userId && stateRef.current.sessionUserId === userId;
+      if (!isCurrent()) return { success: false, reason: 'Kontot har ändrats. Öppna profilen igen.' };
+      const key = `block:${userId}:${epoch}:${targetUserId}`;
+      if (pendingDataWrites.current.has(key)) return { success: false, reason: 'Blockeringen uppdateras redan. Vänta ett ögonblick.' };
       if (!current.blockedUserIds.includes(targetUserId)) {
         return { success: true };
       }
-      const previous = current.blockedUserIds;
-      dispatch({
-        type: 'STATE_HYDRATE',
-        payload: { blockedUserIds: previous.filter((id) => id !== targetUserId) },
-      });
-      if (isQaDemoMode) return { success: true };
-      const { error } = await supabase
-        .from('blocked_users')
-        .delete()
-        .eq('blocker_user_id', userId)
-        .eq('blocked_user_id', targetUserId);
-      if (error) {
-        dispatch({ type: 'STATE_HYDRATE', payload: { blockedUserIds: previous } });
-        reportPersistErrorRef.current('Kunde inte häva blockeringen', error);
-        return { success: false, reason: 'Kunde inte häva blockeringen.' };
+      const publishBlockedUserIds = (blockedUserIds: string[]) => {
+        if (isQaDemoMode) qaDemoBlockedUsers.set(userId, [...blockedUserIds]);
+        stateRef.current = { ...stateRef.current, blockedUserIds };
+        dispatch({ type: 'STATE_HYDRATE', payload: { blockedUserIds } });
+      };
+      pendingDataWrites.current.add(key);
+      dataWriteVersion.current += 1;
+      try {
+        publishBlockedUserIds(current.blockedUserIds.filter(id => id !== targetUserId));
+        if (!isQaDemoMode) {
+          const { error } = await supabase
+            .from('blocked_users')
+            .delete()
+            .eq('blocker_user_id', userId)
+            .eq('blocked_user_id', targetUserId);
+          if (error) throw error;
+        }
+        if (!isCurrent()) return { success: false, reason: 'Kontot har ändrats. Öppna profilen igen.' };
+        return { success: true };
+      } catch (error) {
+        if (!isCurrent()) return { success: false, reason: 'Kontot har ändrats. Öppna profilen igen.' };
+        publishBlockedUserIds([...new Set([...stateRef.current.blockedUserIds, targetUserId])]);
+        reportPersistErrorRef.current('[member block] Kunde inte häva blockeringen', error);
+        return { success: false, reason: 'Kunde inte häva blockeringen. Försök igen.' };
+      } finally {
+        pendingDataWrites.current.delete(key);
       }
-      return { success: true };
     },
-    [],
+    [user],
   );
 
   const loadMorePosts = React.useCallback(async (): Promise<ActionResult> => {
@@ -9351,7 +9408,7 @@ export function AppDataProvider({ children }: PropsWithChildren) {
           ...('location' in updates ? { location: String(result.data.location ?? '') } : {}),
         };
         dispatch({ type: 'USER_UPDATE', payload: { id: userId, updates: saved } });
-        return { success: true, data: { ...profile, ...saved } };
+        return { success: true, data: { ...(stateRef.current.users[userId] ?? profile), ...saved } };
       } finally { pendingDataWrites.current.delete(key); }
     },
     [persistProfileUpdate],

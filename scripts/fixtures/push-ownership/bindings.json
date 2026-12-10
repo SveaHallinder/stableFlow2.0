@@ -2,9 +2,9 @@
   "authorSourceFreezeSHA256": "d824d40cced6bd6ce692b0bd328c38867edc056a0b7d6ca02582875d86243966",
   "baselineMainHead": "ef793f472f6be14d7909219216a5f9bc3c7e4e00",
   "fixtureHashes": {
-    "ownership-overlay.test.mjs.txt": "8994f760dcf48edb1d412ed62bfb1aff76926a2e8e373886fd86be94d69d9407",
+    "ownership-overlay.test.mjs.txt": "1d92cb310460d5d61d84926a069a32db6ed600177cde2eb45ec66fc1c3191f5b",
     "baseline-supabase.ts.txt": "eaf050a3f72a1505fbc7ad5f039a4b2f988a33833847d6273b5111fa036594af",
-    "primary-session-mutation.test.mjs.txt": "6e3c80e3afa4feb63d63e626fcf54fd2c255d526b91bf642773c8375859e7f2c"
+    "primary-session-mutation.test.mjs.txt": "78b1dc704a9b60f1300105073ed0757ce916f951cc3b3b175335b08f580822c7"
   },
   "sources": [
     "app/(auth)/confirm.tsx",
@@ -46,7 +46,7 @@
         "REV2 direct cached A1 cleanup retains snapshot captured before awaited A/B/A session check",
         "REV2 actual Auth listener invalidates A1 cache-miss cleanup across batched A/B/A without intermediate render",
         "REV2 late SDK logout error cannot clear B local UI after actual A SDK call completed",
-        "REV2 current own account remains locally logoutable after SDK signout error",
+        "REV2 failed SDK logout retains current account session and restores device push",
         "REV2 unmount during cleanup prevents stale global SDK signout",
         "REV2 null token and uncertain release cleanup do not block current A logout or delete other devices",
         "REV2 cache-miss read-state wait cannot release A2 after account epoch changes"

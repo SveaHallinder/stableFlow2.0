@@ -32,11 +32,13 @@ export function isHorseResponsible(
   const horse = state.horses.find((item) => item.id === horseId);
   const user = state.users[userId];
   const stableMembership = membership ?? getMembershipForStable(user, horse?.stableId ?? '');
+  const canUseLegacyHorseName = stableMembership?.stableId === horse?.stableId &&
+    Boolean(stableMembership) && !stableMembership?.horseIds?.length;
 
   return (
     state.horseResponsibilities.some((item) => item.horseId === horseId && item.userId === userId) ||
     Boolean(stableMembership?.horseIds?.includes(horseId)) ||
-    userHasHorseName(user, horse)
+    (canUseLegacyHorseName && userHasHorseName(user, horse))
   );
 }
 

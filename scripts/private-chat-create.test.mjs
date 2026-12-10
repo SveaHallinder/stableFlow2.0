@@ -93,6 +93,18 @@ async function setup({ state = {}, conversationResult, conversationReadResult, m
     logs, generatedIds, serverConversations, serverMembers };
 }
 
+for (const isQaDemoMode of [false, true]) {
+  test(`self chat is rejected before any ID, write or preview in ${isQaDemoMode ? 'demo' : 'normal'} mode`, async () => {
+    const fixture = await setup({ isQaDemoMode });
+    const result = await fixture.action('owner');
+    assert.equal(result.success, false);
+    assert.match(result.reason, /dig själv/);
+    assert.deepEqual(fixture.writes, []);
+    assert.deepEqual(fixture.generatedIds, []);
+    assert.deepEqual(fixture.dispatched, []);
+  });
+}
+
 for (const messages of [[], [{ id: 'own-message', authorId: 'owner', text: 'Hej' }]]) {
   test(`reopens a private chat by member IDs with ${messages.length ? 'only my message' : 'no messages'}`, async () => {
     const fixture = await setup({ state: {

@@ -247,6 +247,7 @@ test('profile submit does not show success before the server responds', async ()
   const toasts = [];
   const handler = await loadCallback('handleSave', {
     currentUser: profile, draft: { name: 'Anna II', phone: '070', location: 'Stallet' },
+    user: { id: profile.id }, securityAccountRef: { current: { userId: profile.id } }, draftUserIdRef: { current: profile.id },
     actions: { updateProfile: () => answer }, toast: { showToast: (...args) => toasts.push(args) },
     savingProfileRef: { current: false }, dirtyProfileRef: { current: new Set(['name']) },
     setSavingProfile() {}, setProfileError() {}, setDraft() {}, console: { warn() {} },

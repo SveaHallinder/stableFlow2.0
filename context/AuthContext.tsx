@@ -2,6 +2,7 @@ import React from 'react';
 import type { Session, User } from '@supabase/supabase-js';
 import { assertPrimarySessionMutationSupported, clearDeletedAccountSession, markDeletedAccountSession, supabase, withPrimarySessionMutation } from '@/lib/supabase';
 import { deregisterPushToken } from '@/lib/notifications';
+import { retryPushRegistration } from '@/hooks/usePushNotifications';
 import { createQaDemoSession, isQaDemoMode } from '@/lib/qaDemo';
 
 type AuthContextValue = {
@@ -10,7 +11,7 @@ type AuthContextValue = {
   loading: boolean;
   initializationError: string | null;
   retryInitialization: () => void;
-  signOut: () => Promise<void>;
+  signOut: () => Promise<boolean>;
   finishAccountDeletion: (userId: string) => Promise<boolean>;
   pendingAccountDeletionId: string | null;
 };
@@ -118,30 +119,44 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signOut = React.useCallback(async () => {
     if (isQaDemoMode) {
       setSession(null);
-      return;
+      return true;
     }
 
     const userId = session?.user?.id;
     const epoch = sessionEpochRef.current;
     const isCurrent = () => sessionEpochRef.current === epoch && activeUserIdRef.current === (userId ?? null);
-    if (!isCurrent()) return;
+    if (!isCurrent()) return false;
     assertPrimarySessionMutationSupported();
-    if (userId) {
-      try {
-        await deregisterPushToken(userId, isCurrent);
-      } catch {
-        // Push token cleanup is best-effort
+    return withPrimarySessionMutation(async () => {
+      if (!isCurrent()) return false;
+      if (userId) {
+        try {
+          await deregisterPushToken(userId, isCurrent);
+        } catch {
+          // Push token cleanup is best-effort
+        }
       }
-    }
-    if (!isCurrent()) return;
-    await withPrimarySessionMutation(async () => {
-      if (!isCurrent()) return;
-      const { data: currentSession, error: sessionError } = await supabase.auth.getSession();
-      if (!isCurrent() || sessionError || currentSession.session?.user?.id !== userId) return;
-      const { error } = await supabase.auth.signOut();
-      if (error) {
-        // Force clear local session even if server signout fails
-        setSession(previous => isCurrent() && previous?.user?.id === userId ? null : previous);
+      if (!isCurrent()) return false;
+      try {
+        const { data: currentSession, error: sessionError } = await supabase.auth.getSession();
+        if (!isCurrent()) return false;
+        if (sessionError) {
+          console.warn('[auth logout] Kunde inte verifiera sessionen', 'session_unverified');
+          throw sessionError;
+        }
+        if (currentSession.session?.user?.id !== userId) return false;
+        const { error } = await supabase.auth.signOut();
+        if (error) {
+          console.warn('[auth logout] Kunde inte bekräfta utloggningen', 'logout_unconfirmed');
+          throw error;
+        }
+        return true;
+      } catch (error) {
+        if (userId) {
+          const canRestore = () => isCurrent() && !deletedAccountIdsRef.current.has(userId)
+            && pendingDeletedAccountRef.current !== userId;
+          if (canRestore()) await retryPushRegistration(userId, canRestore);
+        }
         throw error;
       }
     });

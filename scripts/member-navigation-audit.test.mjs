@@ -153,7 +153,7 @@ test('Min profil exposes Back, members and joining another stable before the leg
   assert.ok(nodes.some(node => node.props?.style?.flexWrap === 'wrap'), 'Weekday choices intentionally wrap at narrow widths');
 });
 
-async function renderMemberScreen(file, { owner, phone, desktop = false } = {}) {
+async function renderMemberScreen(file, { owner, phone, desktop = false, self = false } = {}) {
   const { default: vm } = await import('node:vm');
   const ast = await sourceAst(file);
   const implementation = ast.statements.filter(node => !ts.isImportDeclaration(node)).map(node => node.getText(ast)).join('\n');
@@ -166,7 +166,7 @@ async function renderMemberScreen(file, { owner, phone, desktop = false } = {}) 
   const context = {
     exports: {}, React: { createElement: (type, props, ...children) => ({ type, props, children }), useMemo: fn => fn(), useCallback: fn => fn, useEffect() {}, useRef: value => ({ current: value }), useState: initial => { const index = stateIndex++; if (!(index in stateValues)) stateValues[index] = typeof initial === 'function' ? initial() : initial; return [stateValues[index], value => { stateValues[index] = typeof value === 'function' ? value(stateValues[index]) : value; }]; } },
     StyleSheet: { create: value => value, hairlineWidth: 1 }, theme: { colors: { primaryText: '#111111', inverseText: '#ffffff', surface: '#ffffff' }, fonts: {}, gradients: { background: [] }, tints: {} }, radius: {}, space: {}, webStickyStyle: {}, roleLabels: { admin: 'Admin', staff: 'Personal', rider: 'Ryttare' }, roleOrder: ['admin', 'staff', 'rider'], accessLabels: {},
-    useRouter: () => ({ push: route => events.push(route) }), useToast: () => ({ showToast() {} }), useIsDesktopWeb: () => desktop, useWindowDimensions: () => ({ width: desktop ? 1440 : 390 }), useLocalSearchParams: () => ({ id: 'member' }), Linking: { openURL: async url => events.push(url) },
+    useRouter: () => ({ push: route => events.push(route) }), useToast: () => ({ showToast() {} }), useIsDesktopWeb: () => desktop, useWindowDimensions: () => ({ width: desktop ? 1440 : 390 }), useLocalSearchParams: () => ({ id: self ? 'viewer' : 'member' }), Linking: { openURL: async url => events.push(url) },
     useAppData: () => ({ state: { currentUserId: 'viewer', users: { viewer, member }, currentStableId: 'stable', stables: [{ id: 'stable', name: 'Mitt stall' }], horses: [], blockedUserIds: [] }, actions: {}, derived: { canManageOnboardingAny: owner, permissions: { canManageMembers: owner } } }),
   };
   for (const name of ['View', 'Text', 'TouchableOpacity', 'TextInput', 'ScrollView', 'LinearGradient', 'SafeAreaView', 'Feather', 'ScreenHeader', 'HeaderIconButton', 'Card', 'Avatar', 'StableSwitcher', 'Pill', 'DesktopNav']) context[name] = name;
@@ -180,6 +180,13 @@ async function renderMemberScreen(file, { owner, phone, desktop = false } = {}) 
   };
   return { nodes: render(), events, render };
 }
+
+test('own member profile does not offer an unusable self chat, while another member does', async () => {
+  const own = await renderMemberScreen('app/members/[id].tsx', { owner: true, self: true });
+  assert.equal(own.nodes.some(node => node.props?.accessibilityLabel === 'Chatta med Du'), false);
+  const other = await renderMemberScreen('app/members/[id].tsx', { owner: true });
+  assert.ok(other.nodes.some(node => node.props?.accessibilityLabel === 'Chatta med Lisa'));
+});
 
 test('actual member phone action sanitizes the available number and disables unavailable contact data', async () => {
   const available = await renderMemberScreen('app/members/[id].tsx', { owner: true, phone: '+46 (70) 123-45-67' });

@@ -30,6 +30,38 @@ export function clearPushRegistrationFailure(userId: string | undefined) {
   if (failedRegistrationUserId === userId) publishRegistrationFailure(undefined);
 }
 
+export async function retryPushRegistration(userId: string, isCurrent: () => boolean): Promise<void> {
+  if (Platform.OS === 'web' || !isCurrent()) return;
+  const attempt = { userId };
+  registrationAttempt = attempt;
+  publishRegistrationFailure(undefined);
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  const current = () => isCurrent() && registrationAttempt === attempt;
+  try {
+    const { data, error } = await Promise.race([
+      supabase.auth.getSession(),
+      new Promise<never>((_resolve, reject) => {
+        timeout = setTimeout(() => reject(new Error('Push recovery session verification timed out.')), 5_000);
+      }),
+    ]);
+    if (timeout !== undefined) clearTimeout(timeout);
+    if (!current()) return;
+    if (error) throw error;
+    if (data.session?.user?.id !== userId) return;
+    const registered = await registerPushToken(userId, current);
+    if (!current()) return;
+    if (registered) clearPushRegistrationFailure(userId);
+    else publishRegistrationFailure(userId);
+  } catch {
+    if (current()) {
+      publishRegistrationFailure(userId);
+      console.warn('[push registration] Kunde inte återställa enheten efter utloggningsfel', 'registration_failed');
+    }
+  } finally {
+    if (timeout !== undefined) clearTimeout(timeout);
+  }
+}
+
 function notificationResponseKey(response: Notifications.NotificationResponse): string | undefined {
   const id = response.notification.request.identifier;
   return typeof id === 'string' && id ? `${id}:${response.actionIdentifier}` : undefined;

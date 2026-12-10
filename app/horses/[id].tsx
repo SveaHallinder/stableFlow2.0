@@ -61,6 +61,9 @@ export default function HorseProfileScreen() {
   const stableId = horse?.stableId ?? state.currentStableId;
   const dateTimeScope = JSON.stringify([authUser?.id, state.sessionUserId, state.currentUserId, state.currentStableId, stableId, horseId]);
   const stable = state.stables.find((item) => item.id === stableId);
+  const wrongStable = Boolean(horse && stableId !== state.currentStableId);
+  const canSwitchToHorseStable = Boolean(stable &&
+    state.users[state.currentUserId]?.membership.some((item) => item.stableId === stableId));
   const stablePaddocks = state.paddocks.filter((item) => item.stableId === stableId);
   const horsePaddocks = horse ? getHorsePaddocks(horse, stablePaddocks) : [];
   const paddockLinksUnconfirmed = state.paddockLinksReady !== true ||
@@ -103,7 +106,7 @@ export default function HorseProfileScreen() {
     router.replace('/stable-horses');
   }, [router]);
 
-  if (!horse) {
+  if (!horse || wrongStable) {
     return (
       <LinearGradient colors={theme.gradients.background} style={styles.background}>
         <SafeAreaView style={styles.safeArea}>
@@ -119,7 +122,19 @@ export default function HorseProfileScreen() {
           <View style={styles.centerEmpty}>
             <Card style={styles.emptyCard}>
               <Ionicons name="alert-circle-outline" size={22} color={palette.primary} />
-              <Text style={styles.emptyTitle}>Hästen hittades inte.</Text>
+              <Text style={styles.emptyTitle}>
+                {wrongStable ? `Hästen tillhör ${stable?.name ?? 'ett annat stall'}.` : 'Hästen hittades inte.'}
+              </Text>
+              {wrongStable && canSwitchToHorseStable ? (
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel={`Byt till ${stable?.name}`}
+                  style={styles.primaryButton}
+                  onPress={() => actions.setCurrentStable(stableId)}
+                >
+                  <Text style={styles.primaryButtonText}>{`Byt till ${stable?.name}`}</Text>
+                </TouchableOpacity>
+              ) : null}
               <TouchableOpacity style={styles.primaryButton} onPress={() => router.replace('/stable-horses')}>
                 <Text style={styles.primaryButtonText}>Till Hästar</Text>
               </TouchableOpacity>
