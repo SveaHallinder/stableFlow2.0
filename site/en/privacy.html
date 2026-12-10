@@ -5,7 +5,7 @@
 <nav><a href="privacy.html">Privacy Policy</a><a href="support.html">Support</a><a href="../sv/integritetspolicy.html">Svenska</a></nav></div></header>
 <main>
 <h1>Privacy Policy</h1>
-<p class="meta">Last updated: 10 December 2026 <span class="todo">TODO: owner to review and approve before publishing</span></p>
+<p class="meta">Last updated: 10 December 2026</p>
 
 <h2>1. Who is responsible for your data?</h2>
 <p>The data controller for StableFlow is <strong>Hallinc AB</strong>, company reg. no. 556702-5639, Kärrstigen 7A, 183 51 Täby, Sweden. Privacy contact: <strong><a href="mailto:support@hallinc.se">support@hallinc.se</a></strong>.</p>
@@ -26,23 +26,31 @@
 <p>The app does <strong>not</strong> use location services (GPS), advertising, cross-app tracking, or third-party analytics or crash-reporting tools. The &quot;location&quot; profile field is text that you type yourself.</p>
 
 <h2>3. Why, and on what legal basis?</h2>
-<p>We process the data to provide the app: create and sign in to your account, let stable members collaborate, send invitations and notifications, and moderate content. <span class="todo">TODO: confirm legal basis per purpose (e.g. contract, legitimate interests, consent for notifications/camera)</span></p>
+<table>
+<tr><th>Purpose</th><th>Legal basis</th></tr>
+<tr><td>Creating and managing your account and providing the app's core features (stables, horses, schedule, posts, chat, invitations)</td><td>Contract (Art. 6(1)(b) GDPR)</td></tr>
+<tr><td>Support, security, abuse prevention and content moderation</td><td>Legitimate interests (Art. 6(1)(f))</td></tr>
+<tr><td>Push notifications</td><td>Legitimate interests (Art. 6(1)(f)). You control them in your phone's and the app's settings.</td></tr>
+<tr><td>Optional data: phone number, profile picture and photos you take or choose</td><td>Consent (Art. 6(1)(a)). You provide them yourself and can remove them at any time.</td></tr>
+</table>
 
 <h2>4. Who receives the data?</h2>
 <ul>
 <li><strong>Other members of your stables</strong> see what is meant to be shared in the stable (e.g. name, roles, schedule, posts, chat), according to role permissions.</li>
-<li><strong>Processors (service providers)</strong> acting on our behalf:
+<li><strong>Processors (service providers)</strong> acting on our behalf under data processing agreements:
 <ul>
-<li>Supabase – database, authentication, file storage and server functions. <span class="todo">TODO: state data-centre region and DPA</span></li>
-<li>Expo (Expo Push Service), Apple and Google – delivery of push notifications.</li>
-<li>Email provider for invitation emails (Brevo or Resend, depending on configuration). <span class="todo">TODO: confirm which one is used</span></li>
-<li><span class="todo">TODO: hosting provider for the web version and these pages</span></li>
+<li><strong>Supabase</strong> – database, authentication, file storage and server functions, including confirmation and password-reset emails from the authentication service. Our project is hosted in <strong>Stockholm (AWS eu-north-1)</strong>. Supabase offers a Data Processing Agreement (DPA).</li>
+<li><strong>Resend</strong> – sends stable invitation emails (the invitee's email address and the stable's name).</li>
+<li><strong>Expo (Expo Push Service), Apple (APNs) and Google (FCM)</strong> – delivery of push notifications.</li>
+<li><strong>Netlify</strong> – hosting of this website.</li>
 </ul></li>
 </ul>
-<p>We do not sell personal data. <span class="todo">TODO: confirm any transfers outside the EU/EEA and safeguards</span></p>
+<p>We do not sell personal data.</p>
+<h3>Transfers outside the EU/EEA</h3>
+<p>Data in the app's database, authentication and file storage is stored in the EU (Stockholm). Some providers are US companies or may provide access from the US: Supabase (support access), Expo, Apple (APNs), Google (FCM), Resend and Netlify. Such transfers rely on the EU–US Data Privacy Framework where the provider is certified, and otherwise on the European Commission's Standard Contractual Clauses (SCCs).</p>
 
 <h2>5. How long do we keep data?</h2>
-<p>We keep data while you have an account, or until you or your stable delete it. When you delete your account, the account and profile are deleted (see section 6). <span class="todo">TODO: owner to decide retention periods, e.g. backups and logs</span></p>
+<p>We keep your data for as long as your account exists. When you delete your account, the account and profile are removed immediately (see section 6), and other personal data tied to the account is deleted within <strong>30 days</strong>. Backups that may contain the data rotate out within at most 30 days. Content that belongs to others, such as other people's replies in threads and the stable's history, is kept without a link to your account as described in section 6.</p>
 
 <h2>6. Deleting your account</h2>
 <p>You can delete your account in the app under <strong>Settings → Account → Delete account</strong> (&quot;Radera konto&quot;). The login account and profile are permanently deleted. Your own text in feed posts, comments and chats is removed, while empty threads, other people's replies and stable history are kept. Stables and farms you own are transferred to a new owner you choose. Deletion cannot be undone. You can also contact us at <a href="mailto:support@hallinc.se">support@hallinc.se</a>.</p>
@@ -51,7 +59,7 @@
 <p>Under GDPR you have the right to access, rectify and erase your data, restrict processing, data portability, and to object to processing. Contact us at <a href="mailto:support@hallinc.se">support@hallinc.se</a>. You may also complain to the Swedish Authority for Privacy Protection (IMY), <a href="https://www.imy.se/en/">www.imy.se</a>.</p>
 
 <h2>8. Children</h2>
-<p><span class="todo">TODO: owner to decide age limit and wording</span></p>
+<p>StableFlow is not intended for children under 13, and we do not knowingly collect data from them. You must be at least 13 to create an account. If you believe a child under 13 has created an account, contact us at <a href="mailto:support@hallinc.se">support@hallinc.se</a> and we will delete it.</p>
 
 <h2>9. Changes</h2>
 <p>We may update this policy. The date at the top shows the latest version.</p>
