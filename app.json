@@ -10,6 +10,7 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.stableflow.app",
+      "buildNumber": "1",
       "infoPlist": {
         "CFBundleDisplayName": "StableFlow",
         "NSCameraUsageDescription": "Behövs för att ta bilder på hagar och stallmiljö.",
@@ -59,6 +60,7 @@
     },
     "android": {
       "package": "com.stableflow.app",
+      "versionCode": 1,
       "permissions": ["RECEIVE_BOOT_COMPLETED", "VIBRATE"]
     }
   }
