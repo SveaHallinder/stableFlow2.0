@@ -13,6 +13,7 @@ type StableSwitcherProps = {
   variant?: 'block' | 'inline';
   showLocation?: boolean;
   showAccess?: boolean;
+  disabled?: boolean;
 };
 
 export function StableSwitcher({
@@ -20,6 +21,7 @@ export function StableSwitcher({
   variant = 'block',
   showLocation = true,
   showAccess = false,
+  disabled = false,
 }: StableSwitcherProps) {
   const { state, actions } = useAppData();
   const { stables, currentStableId, users, currentUserId } = state;
@@ -43,36 +45,39 @@ export function StableSwitcher({
     <View style={[styles.wrap, variant === 'inline' && styles.wrapInline, style]}>
       <View style={styles.headerRow}>
         <Text style={styles.label}>Stall</Text>
+        <ScrollView
+          horizontal
+          style={styles.chipScroll}
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.chipRow}
+        >
+          {stablesToShow.map((stable) => {
+            const active = stable.id === currentStableId;
+            return (
+              <TouchableOpacity
+                key={stable.id}
+                style={[styles.chip, active && styles.chipActive]}
+                disabled={disabled}
+                onPress={() => { if (!disabled) actions.setCurrentStable(stable.id); }}
+                activeOpacity={0.85}
+                accessibilityRole="button"
+                accessibilityLabel={`Byt till ${stable.name}`}
+                accessibilityState={{ selected: active, disabled }}
+                aria-pressed={active}
+              >
+                <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                  {stable.name}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
         {showAccess ? (
           <View style={styles.accessPill}>
             <Text style={styles.accessPillText}>{rolePillLabel}</Text>
           </View>
         ) : null}
       </View>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.chipRow}
-      >
-        {stablesToShow.map((stable) => {
-          const active = stable.id === currentStableId;
-          return (
-            <TouchableOpacity
-              key={stable.id}
-              style={[styles.chip, active && styles.chipActive]}
-              onPress={() => actions.setCurrentStable(stable.id)}
-              activeOpacity={0.85}
-              accessibilityRole="button"
-              accessibilityLabel={`Byt till ${stable.name}`}
-              accessibilityState={{ selected: active }}
-            >
-              <Text style={[styles.chipText, active && styles.chipTextActive]}>
-                {stable.name}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-      </ScrollView>
       {showLocation && currentStable?.location ? (
         <Text style={styles.location}>{currentStable.location}</Text>
       ) : null}
@@ -83,9 +88,9 @@ export function StableSwitcher({
 const styles = StyleSheet.create({
   wrap: {
     paddingHorizontal: 20,
-    paddingTop: 4,
-    paddingBottom: 8,
-    gap: 6,
+    paddingTop: 0,
+    paddingBottom: 0,
+    gap: 4,
   },
   wrapInline: {
     paddingHorizontal: 0,
@@ -95,10 +100,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
   },
   label: {
-    fontSize: 13,
-    fontWeight: '600',
+    fontFamily: theme.fonts.regular,
+    fontSize: 12,
+    fontWeight: '400',
     color: palette.secondaryText,
   },
   chipRow: {
@@ -106,27 +113,33 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingRight: 8,
   },
+  chipScroll: {
+    flex: 1,
+    minWidth: 0,
+  },
   chip: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    minHeight: 44,
+    justifyContent: 'center',
     borderRadius: radius.full,
-    backgroundColor: palette.surfaceTint,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: palette.border,
+    backgroundColor: 'transparent',
   },
   chipActive: {
-    backgroundColor: 'rgba(45,108,246,0.12)',
-    borderColor: 'rgba(45,108,246,0.3)',
+    backgroundColor: 'transparent',
   },
   chipText: {
-    fontSize: 13,
-    fontWeight: '600',
+    fontFamily: theme.fonts.regular,
+    fontSize: 12,
+    fontWeight: '400',
     color: palette.primaryText,
   },
   chipTextActive: {
-    color: palette.primary,
+    color: palette.primaryText,
+    fontFamily: theme.fonts.medium,
   },
   location: {
+    fontFamily: theme.fonts.regular,
     fontSize: 12,
     color: palette.secondaryText,
   },
@@ -139,8 +152,9 @@ const styles = StyleSheet.create({
     borderColor: palette.border,
   },
   accessPillText: {
+    fontFamily: theme.fonts.regular,
     fontSize: 11,
-    fontWeight: '600',
+    fontWeight: '400',
     color: palette.secondaryText,
   },
 });

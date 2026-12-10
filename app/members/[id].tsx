@@ -1,6 +1,6 @@
 import React from 'react';
 import {
-  Image,
+  Linking,
   ScrollView,
   StyleSheet,
   Text,
@@ -20,8 +20,9 @@ import { useAppData } from '@/context/AppDataContext';
 import { useToast } from '@/components/ToastProvider';
 import { radius, space } from '@/design/tokens';
 import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
+import { confirmAction } from '@/lib/confirm';
 import { roleLabels, roleOrder, accessLabels } from '@/lib/roleLabels';
-import type { AssignmentSlot, DefaultPass, UserRole, WeekdayIndex } from '@/context/AppDataContext';
+import type { ActionResult, AssignmentSlot, DefaultPass, WeekdayIndex } from '@/context/AppDataContext';
 
 const palette = theme.colors;
 
@@ -50,6 +51,33 @@ export default function MemberProfileScreen() {
   const router = useRouter();
   const toast = useToast();
   const { state, actions } = useAppData();
+  const [memberSaving, setMemberSaving] = React.useState(false);
+  const memberSavingRef = React.useRef(false);
+  const [memberError, setMemberError] = React.useState<string | null>(null);
+  const memberScopeRef = React.useRef<object | null>(null);
+  const confirmingRemovalRef = React.useRef<object | null>(null);
+  const startingChatRef = React.useRef(false);
+  const [startingChat, setStartingChat] = React.useState(false);
+  const runMemberChange = React.useCallback(async (operation: () => Promise<ActionResult<unknown>>) => {
+    if (memberSavingRef.current) return false;
+    const scope = memberScopeRef.current;
+    if (!scope) return false;
+    memberSavingRef.current = true;
+    setMemberSaving(true);
+    setMemberError(null);
+    try {
+      const result = await operation();
+      if (memberScopeRef.current !== scope) return false;
+      if (!result.success) setMemberError(result.reason);
+      return result.success;
+    } catch {
+      if (memberScopeRef.current !== scope) return false;
+      setMemberError('Medlemsändringen kunde inte sparas. Försök igen.');
+      return false;
+    } finally {
+      if (memberScopeRef.current === scope) { memberSavingRef.current = false; setMemberSaving(false); }
+    }
+  }, []);
   const { id: rawId, stableId: rawStableId } = useLocalSearchParams<{
     id?: string;
     stableId?: string;
@@ -59,6 +87,24 @@ export default function MemberProfileScreen() {
   const stableId = selectedStableId ?? state.currentStableId;
   const member = memberId ? state.users[memberId] : undefined;
   const stable = state.stables.find((item) => item.id === stableId);
+  const isSelf = member?.id === state.currentUserId;
+  const memberScope = React.useMemo(
+    () => ({ memberId, stableId, currentStableId: state.currentStableId, currentUserId: state.currentUserId, sessionUserId: state.sessionUserId }),
+    [memberId, stableId, state.currentStableId, state.currentUserId, state.sessionUserId],
+  );
+  memberScopeRef.current = memberScope;
+  React.useEffect(() => {
+    memberScopeRef.current = memberScope;
+    memberSavingRef.current = false;
+    startingChatRef.current = false;
+    confirmingRemovalRef.current = null;
+    setMemberSaving(false);
+    setStartingChat(false);
+    setMemberError(null);
+    return () => { if (memberScopeRef.current === memberScope) memberScopeRef.current = null; };
+  }, [memberScope]);
+  const dialNumber = member?.phone?.replace(/[^\d+]/g, '') ?? '';
+  const phoneUrl = /^\+?\d{3,}$/.test(dialNumber) ? `tel:${dialNumber}` : undefined;
 
   const isDesktopWeb = useIsDesktopWeb();
   const handleBack = React.useCallback(() => {
@@ -115,77 +161,109 @@ export default function MemberProfileScreen() {
       } else {
         nextIds.add(horseId);
       }
-      const result = actions.updateMemberHorseIds({
+      void runMemberChange(() => actions.updateMemberHorseIds({
         userId: member.id,
         stableId,
         horseIds: Array.from(nextIds),
-      });
-      if (!result.success) {
-        toast.showToast(result.reason, 'error');
-      }
+      }));
     },
-    [actions, assignedHorseIds, canManageMembers, member, membership, ownerHorseIds, stableId, toast],
+    [actions, assignedHorseIds, canManageMembers, member, membership, ownerHorseIds, stableId, runMemberChange],
   );
 
   const handleToggleDefaultPass = React.useCallback(
     (weekday: WeekdayIndex, slot: AssignmentSlot) => {
-      if (!member || !canManageMembers) {
-        return;
-      }
-      const result = actions.toggleMemberDefaultPass({
-        userId: member.id,
-        stableId,
-        weekday,
-        slot,
-      });
-      if (!result.success) {
-        toast.showToast(result.reason, 'error');
-      }
+      if (!member || !canManageMembers) return;
+      void runMemberChange(() => actions.toggleMemberDefaultPass({ userId: member.id, stableId, weekday, slot }));
     },
-    [actions, canManageMembers, member, stableId, toast],
+    [actions, canManageMembers, member, stableId, runMemberChange],
   );
 
   const handleMessage = React.useCallback(async () => {
-    if (!member) return;
-    const result = await actions.createPrivateConversation(member.id);
-    if (result.success && result.data) {
-      router.push({
-        pathname: '/chat/[id]',
-        params: { id: result.data, name: member.name },
-      });
-    } else {
-      toast.showToast(!result.success ? result.reason : 'Kunde inte starta chatt.', 'error');
+    if (!member || isSelf || startingChatRef.current) return;
+    const scope = memberScopeRef.current;
+    if (!scope) return;
+    startingChatRef.current = true;
+    setStartingChat(true);
+    try {
+      const result = await actions.createPrivateConversation(member.id);
+      if (memberScopeRef.current !== scope) return;
+      if (result.success && result.data) {
+        router.push({ pathname: '/chat/[id]', params: { id: result.data, name: member.name } });
+      } else {
+        toast.showToast(!result.success ? result.reason : 'Kunde inte starta chatt.', 'error');
+      }
+    } catch (error) {
+      if (memberScopeRef.current !== scope) return;
+      console.warn('[member chat] Kunde inte öppna chatten', error instanceof Error ? error.name : 'Unknown');
+      toast.showToast('Chatten kunde inte öppnas. Försök igen.', 'error');
+    } finally {
+      if (memberScopeRef.current === scope) { startingChatRef.current = false; setStartingChat(false); }
     }
-  }, [actions, member, router, toast]);
+  }, [actions, isSelf, member, router, toast]);
 
-  const handleCall = React.useCallback(() => {
-    toast.showToast('Direktsamtal öppnas snart.', 'info');
-  }, [toast]);
+  const handleCall = React.useCallback(async () => {
+    if (!phoneUrl) {
+      toast.showToast('Telefonnumret är inte tillgängligt.', 'info');
+      return;
+    }
+    try {
+      await Linking.openURL(phoneUrl);
+    } catch {
+      console.warn('[member call] Kunde inte öppna telefonappen.');
+      toast.showToast('Kunde inte öppna telefonappen på den här enheten.', 'error');
+    }
+  }, [phoneUrl, toast]);
+
+  const isBlocked = member ? state.blockedUserIds.includes(member.id) : false;
+  const handleToggleBlock = React.useCallback(async () => {
+    if (!member || memberSavingRef.current) return;
+    const scope = memberScopeRef.current;
+    if (!scope) return;
+    let reason = 'Kunde inte ändra blockeringen. Försök igen.';
+    const changed = await runMemberChange(async () => {
+      const result = isBlocked ? await actions.unblockUser(member.id) : await actions.blockUser(member.id);
+      if (!result.success) reason = result.reason;
+      return result;
+    });
+    if (memberScopeRef.current !== scope) return;
+    if (changed) {
+      toast.showToast(
+        isBlocked ? 'Blockeringen är hävd.' : `${member.name} är blockerad.`,
+        'success',
+      );
+    } else {
+      toast.showToast(reason, 'error');
+    }
+  }, [actions, isBlocked, member, runMemberChange, toast]);
 
   const handleRoleCycle = React.useCallback(() => {
-    if (!member || !membership) {
+    if (!member || !membership || !canManageMembers) {
       return;
     }
     const index = roleOrder.indexOf(membership.role);
     const nextRole = roleOrder[(index + 1) % roleOrder.length];
-    const result = actions.updateMemberRole({ userId: member.id, stableId, role: nextRole });
-    if (!result.success) {
-      toast.showToast(result.reason, 'error');
-    }
-  }, [actions, member, membership, stableId, toast]);
+    void runMemberChange(() => actions.updateMemberRole({ userId: member.id, stableId, role: nextRole, customRole: undefined }));
+  }, [actions, canManageMembers, member, membership, stableId, runMemberChange]);
 
-  const handleRemoveMember = React.useCallback(() => {
-    if (!member) {
-      return;
+  const handleRemoveMember = React.useCallback(async () => {
+    const scope = memberScopeRef.current;
+    if (!scope || !member || isSelf || !canManageMembers || confirmingRemovalRef.current === scope) return;
+    confirmingRemovalRef.current = scope;
+    try {
+      const confirmed = await confirmAction({
+        title: 'Ta bort medlem?', message: 'Medlemmen förlorar åtkomst till stallet.',
+        confirmLabel: 'Ta bort', destructive: true,
+      });
+      if (!confirmed || memberScopeRef.current !== scope) return;
+      if (await runMemberChange(() => actions.removeMemberFromStable(member.id, stableId))) {
+        if (memberScopeRef.current !== scope) return;
+        toast.showToast('Medlem borttagen.', 'success');
+        handleBack();
+      }
+    } finally {
+      if (confirmingRemovalRef.current === scope) confirmingRemovalRef.current = null;
     }
-    const result = actions.removeMemberFromStable(member.id, stableId);
-    if (!result.success) {
-      toast.showToast(result.reason, 'error');
-    } else {
-      toast.showToast('Medlem borttagen.', 'success');
-      handleBack();
-    }
-  }, [actions, handleBack, member, stableId, toast]);
+  }, [actions, canManageMembers, handleBack, isSelf, member, stableId, toast, runMemberChange]);
 
   const wrapDesktop = (content: React.ReactNode) => {
     if (!isDesktopWeb) {
@@ -246,14 +324,38 @@ export default function MemberProfileScreen() {
         </View>
       </View>
       <View style={styles.heroActions}>
-        <TouchableOpacity style={styles.primaryActionButton} onPress={handleCall} activeOpacity={0.85}>
-          <Feather name="phone-call" size={16} color={palette.inverseText} />
-          <Text style={styles.primaryActionLabel}>Ring</Text>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={phoneUrl ? `Ring ${member.name}` : 'Telefonnummer inte tillgängligt'} accessibilityState={{ disabled: !phoneUrl }} disabled={!phoneUrl} style={[styles.primaryActionButton, !phoneUrl && styles.unavailableAction]} onPress={handleCall} activeOpacity={0.85}>
+          <Feather name="phone-call" size={16} color={palette.primaryText} />
+          <Text style={styles.primaryActionLabel}>{phoneUrl ? 'Ring' : 'Nummer saknas'}</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={styles.secondaryActionButton} onPress={handleMessage} activeOpacity={0.85}>
-          <Feather name="message-circle" size={16} color="#2D6CF6" />
-          <Text style={styles.secondaryActionLabel}>Chatta</Text>
-        </TouchableOpacity>
+        {!isSelf ? (
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Chatta med ${member.name}`} accessibilityState={{ disabled: startingChat || isBlocked, busy: startingChat }} disabled={startingChat || isBlocked} style={[styles.secondaryActionButton, isBlocked && styles.unavailableAction]} onPress={handleMessage} activeOpacity={0.85}>
+            <Feather name="message-circle" size={16} color={palette.primary} />
+            <Text style={styles.secondaryActionLabel}>{startingChat ? 'Öppnar…' : isBlocked ? 'Blockerad' : 'Chatta'}</Text>
+          </TouchableOpacity>
+        ) : null}
+        {!isSelf ? (
+          <TouchableOpacity
+            style={styles.blockActionButton}
+            onPress={handleToggleBlock}
+            activeOpacity={0.85}
+            accessibilityRole="button"
+            disabled={memberSaving}
+            accessibilityState={{ disabled: memberSaving, busy: memberSaving }}
+            accessibilityLabel={isBlocked ? 'Avblockera användare' : 'Blockera användare'}
+          >
+            <Feather
+              name={isBlocked ? 'user-check' : 'slash'}
+              size={16}
+              color={isBlocked ? palette.secondaryText : palette.error}
+            />
+            <Text
+              style={[styles.blockActionLabel, { color: isBlocked ? palette.secondaryText : palette.error }]}
+            >
+              {isBlocked ? 'Avblockera' : 'Blockera'}
+            </Text>
+          </TouchableOpacity>
+        ) : null}
       </View>
     </Card>
   );
@@ -263,7 +365,13 @@ export default function MemberProfileScreen() {
       <Text style={styles.sectionTitle}>Kontakt</Text>
       <View style={styles.detailList}>
         <DetailRow icon="mail" value={member.email ?? 'Ingen e-post'} />
-        <DetailRow icon="phone" value={member.phone || 'Inget nummer'} />
+        <DetailRow
+          icon="phone"
+          value={
+            member.phone ||
+            (isSelf || canManageMembers ? 'Inget nummer' : 'Endast synligt för admin')
+          }
+        />
         <DetailRow icon="map-pin" value={member.location || 'Okänd plats'} />
       </View>
     </Card>
@@ -284,7 +392,10 @@ export default function MemberProfileScreen() {
                   key={horse.id}
                   onPress={() => handleToggleHorse(horse.id)}
                   activeOpacity={0.85}
-                  disabled={!canManageMembers || isOwner}
+                  disabled={!canManageMembers || isOwner || memberSaving}
+                  accessibilityRole="button"
+                  aria-pressed={isAssigned}
+                  accessibilityState={{ disabled: !canManageMembers || isOwner || memberSaving, selected: isAssigned }}
                 >
                   <Pill
                     active={isAssigned}
@@ -319,7 +430,16 @@ export default function MemberProfileScreen() {
 
   const defaultPassSection = (
     <Card tone="muted" style={styles.sectionCard}>
-      <Text style={styles.sectionTitle}>Standardriddagar</Text>
+      <Text style={styles.sectionTitle}>Standardpass</Text>
+      <Text style={styles.sectionHint}>De tre valen nedan gäller äldre pass. Periodens egna pass hanteras i Fasta pass.</Text>
+      {(isSelf && currentMembership) || canManageMembers ? (
+        <TouchableOpacity style={[styles.adminButton, { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }]} onPress={() => {
+          if (stableId !== state.currentStableId) actions.setCurrentStable(stableId);
+          router.push({ pathname: '/season-schedule', params: { memberId: member.id } });
+        }} disabled={memberSaving} accessibilityRole="button" accessibilityLabel={`Fasta veckopass för ${member.name}`}>
+          <Text style={styles.adminButtonText}>Fasta veckopass</Text>
+        </TouchableOpacity>
+      ) : null}
       {member.defaultPasses.length || canManageMembers ? (
         <View style={styles.defaultPassGrid}>
           {DEFAULT_SLOTS.map((slot) => (
@@ -331,10 +451,15 @@ export default function MemberProfileScreen() {
                   return canManageMembers ? (
                     <TouchableOpacity
                       key={`${slot.value}-${day.value}`}
+                      style={{ width: isDesktopWeb ? '12%' : '23%' }}
                       onPress={() => handleToggleDefaultPass(day.value, slot.value)}
+                      disabled={memberSaving}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${slot.label}, ${day.label}`}
+                      aria-pressed={active}
                       activeOpacity={0.85}
                     >
-                      <Pill active={active} style={styles.defaultPassChip}>
+                      <Pill active={active} style={[styles.defaultPassChip, { width: '100%' }]}>
                         <Text
                           style={[
                             styles.defaultPassChipText,
@@ -395,16 +520,21 @@ export default function MemberProfileScreen() {
             style={[styles.adminButton, !canManageMembers && styles.adminButtonDisabled]}
             onPress={handleRoleCycle}
             activeOpacity={0.85}
-            disabled={!canManageMembers}
+            disabled={!canManageMembers || memberSaving}
+            accessibilityRole="button"
+            accessibilityLabel="Byt roll"
+            accessibilityState={{ disabled: !canManageMembers || memberSaving, busy: memberSaving }}
           >
-            <Text style={styles.adminButtonText}>Byt roll</Text>
+            <Text style={styles.adminButtonText}>{memberSaving ? 'Sparar…' : 'Byt roll'}</Text>
           </TouchableOpacity>
           {member.id !== state.currentUserId ? (
             <TouchableOpacity
               style={[styles.removeButton, !canManageMembers && styles.adminButtonDisabled]}
               onPress={handleRemoveMember}
               activeOpacity={0.85}
-              disabled={!canManageMembers}
+              disabled={!canManageMembers || memberSaving}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: !canManageMembers || memberSaving, busy: memberSaving }}
             >
               <Text style={styles.removeButtonText}>Ta bort från stallet</Text>
             </TouchableOpacity>
@@ -440,6 +570,8 @@ export default function MemberProfileScreen() {
               contentContainerStyle={[styles.content, isDesktopWeb && styles.contentDesktop]}
               showsVerticalScrollIndicator={false}
             >
+              {memberSaving && <Text accessibilityLiveRegion="polite" style={styles.sectionHint}>Sparar medlemsändring…</Text>}
+              {memberError && <Text accessibilityRole="alert" style={{ color: palette.error }}>{memberError}</Text>}
               {isDesktopWeb ? (
                 <View style={styles.desktopLayout}>
                   <View style={styles.desktopSidebarContent}>
@@ -490,6 +622,7 @@ function formatRange(start: string, end: string) {
 }
 
 const styles = StyleSheet.create({
+  unavailableAction: { opacity: 0.5 },
   background: { flex: 1 },
   safeArea: { flex: 1, backgroundColor: palette.background },
   scroll: { flex: 1 },
@@ -549,7 +682,7 @@ const styles = StyleSheet.create({
   heroName: { fontSize: 20, fontWeight: '700', color: palette.primaryText },
   heroMeta: { fontSize: 13, fontWeight: '600', color: palette.secondaryText },
   heroStable: { fontSize: 12, color: palette.secondaryText },
-  heroActions: { flexDirection: 'row', gap: 10, alignItems: 'center' },
+  heroActions: { flexDirection: 'row', gap: 10, alignItems: 'center', flexWrap: 'wrap' },
   primaryActionButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -557,9 +690,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 10,
     borderRadius: radius.full,
-    backgroundColor: palette.primary,
+    backgroundColor: palette.surface,
+    borderWidth: 1,
+    borderColor: palette.border,
   },
-  primaryActionLabel: { fontSize: 13, fontWeight: '600', color: palette.inverseText },
+  primaryActionLabel: { fontSize: 13, fontWeight: '600', color: palette.primaryText },
   secondaryActionButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -567,9 +702,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 10,
     borderRadius: radius.full,
-    backgroundColor: 'rgba(45, 108, 246, 0.12)',
+    backgroundColor: palette.accentSoft,
   },
   secondaryActionLabel: { fontSize: 13, fontWeight: '600', color: palette.primary },
+  blockActionButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: radius.full,
+    backgroundColor: palette.surfaceMuted,
+  },
+  blockActionLabel: { fontSize: 13, fontWeight: '600' },
   sectionCard: {
     paddingHorizontal: 18,
     paddingVertical: 16,
@@ -597,8 +742,8 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
   },
   ownerChip: {
-    backgroundColor: 'rgba(45, 108, 246, 0.08)',
-    borderColor: 'rgba(45, 108, 246, 0.25)',
+    backgroundColor: theme.tints.primary,
+    borderColor: palette.primary,
   },
   disabledChip: {
     opacity: 0.7,
@@ -607,9 +752,9 @@ const styles = StyleSheet.create({
   defaultPassRow: { gap: 8 },
   defaultPassRowLabel: { fontSize: 13, fontWeight: '600', color: palette.secondaryText },
   defaultPassRowChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  defaultPassChip: { paddingHorizontal: 10, paddingVertical: 6 },
+  defaultPassChip: { paddingHorizontal: 10, paddingVertical: 6, minWidth: 44, minHeight: 44, justifyContent: 'center', alignItems: 'center' },
   defaultPassChipText: { fontSize: 11, fontWeight: '600', color: palette.secondaryText },
-  defaultPassChipTextActive: { color: palette.primary },
+  defaultPassChipTextActive: { color: palette.inverseText },
   awayList: { gap: 10 },
   awayItem: { gap: 4, paddingBottom: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: palette.border },
   awayRange: { fontSize: 13, fontWeight: '600', color: palette.primaryText },

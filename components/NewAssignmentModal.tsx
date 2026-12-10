@@ -8,10 +8,16 @@ import {
   TextInput,
   KeyboardAvoidingView,
   Platform,
+  ScrollView,
 } from 'react-native';
 import { color, radius, space } from '@/design/tokens';
 import { systemPalette } from '@/design/system';
-import type { AssignmentSlot } from '@/context/AppDataContext';
+import { theme } from '@/components/theme';
+import { Feather } from '@expo/vector-icons';
+import type { ActionResult, AssignmentSlot } from '@/context/AppDataContext';
+import { generateId } from '@/lib/ids';
+import { isValidISODate, isValidTime } from '@/lib/dateValidation';
+import { DateTimeField } from '@/components/DateTimeField';
 
 type DateOption = {
   label: string;
@@ -19,10 +25,12 @@ type DateOption = {
 };
 
 export type AssignmentModalSubmit = {
+  requestId?: string;
   date?: string;
   slot?: AssignmentSlot;
   note?: string;
   assignToCurrentUser?: boolean;
+  assigneeId?: string | null;
   noteProvided: boolean;
   labelOverride?: string;
   time?: string;
@@ -30,8 +38,9 @@ export type AssignmentModalSubmit = {
 
 type NewAssignmentModalProps = {
   visible: boolean;
+  scopeKey: string;
   onClose: () => void;
-  onSubmit: (input: AssignmentModalSubmit) => void;
+  onSubmit: (input: AssignmentModalSubmit) => Promise<ActionResult<unknown>>;
   dateOptions: DateOption[];
   initialDate?: string;
   initialSlot?: AssignmentSlot;
@@ -39,8 +48,10 @@ type NewAssignmentModalProps = {
   initialLabel?: string;
   initialTime?: string;
   initialAssignToMe?: boolean;
+  members?: { id: string; name: string }[];
+  initialAssigneeId?: string | null;
   mode?: 'create' | 'edit';
-  onDelete?: () => void;
+  onDelete?: () => Promise<ActionResult>;
 };
 
 const slots: { label: string; value: AssignmentSlot }[] = [
@@ -51,6 +62,7 @@ const slots: { label: string; value: AssignmentSlot }[] = [
 
 export function NewAssignmentModal({
   visible,
+  scopeKey,
   onClose,
   onSubmit,
   dateOptions,
@@ -60,6 +72,8 @@ export function NewAssignmentModal({
   initialLabel,
   initialTime,
   initialAssignToMe,
+  members,
+  initialAssigneeId,
   mode = 'create',
   onDelete,
 }: NewAssignmentModalProps) {
@@ -75,15 +89,27 @@ export function NewAssignmentModal({
   const [label, setLabel] = React.useState(defaultLabel);
   const [time, setTime] = React.useState(defaultTime);
   const [assignToMe, setAssignToMe] = React.useState(initialAssignToMe ?? false);
+  const [assigneeId, setAssigneeId] = React.useState<string | null>(initialAssigneeId ?? null);
   const [labelTouched, setLabelTouched] = React.useState(false);
   const [timeTouched, setTimeTouched] = React.useState(false);
+  const wasVisible = React.useRef(false);
+  const savingRef = React.useRef(false);
+  const requestId = React.useRef<string | undefined>(undefined);
+  const [pending, setPending] = React.useState<'save' | 'delete' | null>(null);
+  const [error, setError] = React.useState('');
 
   const title = mode === 'edit' ? 'Redigera pass' : 'Nytt pass';
   const primaryLabel = mode === 'edit' ? 'Spara ändringar' : 'Skapa pass';
   const showDelete = mode === 'edit' && !!onDelete;
 
   React.useEffect(() => {
-    if (visible) {
+    if (!visible) {
+      wasVisible.current = false;
+      return;
+    }
+    if (!wasVisible.current) {
+      wasVisible.current = true;
+      requestId.current = generateId();
       const nextDate = initialDate ?? dateOptions[0]?.value ?? '';
       const nextSlot = initialSlot ?? 'Morning';
       const nextNote = initialNote ?? '';
@@ -96,8 +122,10 @@ export function NewAssignmentModal({
       setLabel(nextLabel);
       setTime(nextTime);
       setAssignToMe(initialAssignToMe ?? false);
+      setAssigneeId(initialAssigneeId ?? null);
       setLabelTouched(false);
       setTimeTouched(false);
+      setError('');
     }
   }, [
     visible,
@@ -106,12 +134,46 @@ export function NewAssignmentModal({
     initialSlot,
     initialNote,
     initialAssignToMe,
+    initialAssigneeId,
     initialLabel,
     initialTime,
   ]);
 
+  const handleClose = () => {
+    if (!savingRef.current) onClose();
+  };
+
+  const runAction = async (action: 'save' | 'delete', operation: () => Promise<ActionResult<unknown>>) => {
+    if (savingRef.current) return;
+    savingRef.current = true;
+    setPending(action);
+    setError('');
+    try {
+      const result = await operation();
+      if (result.success) onClose();
+      else setError(result.reason);
+    } catch (cause) {
+      console.warn('[assignment modal] Passåtgärden misslyckades', cause);
+      setError(action === 'delete'
+        ? 'Passet kunde inte tas bort. Försök igen.'
+        : 'Passet kunde inte sparas. Försök igen.');
+    } finally {
+      savingRef.current = false;
+      setPending(null);
+    }
+  };
+
   const handleSubmit = () => {
     if (!selectedDate) {
+      setError('Välj ett datum.');
+      return;
+    }
+    if (!isValidISODate(selectedDate)) {
+      setError('Ange ett giltigt datum i formatet ÅÅÅÅ-MM-DD.');
+      return;
+    }
+    if (time.trim() && !isValidTime(time.trim())) {
+      setError('Ange en giltig tid i formatet HH:MM (00:00–23:59).');
       return;
     }
 
@@ -119,16 +181,17 @@ export function NewAssignmentModal({
     const baselineNote = (initialNote ?? '').trim();
     const noteChanged = mode === 'edit' ? cleanedNote !== baselineNote : cleanedNote.length > 0;
 
-    onSubmit({
+    void runAction('save', () => onSubmit({
+      requestId: mode === 'create' ? requestId.current : undefined,
       date: selectedDate,
       slot: selectedSlot,
       note: cleanedNote,
       assignToCurrentUser: assignToMe,
+      assigneeId: members ? assigneeId : undefined,
       noteProvided: noteChanged,
       labelOverride: labelTouched ? label.trim() : undefined,
       time: timeTouched ? time.trim() : undefined,
-    });
-    onClose();
+    }));
   };
 
   return (
@@ -136,23 +199,34 @@ export function NewAssignmentModal({
       visible={visible}
       animationType="slide"
       transparent
-      onRequestClose={onClose}
+      onRequestClose={handleClose}
     >
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.overlay}
       >
-        <TouchableOpacity style={styles.backdrop} activeOpacity={1} onPress={onClose} />
-        <View style={styles.sheet}>
-          <Text style={styles.title}>{title}</Text>
+        <TouchableOpacity style={styles.backdrop} activeOpacity={1} onPress={handleClose} disabled={pending !== null} />
+        <ScrollView style={styles.sheetContainer} contentContainerStyle={styles.sheet} keyboardShouldPersistTaps="handled">
+          <View style={styles.header}>
+            <View style={styles.titleBlock}>
+              <Text style={styles.eyebrow}>STALLPASS</Text>
+              <Text style={styles.title}>{title}</Text>
+            </View>
+            <TouchableOpacity style={styles.closeButton} onPress={handleClose} disabled={pending !== null} accessibilityRole="button" accessibilityLabel="Stäng passformuläret">
+              <Feather name="x" size={22} color={color.text} />
+            </TouchableOpacity>
+          </View>
+          <Text style={styles.description}>Välj datum och tid, och vem som ansvarar. Återkommande pass skapar du från Schema.</Text>
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Datum</Text>
-            <View style={styles.optionRow}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.optionRow}>
               {dateOptions.map((option) => {
                 const active = option.value === selectedDate;
                 return (
                   <TouchableOpacity
                     key={option.value}
+                    disabled={pending !== null}
+                    accessibilityRole="button" accessibilityState={{ selected: active, disabled: pending !== null }}
                     style={[styles.optionChip, active && styles.optionChipActive]}
                     onPress={() => setSelectedDate(option.value)}
                   >
@@ -162,7 +236,7 @@ export function NewAssignmentModal({
                   </TouchableOpacity>
                 );
               })}
-            </View>
+            </ScrollView>
           </View>
 
           <View style={styles.section}>
@@ -173,6 +247,8 @@ export function NewAssignmentModal({
                 return (
                   <TouchableOpacity
                     key={slot.value}
+                    disabled={pending !== null}
+                    accessibilityRole="button" accessibilityState={{ selected: active, disabled: pending !== null }}
                     style={[styles.optionChip, active && styles.optionChipActive]}
                     onPress={() => setSelectedSlot(slot.value)}
                   >
@@ -188,11 +264,13 @@ export function NewAssignmentModal({
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Benämning</Text>
             <TextInput
+              editable={pending === null}
               value={label}
               onChangeText={(value) => {
                 setLabel(value);
                 setLabelTouched(true);
               }}
+              accessibilityLabel="Passets benämning"
               placeholder="Ex. Mockning, Harva ridhus"
               placeholderTextColor={color.textMuted}
               style={styles.compactInput}
@@ -201,7 +279,13 @@ export function NewAssignmentModal({
 
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Tid</Text>
-            <TextInput
+            <DateTimeField
+              mode="time"
+              label="Pass: tid"
+              scopeKey={scopeKey}
+              active={visible}
+              allowClear
+              editable={pending === null}
               value={time}
               onChangeText={(value) => {
                 setTime(value);
@@ -217,8 +301,10 @@ export function NewAssignmentModal({
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Anteckning</Text>
             <TextInput
+              editable={pending === null}
               value={note}
               onChangeText={setNote}
+              accessibilityLabel="Passets anteckning"
               placeholder="Beskrivning (valfritt)"
               placeholderTextColor={color.textMuted}
               style={styles.noteInput}
@@ -227,7 +313,23 @@ export function NewAssignmentModal({
             />
           </View>
 
+          {members ? <View style={styles.section}>
+            <Text style={styles.assignToggleLabel}>Ansvarig</Text>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Låt passet vara öppet" aria-pressed={assigneeId === null}
+              disabled={pending !== null} style={[styles.assignToggle, assigneeId === null && styles.assignToggleActive]}
+              onPress={() => setAssigneeId(null)}>
+              <Text style={[styles.assignToggleLabel, assigneeId === null && styles.assignToggleLabelActive]}>Låt passet vara öppet</Text>
+            </TouchableOpacity>
+            {members.map(member => <TouchableOpacity key={member.id} accessibilityRole="button"
+              accessibilityLabel={`Tilldela ${member.name}`} aria-pressed={assigneeId === member.id}
+              disabled={pending !== null} style={[styles.assignToggle, assigneeId === member.id && styles.assignToggleActive]}
+              onPress={() => setAssigneeId(member.id)}>
+              <Text style={[styles.assignToggleLabel, assigneeId === member.id && styles.assignToggleLabelActive]}>{member.name}</Text>
+            </TouchableOpacity>)}
+            <Text style={styles.assignToggleLabel}>Saknas någon? Personen behöver först acceptera sin inbjudan och skapa konto.</Text>
+          </View> : <>
           <TouchableOpacity
+            disabled={pending !== null}
             style={[styles.assignToggle, assignToMe && styles.assignToggleActive]}
             onPress={() => setAssignToMe((prev) => !prev)}
           >
@@ -235,47 +337,79 @@ export function NewAssignmentModal({
               {assignToMe ? 'Tilldelas mig direkt' : 'Låt passet vara öppet'}
             </Text>
           </TouchableOpacity>
+          </>}
 
           {showDelete ? (
-            <TouchableOpacity style={styles.deleteButton} onPress={onDelete}>
-              <Text style={styles.deleteButtonLabel}>Ta bort pass</Text>
+            <TouchableOpacity
+              style={styles.deleteButton}
+              accessibilityRole="button"
+              disabled={pending !== null}
+              onPress={() => onDelete && void runAction('delete', onDelete)}
+            >
+              <Text style={styles.deleteButtonLabel}>{pending === 'delete' ? 'Tar bort pass…' : 'Ta bort pass'}</Text>
             </TouchableOpacity>
           ) : null}
 
+          {error ? <Text accessibilityRole="alert" style={styles.errorText}>{error}</Text> : null}
+
           <View style={styles.actionRow}>
-            <TouchableOpacity style={styles.secondaryButton} onPress={onClose}>
+            <TouchableOpacity style={styles.secondaryButton} accessibilityRole="button" disabled={pending !== null} onPress={handleClose}>
               <Text style={styles.secondaryButtonLabel}>Avbryt</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.primaryButton} onPress={handleSubmit}>
-              <Text style={styles.primaryButtonLabel}>{primaryLabel}</Text>
+            <TouchableOpacity style={styles.primaryButton} accessibilityRole="button" disabled={pending !== null} onPress={handleSubmit}>
+              <Text style={styles.primaryButtonLabel}>{pending === 'save' ? 'Sparar pass…' : primaryLabel}</Text>
             </TouchableOpacity>
           </View>
-        </View>
+        </ScrollView>
       </KeyboardAvoidingView>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  titleBlock: { gap: 6, flex: 1 },
+  eyebrow: { fontFamily: theme.fonts.semibold, fontSize: 11, letterSpacing: 1.3, color: theme.colors.secondaryText },
+  closeButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  description: { fontFamily: theme.fonts.regular, fontSize: 13, lineHeight: 20, color: theme.colors.secondaryText },
   overlay: {
     flex: 1,
-    justifyContent: 'flex-end',
-    backgroundColor: 'rgba(0,0,0,0.2)',
+    justifyContent: Platform.OS === 'web' ? 'center' : 'flex-end',
+    alignItems: 'center',
+    backgroundColor: 'rgba(0,0,0,0.28)',
   },
-  backdrop: {
-    flex: 1,
-  },
+  backdrop: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
   sheet: {
     backgroundColor: color.card,
     borderTopLeftRadius: radius.xl,
     borderTopRightRadius: radius.xl,
+    borderBottomLeftRadius: Platform.OS === 'web' ? radius.xl : 0,
+    borderBottomRightRadius: Platform.OS === 'web' ? radius.xl : 0,
     paddingHorizontal: space.lg,
     paddingTop: space.lg,
     paddingBottom: space.xl,
     gap: 16,
   },
+  sheetContainer: {
+    width: '100%',
+    maxWidth: 580,
+    maxHeight: '90%',
+    flexGrow: 0,
+    backgroundColor: color.card,
+    borderTopLeftRadius: radius.xl,
+    borderTopRightRadius: radius.xl,
+    borderBottomLeftRadius: Platform.OS === 'web' ? radius.xl : 0,
+    borderBottomRightRadius: Platform.OS === 'web' ? radius.xl : 0,
+  },
+  errorText: {
+    fontFamily: theme.fonts.medium,
+    color: systemPalette.error,
+    fontSize: 14,
+    lineHeight: 20,
+  },
   title: {
-    fontSize: 20,
+    fontFamily: theme.fonts.semibold,
+    fontSize: 24,
     fontWeight: '600',
     color: color.text,
   },
@@ -283,6 +417,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   sectionTitle: {
+    fontFamily: theme.fonts.medium,
     fontSize: 13,
     fontWeight: '600',
     color: color.text,
@@ -294,58 +429,76 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   optionChip: {
+    minHeight: 44,
+    justifyContent: 'center',
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: radius.full,
-    backgroundColor: 'rgba(15,22,34,0.08)',
+    backgroundColor: color.card,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
   },
   optionChipActive: {
-    backgroundColor: systemPalette.primary,
+    backgroundColor: theme.colors.surfaceMuted,
+    borderWidth: 1,
+    borderColor: color.text,
   },
   optionChipLabel: {
+    fontFamily: theme.fonts.regular,
     fontSize: 13,
     color: color.text,
   },
   optionChipLabelActive: {
-    color: systemPalette.textInverse,
+    color: color.text,
     fontWeight: '600',
   },
   noteInput: {
+    fontFamily: theme.fonts.regular,
     borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: 'rgba(15,22,34,0.12)',
     paddingHorizontal: 14,
     paddingVertical: 12,
-    fontSize: 14,
+    fontSize: 16,
     color: color.text,
     minHeight: 90,
     textAlignVertical: 'top',
   },
   compactInput: {
+    minHeight: 48,
+    fontFamily: theme.fonts.regular,
     borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: 'rgba(15,22,34,0.12)',
     paddingHorizontal: 14,
     paddingVertical: 10,
-    fontSize: 14,
+    fontSize: 16,
     color: color.text,
   },
   assignToggle: {
     borderRadius: radius.full,
     paddingVertical: 10,
     paddingHorizontal: 16,
-    backgroundColor: 'rgba(15,22,34,0.08)',
-    alignSelf: 'flex-start',
+    backgroundColor: color.card,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    minHeight: 46,
+    justifyContent: 'center',
   },
   assignToggleActive: {
-    backgroundColor: systemPalette.primary,
+    backgroundColor: theme.colors.surfaceMuted,
+    borderWidth: 1,
+    borderColor: color.text,
   },
   assignToggleLabel: {
+    fontFamily: theme.fonts.regular,
+    lineHeight: 20,
     fontSize: 13,
     color: color.text,
   },
   assignToggleLabelActive: {
-    color: systemPalette.textInverse,
+    fontFamily: theme.fonts.medium,
+    color: color.text,
     fontWeight: '600',
   },
   actionRow: {
@@ -356,6 +509,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   secondaryButton: {
+    minHeight: 48,
     flex: 1,
     borderRadius: radius.full,
     borderWidth: 1,
@@ -365,21 +519,26 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   secondaryButtonLabel: {
-    fontSize: 14,
+    fontFamily: theme.fonts.medium,
+    fontSize: 16,
     color: color.text,
     fontWeight: '500',
   },
   primaryButton: {
+    minHeight: 48,
     flex: 1,
     borderRadius: radius.full,
-    backgroundColor: systemPalette.primary,
+    backgroundColor: color.card,
+    borderWidth: 1,
+    borderColor: color.text,
     paddingVertical: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
   primaryButtonLabel: {
-    fontSize: 14,
-    color: systemPalette.textInverse,
+    fontFamily: theme.fonts.medium,
+    fontSize: 16,
+    color: color.text,
     fontWeight: '600',
   },
   deleteButton: {
@@ -387,6 +546,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   deleteButtonLabel: {
+    fontFamily: theme.fonts.medium,
     fontSize: 14,
     color: systemPalette.error,
     fontWeight: '600',

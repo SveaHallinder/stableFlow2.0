@@ -7,7 +7,6 @@ import { theme } from '@/components/theme';
 import { radius } from '@/design/tokens';
 import { resolveStableSettings, useAppData } from '@/context/AppDataContext';
 import { useToast } from '@/components/ToastProvider';
-import { supabase } from '@/lib/supabase';
 
 const palette = theme.colors;
 
@@ -20,8 +19,8 @@ export default function OnboardingResources() {
   const router = useRouter();
   const toast = useToast();
   const params = useLocalSearchParams();
-  const returnTo = typeof params.returnTo === 'string' ? (params.returnTo as Href) : undefined;
-  const { state, actions } = useAppData();
+  const returnTo = typeof params.returnTo === 'string' ? (params.returnTo as Href) : '/(onboarding)/setup';
+  const { state, actions, hydrating } = useAppData();
   const { stables, currentStableId, farms } = state;
   const currentUser = state.users[state.currentUserId];
   const manageableStableIds = React.useMemo(() => {
@@ -41,7 +40,7 @@ export default function OnboardingResources() {
   );
 
   const hasFarms = farms.length > 0;
-  const fallbackFarmId = activeStable?.farmId || farms[0]?.id || '';
+  const fallbackFarmId = activeStable?.farmId || '';
   const [activeFarmId, setActiveFarmId] = React.useState(fallbackFarmId);
   const activeFarm = React.useMemo(
     () => farms.find((farm) => farm.id === activeFarmId),
@@ -59,8 +58,14 @@ export default function OnboardingResources() {
     hasRoundPen: false,
   });
   const [saving, setSaving] = React.useState(false);
+  const savingRef = React.useRef(false);
+  const dirtyResourceRef = React.useRef(new Set<keyof ResourceDraft>());
+  const draftScopeRef = React.useRef('');
+  const scopeKey = useFarmResources ? `farm:${activeFarmId}` : `stable:${activeStableId}`;
+  const [saveError, setSaveError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
+    if (hydrating) return;
     if (!stables.length) {
       router.replace('/(onboarding)/setup');
       return;
@@ -71,7 +76,7 @@ export default function OnboardingResources() {
     if (activeStableId && !stables.some((stable) => stable.id === activeStableId)) {
       setActiveStableId(fallbackStableId);
     }
-  }, [activeStableId, fallbackStableId, router, stables]);
+  }, [activeStableId, fallbackStableId, router, stables, hydrating]);
 
   React.useEffect(() => {
     if (!hasFarms) {
@@ -80,7 +85,7 @@ export default function OnboardingResources() {
       }
       return;
     }
-    const nextFarmId = activeStable?.farmId || farms[0]?.id || '';
+    const nextFarmId = activeStable?.farmId || '';
     if (!activeFarmId && nextFarmId) {
       setActiveFarmId(nextFarmId);
       return;
@@ -89,181 +94,88 @@ export default function OnboardingResources() {
       setActiveFarmId(nextFarmId);
       return;
     }
-    if (activeStable?.farmId && activeStable.farmId !== activeFarmId) {
-      setActiveFarmId(activeStable.farmId);
-    }
   }, [activeFarmId, activeStable?.farmId, farms, hasFarms]);
 
   React.useEffect(() => {
-    if (useFarmResources) {
-      const farmHasArena = activeFarm?.hasIndoorArena ?? false;
-      const farmRoundPen = farmStables.some((stable) => resolveStableSettings(stable).arena.hasRoundPen);
-      setDraft({
-        hasArena: farmHasArena,
-        hasRoundPen: farmRoundPen,
-      });
-      return;
+    if (draftScopeRef.current !== scopeKey) {
+      draftScopeRef.current = scopeKey;
+      dirtyResourceRef.current.clear();
+      setSaveError(null);
     }
     const settings = resolveStableSettings(activeStable);
-    setDraft({
-      hasArena: settings.arena.hasArena,
-      hasRoundPen: settings.arena.hasRoundPen,
-    });
-  }, [activeFarm, activeStable, farmStables, useFarmResources]);
+    const hasArena = useFarmResources ? activeFarm?.hasIndoorArena ?? false : settings.arena.hasArena;
+    const hasRoundPen = useFarmResources
+      ? farmStables.some((stable) => resolveStableSettings(stable).arena.hasRoundPen)
+      : settings.arena.hasRoundPen;
+    setDraft(previous => ({
+      hasArena: dirtyResourceRef.current.has('hasArena') ? previous.hasArena : hasArena,
+      hasRoundPen: dirtyResourceRef.current.has('hasRoundPen') ? previous.hasRoundPen : hasRoundPen,
+    }));
+  }, [activeFarm?.hasIndoorArena, activeStable, farmStables, scopeKey, useFarmResources]);
 
   const handleSelectStable = React.useCallback(
     (stableId: string) => {
+      if (savingRef.current) return;
       setActiveStableId(stableId);
+      setActiveFarmId(stables.find(stable => stable.id === stableId)?.farmId ?? '');
       actions.setCurrentStable(stableId);
     },
-    [actions],
+    [actions, stables],
   );
 
   const handleSelectFarm = React.useCallback((farmId: string) => {
+    if (savingRef.current) return;
     setActiveFarmId(farmId);
   }, []);
 
   const handleSave = React.useCallback(async () => {
-    if (saving) {
+    if (savingRef.current) return false;
+    if ((useFarmResources && !activeFarmId) || (!useFarmResources && !activeStableId)) {
+      setSaveError(useFarmResources ? 'Välj en gård först.' : 'Välj ett stall först.');
       return false;
     }
-    if (useFarmResources && !activeFarmId) {
-      toast.showToast('Välj en gård först.', 'error');
-      return false;
-    }
-    if (!useFarmResources && !activeStableId) {
-      toast.showToast('Välj ett stall först.', 'error');
-      return false;
-    }
-
+    savingRef.current = true;
     setSaving(true);
+    setSaveError(null);
     try {
-      const userId = state.currentUserId;
-      if (useFarmResources && activeFarmId) {
-        const accessStableId =
-          farmStables.find((stable) => manageableStableIds.has(stable.id))?.id ||
-          stables.find((stable) => manageableStableIds.has(stable.id))?.id ||
-          '';
+      const dirty = new Set(dirtyResourceRef.current);
+      const arena = {
+        ...(dirty.has('hasArena') ? { hasArena: draft.hasArena } : {}),
+        ...(dirty.has('hasRoundPen') ? { hasRoundPen: draft.hasRoundPen } : {}),
+      };
+      let targets = stables.filter((stable) => stable.id === activeStableId);
+      if (useFarmResources) {
+        targets = farmStables.filter((stable) => manageableStableIds.has(stable.id));
+        const accessStableId = targets[0]?.id;
         if (!accessStableId) {
-          toast.showToast('Du måste vara stallägare för minst ett stall i gården.', 'error');
+          setSaveError('Du måste vara stallägare för minst ett stall i gården.');
           return false;
         }
-        const farmName = activeFarm?.name || 'Gård';
-        const farmPayload = {
-          id: activeFarmId,
-          name: farmName,
-          location: activeFarm?.location ?? null,
-          has_indoor_arena: draft.hasArena,
-          arena_note: activeFarm?.arenaNote ?? null,
-        };
-        const farmResult = await supabase.from('farms').upsert(farmPayload);
-        if (farmResult.error) {
-          toast.showToast(`Kunde inte spara gård. ${farmResult.error.message}`, 'error');
-          return false;
-        }
-        const farmLocalResult = actions.upsertFarm(
-          {
-            id: activeFarmId,
-            name: farmName,
-            location: activeFarm?.location,
-            hasIndoorArena: draft.hasArena,
-            arenaNote: activeFarm?.arenaNote,
-            accessStableId,
-          },
-          { skipPersist: true },
-        );
-        if (!farmLocalResult.success) {
-          toast.showToast(farmLocalResult.reason, 'error');
-          return false;
-        }
-        const targets = farmStables.length ? farmStables : stables.filter((stable) => stable.farmId === activeFarmId);
-        const allowedTargets = targets.filter((stable) => manageableStableIds.has(stable.id));
-        if (!allowedTargets.length) {
-          toast.showToast('Du måste vara stallägare för att spara resurser.', 'error');
-          return false;
-        }
-        for (const stable of allowedTargets) {
-          const settings = resolveStableSettings(stable);
-          const nextSettings = {
-            ...settings,
-            arena: {
-              ...settings.arena,
-              hasArena: draft.hasArena,
-              hasRoundPen: draft.hasRoundPen,
-            },
-            onboarding: {
-              ...settings.onboarding,
-              resourcesComplete: true,
-            },
-          };
-          const stablePayload = { settings: nextSettings };
-          const stableResult = await supabase.from('stables').update(stablePayload).eq('id', stable.id);
-          if (stableResult.error) {
-            toast.showToast(`Kunde inte spara resurser för ${stable.name}. ${stableResult.error.message}`, 'error');
-            return false;
-          }
-          const stableLocalResult = actions.updateStable(
-            { id: stable.id, updates: { settings: nextSettings } },
-            { skipPersist: true },
-          );
-          if (!stableLocalResult.success) {
-            toast.showToast(stableLocalResult.reason, 'error');
-            return false;
-          }
-        }
-      } else {
-        const settings = resolveStableSettings(activeStable);
-        const nextSettings = {
-          ...settings,
-          arena: {
-            ...settings.arena,
-            hasArena: draft.hasArena,
-            hasRoundPen: draft.hasRoundPen,
-          },
-          onboarding: {
-            ...settings.onboarding,
-            resourcesComplete: true,
-          },
-        };
-        const stablePayload = { settings: nextSettings };
-        const stableResult = await supabase.from('stables').update(stablePayload).eq('id', activeStableId);
-        if (stableResult.error) {
-          toast.showToast(`Kunde inte spara resurser. ${stableResult.error.message}`, 'error');
-          return false;
-        }
-        const stableLocalResult = actions.updateStable(
-          { id: activeStableId, updates: { settings: nextSettings } },
-          { skipPersist: true },
-        );
-        if (!stableLocalResult.success) {
-          toast.showToast(stableLocalResult.reason, 'error');
-          return false;
+        if (dirty.has('hasArena')) {
+          const result = await actions.upsertFarm({ id: activeFarmId, hasIndoorArena: draft.hasArena, accessStableId });
+          if (!result.success) { setSaveError(result.reason); return false; }
         }
       }
-
+      if (!targets.length) { setSaveError('Stallet kunde inte hittas.'); return false; }
+      for (const stable of targets) {
+        const result = await actions.updateStable({ id: stable.id, updates: {
+          settings: { arena, onboarding: { resourcesComplete: true } },
+        } });
+        if (!result.success) { setSaveError(result.reason); return false; }
+      }
+      if (draftScopeRef.current !== scopeKey) {
+        setSaveError('Vald gård eller valt stall har ändrats. Kontrollera uppgifterna igen.');
+        return false;
+      }
+      dirtyResourceRef.current.clear();
       toast.showToast('Resurser sparade.', 'success');
       return true;
-    } finally {
-      setSaving(false);
-    }
-  }, [
-    actions,
-    activeFarm?.arenaNote,
-    activeFarm?.location,
-    activeFarm?.name,
-    activeFarmId,
-    activeStable,
-    activeStableId,
-    draft.hasArena,
-    draft.hasRoundPen,
-    farmStables,
-    manageableStableIds,
-    saving,
-    stables,
-    state.currentUserId,
-    toast,
-    useFarmResources,
-  ]);
+    } catch (error) {
+      console.warn('[resource save] Kunde inte spara resurser', error);
+      setSaveError('Resurserna kunde inte sparas. Dina val finns kvar. Försök igen.');
+      return false;
+    } finally { savingRef.current = false; setSaving(false); }
+  }, [actions, activeFarmId, activeStableId, draft.hasArena, draft.hasRoundPen, farmStables, manageableStableIds, scopeKey, stables, toast, useFarmResources]);
 
   const handleNext = React.useCallback(async () => {
     if (await handleSave()) {
@@ -276,6 +188,7 @@ export default function OnboardingResources() {
   }, [handleSave, returnTo, router]);
 
   const handleBack = React.useCallback(() => {
+    if (savingRef.current) return;
     if (returnTo) {
       router.replace(returnTo);
     } else {
@@ -285,10 +198,10 @@ export default function OnboardingResources() {
 
   return (
     <OnboardingShell
-      title="Resurser"
+      title="Ditt stall"
       subtitle={`Svara på två frågor om ridhus och volt för ${scopeLabel}.`}
-      step={3}
-      total={6}
+      step={2}
+      total={4}
       allowExit={false}
       onBack={handleBack}
       onNext={handleNext}
@@ -296,6 +209,14 @@ export default function OnboardingResources() {
       disableNext={saving}
       showProgress
     >
+      {activeStable ? <Card style={styles.card}>
+        <Text style={styles.sectionTitle}>{activeStable.name}</Text>
+        <Text style={styles.sectionHint}>{activeStable.location || 'Ingen plats angiven ännu'}</Text>
+        <TouchableOpacity accessibilityRole="button" style={styles.editDetails} disabled={saving} onPress={() => router.push('/(onboarding)/stable-details')}>
+          <Text style={styles.linkText}>Ändra namn och plats</Text>
+        </TouchableOpacity>
+      </Card> : null}
+      {saveError ? <Text accessibilityRole="alert" style={{ color: palette.error }}>{saveError}</Text> : null}
       {useFarmResources ? (
         farms.length > 1 ? (
           <Card tone="muted" style={styles.card}>
@@ -306,7 +227,11 @@ export default function OnboardingResources() {
                 return (
                   <TouchableOpacity
                     key={farm.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Välj gård ${farm.name}`}
+                    accessibilityState={{ selected: active, disabled: saving }}
                     style={[styles.chip, active && styles.chipActive]}
+                    disabled={saving}
                     onPress={() => handleSelectFarm(farm.id)}
                     activeOpacity={0.85}
                   >
@@ -331,7 +256,11 @@ export default function OnboardingResources() {
               return (
                 <TouchableOpacity
                   key={stable.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Välj stall ${stable.name}`}
+                  accessibilityState={{ selected: active, disabled: saving }}
                   style={[styles.chip, active && styles.chipActive]}
+                  disabled={saving}
                   onPress={() => handleSelectStable(stable.id)}
                   activeOpacity={0.85}
                 >
@@ -352,8 +281,12 @@ export default function OnboardingResources() {
           ].map((option) => (
             <TouchableOpacity
               key={option.label}
+              accessibilityRole="button"
+              accessibilityLabel={`Ridhus: ${option.label}`}
+              accessibilityState={{ selected: draft.hasArena === option.value, disabled: saving }}
               style={[styles.toggleChip, draft.hasArena === option.value && styles.toggleChipActive]}
-              onPress={() => setDraft((prev) => ({ ...prev, hasArena: option.value }))}
+              disabled={saving}
+              onPress={() => { dirtyResourceRef.current.add('hasArena'); setDraft((prev) => ({ ...prev, hasArena: option.value })); }}
               activeOpacity={0.85}
             >
               <Text style={[styles.toggleText, draft.hasArena === option.value && styles.toggleTextActive]}>
@@ -373,8 +306,12 @@ export default function OnboardingResources() {
           ].map((option) => (
             <TouchableOpacity
               key={option.label}
+              accessibilityRole="button"
+              accessibilityLabel={`Volt: ${option.label}`}
+              accessibilityState={{ selected: draft.hasRoundPen === option.value, disabled: saving }}
               style={[styles.toggleChip, draft.hasRoundPen === option.value && styles.toggleChipActive]}
-              onPress={() => setDraft((prev) => ({ ...prev, hasRoundPen: option.value }))}
+              disabled={saving}
+              onPress={() => { dirtyResourceRef.current.add('hasRoundPen'); setDraft((prev) => ({ ...prev, hasRoundPen: option.value })); }}
               activeOpacity={0.85}
             >
               <Text style={[styles.toggleText, draft.hasRoundPen === option.value && styles.toggleTextActive]}>
@@ -399,6 +336,8 @@ export default function OnboardingResources() {
 }
 
 const styles = StyleSheet.create({
+  editDetails: { minHeight: 44, justifyContent: 'center' },
+  linkText: { color: palette.primary, fontSize: 14, fontFamily: 'Inter-Medium' },
   card: { padding: 16, gap: 12, borderRadius: radius.lg },
   sectionTitle: { fontSize: 16, fontWeight: '700', color: palette.primaryText },
   sectionHint: { fontSize: 12, color: palette.secondaryText },
@@ -412,9 +351,9 @@ const styles = StyleSheet.create({
     borderColor: palette.border,
     backgroundColor: palette.surface,
   },
-  toggleChipActive: { backgroundColor: palette.primary, borderColor: palette.primary },
+  toggleChipActive: { backgroundColor: palette.surface, borderColor: palette.primaryText },
   toggleText: { fontSize: 12, color: palette.primaryText },
-  toggleTextActive: { color: palette.inverseText, fontWeight: '600' },
+  toggleTextActive: { color: palette.primaryText, fontWeight: '600' },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: {
     paddingVertical: 6,
@@ -424,7 +363,7 @@ const styles = StyleSheet.create({
     borderColor: palette.border,
     backgroundColor: palette.surface,
   },
-  chipActive: { backgroundColor: palette.primary, borderColor: palette.primary },
+  chipActive: { backgroundColor: palette.surface, borderColor: palette.primaryText },
   chipText: { fontSize: 12, color: palette.primaryText },
-  chipTextActive: { color: palette.inverseText, fontWeight: '600' },
+  chipTextActive: { color: palette.primaryText, fontWeight: '600' },
 });

@@ -1,7 +1,9 @@
+import { generateId } from '@/lib/ids';
 import React from 'react';
 import {
-  Image,
   KeyboardAvoidingView,
+  ActivityIndicator,
+  Linking,
   Modal,
   Platform,
   Pressable,
@@ -14,29 +16,31 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import { useRouter, useLocalSearchParams, type Href } from 'expo-router';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Feather } from '@expo/vector-icons';
-import HeartIcon from '@/assets/images/Heart.svg';
-import SpeechBubbleIcon from '@/assets/images/Speech Bubble.svg';
-import CloudSun from '@/assets/images/cloud-sun.svg';
-import UserGroupsIcon from '@/assets/images/User Groups.svg';
+import { AppIcon } from '@/components/AppIcon';
+import { LinearGradient } from 'expo-linear-gradient';
+import HeartIcon from '@/assets/images/figma/heart.svg';
+import SpeechBubbleIcon from '@/assets/images/figma/comment.svg';
+import UserGroupsIcon from '@/assets/images/figma/group.svg';
+import SearchIcon from '@/assets/images/figma/search.svg';
 import { theme } from '@/components/theme';
-import { quickActionVariants, systemPalette } from '@/design/system';
 import { Card, HeaderIconButton } from '@/components/Primitives';
 import { Avatar } from '@/components/Avatar';
 import { ScreenHeader } from '@/components/ScreenHeader';
+import { DataSyncStatus } from '@/components/DataSyncStatus';
 import { StableSwitcher } from '@/components/StableSwitcher';
 import { color, radius, space } from '@/design/tokens';
 import { useAppData } from '@/context/AppDataContext';
 import { useToast } from '@/components/ToastProvider';
-import type { UserRole } from '@/context/AppDataContext';
 import { roleLabels } from '@/lib/roleLabels';
 import {
   groupAssignmentsByDay,
   toISODate,
 } from '@/lib/schedule';
+import { deriveFeedFocus, deriveTodayOverview, getCurrentFeedSlot } from '@/lib/today';
+import { getPaddockHorses, hasUnconfirmedPaddockLinks } from '@/lib/paddockLinks';
 import { formatShortDate, formatTimeAgo } from '@/lib/time';
 import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
 import { useWeather } from '@/hooks/useWeather';
@@ -60,29 +64,18 @@ type QuickAction = {
 
 const tourSteps = [
   {
-    title: 'Överblick',
+    title: 'Idag',
     text: 'Se viktiga aviseringar, dagens läge och snabbåtgärder för pass, lediga pass, händelser och hagar.',
   },
   {
     title: 'Schema & standardpass',
-    text: 'Kolla dina rid-/stallpass, markera “kan inte” eller “klart”, och välj standarddagar så schemat fylls automatiskt.',
+    text: 'Kolla dina rid-/stallpass och markera “kan inte” eller “klart”. Välj standarddagar för automatisk tilldelning av passen som admin skapar.',
   },
   {
     title: 'Hagar & kartor',
     text: 'Lägg till hagar med bild/karta och skriv ut listor så alla ser var hästarna går – sommar, vinter eller året runt.',
   },
 ];
-
-const quickActionStyles: Record<
-  QuickActionTint,
-  { gradient: [string, string]; icon: string; accentBorder: string; shadow: string }
-> = {
-  primary: quickActionVariants.primary,
-  accent: quickActionVariants.accent,
-  warning: quickActionVariants.warning,
-};
-
-
 
 export default function OverviewScreen() {
   const router = useRouter();
@@ -91,18 +84,16 @@ export default function OverviewScreen() {
     assignmentHistory,
     assignments,
     alerts,
+    stableAlerts,
     messages: messageItems,
     posts: postItems,
     currentUserId,
     paddocks,
-    horses,
     currentStableId,
-    users,
     stables,
   } = state;
   const toast = useToast();
   const isDesktopWeb = useIsDesktopWeb();
-  const isWeb = Platform.OS === 'web';
   const { tour } = useLocalSearchParams<{ tour?: string }>();
   const activeAssignments = React.useMemo(
     () => assignments.filter((assignment) => assignment.stableId === currentStableId),
@@ -112,21 +103,28 @@ export default function OverviewScreen() {
     () => paddocks.filter((paddock) => paddock.stableId === currentStableId),
     [paddocks, currentStableId],
   );
-  const activeHorses = React.useMemo(
-    () => horses.filter((horse) => horse.stableId === currentStableId),
-    [horses, currentStableId],
-  );
-
   const [messagesExpanded, setMessagesExpanded] = React.useState(false);
   const [postsExpanded, setPostsExpanded] = React.useState(false);
+  const [horseStatusExpanded, setHorseStatusExpanded] = React.useState(false);
   const [eventsModalVisible, setEventsModalVisible] = React.useState(false);
+  const [eventSaving, setEventSaving] = React.useState(false);
+  const eventSavingRef = React.useRef(false);
+  const eventIdRef = React.useRef<string | null>(null);
+  const [eventSaveError, setEventSaveError] = React.useState<string | null>(null);
+  const [resolvingAlertId, setResolvingAlertId] = React.useState<string | null>(null);
+  const resolvingAlertRef = React.useRef(false);
+  const [alertResolveError, setAlertResolveError] = React.useState<string | null>(null);
   const [eventText, setEventText] = React.useState('');
+  const [eventKind, setEventKind] = React.useState<'event' | 'important' | 'urgent'>('event');
   const [tourVisible, setTourVisible] = React.useState(tour === 'intro');
   const [tourStep, setTourStep] = React.useState(0);
 
   React.useEffect(() => {
     if (eventsModalVisible) {
+      eventIdRef.current = generateId();
+      setEventSaveError(null);
       setEventText('');
+      setEventKind('event');
     }
   }, [eventsModalVisible]);
 
@@ -138,6 +136,10 @@ export default function OverviewScreen() {
 
   const { permissions } = derived;
   const canManageDayEvents = permissions.canManageDayEvents;
+  const canResolveStableAlerts =
+    permissions.canManageAssignments ||
+    permissions.canManageDayEvents ||
+    permissions.canManageOnboarding;
   const membership = derived.membership;
   const roleLabel =
     membership?.customRole?.trim() || roleLabels[membership?.role ?? 'guest'];
@@ -149,7 +151,7 @@ export default function OverviewScreen() {
   const showOnboardingEntry = isOwner && !onboardingComplete;
 
   const activeMessages = React.useMemo(
-    () => messageItems.filter((item) => !item.stableId || item.stableId === currentStableId),
+    () => messageItems.filter((item) => (!item.stableId || item.stableId === currentStableId) && (item.unreadCount ?? 0) > 0),
     [messageItems, currentStableId],
   );
   const activePosts = React.useMemo(
@@ -163,7 +165,7 @@ export default function OverviewScreen() {
     }
     const assignmentById = new Map(assignments.map((assignment) => [assignment.id, assignment]));
     const seen = new Map<string, { activity: AssignmentHistoryEntry; count: number }>();
-    const ordered: Array<{ activity: AssignmentHistoryEntry; count: number }> = [];
+    const ordered: { activity: AssignmentHistoryEntry; count: number }[] = [];
 
     for (const activity of assignmentHistory) {
       const assignment = assignmentById.get(activity.assignmentId);
@@ -185,6 +187,23 @@ export default function OverviewScreen() {
 
   const latestEvent = alerts[0];
   const recentEvents = alerts.slice(0, 3);
+  const activeStableAlerts = React.useMemo(() => {
+    const severityRank = { urgent: 0, important: 1, info: 2 };
+    return stableAlerts
+      .filter(
+        (alert) =>
+          alert.stableId === currentStableId &&
+          !alert.resolvedAt &&
+          alert.severity !== 'info',
+      )
+      .sort((a, b) => {
+        const severityDiff = severityRank[a.severity] - severityRank[b.severity];
+        if (severityDiff !== 0) {
+          return severityDiff;
+        }
+        return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+      });
+  }, [currentStableId, stableAlerts]);
 
   const closeTour = React.useCallback(() => {
     setTourVisible(false);
@@ -200,6 +219,11 @@ export default function OverviewScreen() {
     setTourStep((prev) => Math.min(tourSteps.length - 1, prev + 1));
   }, [closeTour, tourStep]);
   const todayIso = toISODate(new Date());
+  const todayDateLabel = new Date().toLocaleDateString('sv-SE', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  });
   const groupedDays = React.useMemo(
     () => groupAssignmentsByDay(activeAssignments),
     [activeAssignments],
@@ -216,9 +240,13 @@ export default function OverviewScreen() {
     () => groupedDays.find((day) => day.isoDate === todayIso),
     [groupedDays, todayIso],
   );
+  const todayAgendaAssignments = React.useMemo(
+    () => [...(todayDayGroup?.assignments ?? [])].sort((a, b) => a.time.localeCompare(b.time)),
+    [todayDayGroup],
+  );
 
   const myAssignedUpcoming = React.useMemo(() => {
-    return assignments
+    return activeAssignments
       .filter(
         (assignment) =>
           assignment.assigneeId === currentUserId &&
@@ -229,7 +257,7 @@ export default function OverviewScreen() {
         (a, b) =>
           new Date(`${a.date}T${a.time}`).getTime() - new Date(`${b.date}T${b.time}`).getTime(),
       );
-  }, [assignments, currentUserId, todayIso]);
+  }, [activeAssignments, currentUserId, todayIso]);
 
   const myNextAssignment = myAssignedUpcoming[0];
   const myNextAssignmentTimeLabel = React.useMemo(() => {
@@ -257,17 +285,13 @@ export default function OverviewScreen() {
 
   const paddockSummary = React.useMemo(() => {
     const paddockCount = activePaddocks.length;
-    const horseCount = activePaddocks.reduce((total, paddock) => total + paddock.horseNames.length, 0);
-    return { paddockCount, horseCount };
-  }, [activePaddocks]);
-  const memberCount = React.useMemo(
-    () =>
-      Object.values(users).filter((user) =>
-        user.membership.some((entry) => entry.stableId === currentStableId),
-      ).length,
-    [currentStableId, users],
-  );
-
+    const horseCount = new Set(activePaddocks.flatMap((paddock) =>
+      getPaddockHorses(paddock, state.horses).map((horse) => horse.id),
+    )).size;
+    const linksUnconfirmed = state.paddockLinksReady !== true ||
+      hasUnconfirmedPaddockLinks(activePaddocks, state.horses);
+    return { paddockCount, horseCount, linksUnconfirmed };
+  }, [activePaddocks, state.horses, state.paddockLinksReady]);
   const quickActions = React.useMemo<QuickAction[]>(() => {
     return [
       {
@@ -284,7 +308,7 @@ export default function OverviewScreen() {
         id: 'open-passes',
         label: 'Lediga pass',
         caption: openUpcomingCount
-          ? `${openUpcomingCount} lediga pass`
+          ? `${openUpcomingCount} ${openUpcomingCount === 1 ? 'ledigt' : 'lediga'} pass`
           : 'Alla pass är bemannade\nÖppna schema',
         icon: 'users',
         tint: 'accent',
@@ -305,9 +329,11 @@ export default function OverviewScreen() {
       {
         id: 'paddocks',
         label: 'Hagar',
-        caption: paddockSummary.paddockCount
-          ? `${paddockSummary.paddockCount} hagar · ${paddockSummary.horseCount} hästar`
-          : 'Lägg in hagar\nSkriv ut haglista',
+        caption: paddockSummary.linksUnconfirmed
+          ? 'Hästkopplingar ej bekräftade\nÖppna hagar'
+          : paddockSummary.paddockCount
+            ? `${paddockSummary.paddockCount} ${paddockSummary.paddockCount === 1 ? 'hage' : 'hagar'} · ${paddockSummary.horseCount} ${paddockSummary.horseCount === 1 ? 'häst' : 'hästar'}`
+            : 'Lägg in hagar\nSkriv ut haglista',
         icon: 'map',
         tint: 'primary',
         highlight: paddockSummary.paddockCount === 0,
@@ -366,6 +392,94 @@ export default function OverviewScreen() {
     [todaySummary],
   );
   const hasTodayAssignments = todaySummary.total > 0;
+  const todayOverview = React.useMemo(
+    () =>
+      deriveTodayOverview({
+        state,
+        currentUserId,
+        currentStableId,
+        todayIso,
+        membership,
+        permissions,
+      }),
+    [state, currentUserId, currentStableId, todayIso, membership, permissions],
+  );
+  const currentFeedSlot = getCurrentFeedSlot(new Date());
+  const feedFocusHorseIds = React.useMemo(() => {
+    const ownerId = currentUserId;
+    const horsesForUser = state.horses.filter(
+      (horse) =>
+        horse.stableId === currentStableId &&
+        (permissions.canManageHorses ||
+          horse.ownerUserId === ownerId ||
+          (membership?.horseIds ?? []).includes(horse.id)),
+    );
+    return horsesForUser.map((horse) => horse.id);
+  }, [state.horses, currentStableId, currentUserId, membership, permissions]);
+  const feedFocus = React.useMemo(
+    () =>
+      deriveFeedFocus({
+        state,
+        currentStableId,
+        todayIso,
+        slot: currentFeedSlot,
+        horseIds: feedFocusHorseIds,
+      }),
+    [state, currentStableId, todayIso, currentFeedSlot, feedFocusHorseIds],
+  );
+  const ownsHorseInFocus = React.useMemo(
+    () => state.horses.some((horse) => horse.ownerUserId === currentUserId && feedFocusHorseIds.includes(horse.id)),
+    [state.horses, currentUserId, feedFocusHorseIds],
+  );
+  const canCheckFeed = permissions.canUpdateHorseStatus || ownsHorseInFocus;
+  const [feedDeviation, setFeedDeviation] = React.useState<{ horseId: string; text: string } | null>(null);
+  const feedSavePending = React.useRef(false);
+  const [feedSavingHorseId, setFeedSavingHorseId] = React.useState<string | null>(null);
+  const [feedSaveError, setFeedSaveError] = React.useState<{ horseId: string; message: string } | null>(null);
+  const handleFeedCheck = React.useCallback(
+    async (horseId: string, deviationNote?: string) => {
+      if (feedSavePending.current) return false;
+      feedSavePending.current = true;
+      setFeedSavingHorseId(horseId);
+      setFeedSaveError(null);
+      const result = await actions.upsertFeedCheck({
+        stableId: currentStableId,
+        horseId,
+        date: todayIso,
+        slot: currentFeedSlot,
+        checked: true,
+        deviationNote,
+      });
+      feedSavePending.current = false;
+      setFeedSavingHorseId(null);
+      if (!result.success) {
+        setFeedSaveError({ horseId, message: result.reason });
+        toast.showToast(result.reason, 'error');
+        return false;
+      }
+      toast.showToast(
+        deviationNote ? 'Avvikelse registrerad.' : 'Foderkoll registrerad.',
+        'success',
+      );
+      return true;
+    },
+    [actions, currentStableId, todayIso, currentFeedSlot, toast],
+  );
+  const handleFeedDeviationOpen = React.useCallback(
+    (horseId: string, currentNote: string) => {
+      setFeedDeviation((prev) =>
+        prev?.horseId === horseId ? null : { horseId, text: currentNote },
+      );
+    },
+    [],
+  );
+  const handleFeedDeviationSave = React.useCallback(async () => {
+    if (!feedDeviation) return;
+    const ok = await handleFeedCheck(feedDeviation.horseId, feedDeviation.text.trim() || undefined);
+    if (ok) {
+      setFeedDeviation(null);
+    }
+  }, [feedDeviation, handleFeedCheck]);
 
   const visibleMessages = messagesExpanded ? activeMessages : activeMessages.slice(0, 1);
   const visiblePosts = postsExpanded ? activePosts : activePosts.slice(0, 1);
@@ -415,18 +529,21 @@ export default function OverviewScreen() {
   const handleOpenAdmin = React.useCallback(() => {
     router.push('/admin');
   }, [router]);
-  const handleOpenMyPasses = React.useCallback(() => {
-    router.push('/calendar?view=mine');
-  }, [router]);
   const handleOpenCalendar = React.useCallback(() => {
     router.push('/calendar?view=all');
   }, [router]);
-  const handleStartTour = React.useCallback(() => {
-    setTourStep(0);
-    setTourVisible(true);
-  }, []);
+  const handleOpenAssignment = React.useCallback((assignmentId: string) => {
+    const assignment = activeAssignments.find((item) => item.id === assignmentId);
+    if (!assignment) return;
+    router.push({ pathname: '/calendar', params: {
+      assignmentId: assignment.id, date: assignment.date, section: 'pass',
+      view: assignment.assigneeId === currentUserId ? 'mine' : 'all',
+    } });
+  }, [activeAssignments, currentUserId, router]);
 
-  const handleSubmitEvent = React.useCallback(() => {
+
+  const handleSubmitEvent = React.useCallback(async () => {
+    if (eventSavingRef.current) return;
     if (!canManageDayEvents) {
       toast.showToast('Behörighet saknas för att lägga till händelser.', 'error');
       return;
@@ -436,19 +553,50 @@ export default function OverviewScreen() {
       toast.showToast('Skriv en kort uppdatering.', 'error');
       return;
     }
-    const result = actions.addEvent(details, 'info');
+    eventSavingRef.current = true;
+    setEventSaving(true);
+    setEventSaveError(null);
+    const result =
+      eventKind === 'event'
+        ? await actions.addEvent(details, 'info', eventIdRef.current ?? undefined)
+        : await actions.createStableAlert({
+            requestId: eventIdRef.current ?? undefined,
+            title: details,
+            severity: eventKind,
+          });
+    eventSavingRef.current = false;
+    setEventSaving(false);
     if (result.success) {
-      toast.showToast('Händelsen lades till.', 'success');
+      toast.showToast(eventKind === 'event' ? 'Händelsen lades till.' : 'Viktig notis lades till.', 'success');
       setEventsModalVisible(false);
     } else {
+      setEventSaveError(result.reason);
       toast.showToast(result.reason, 'error');
     }
-  }, [actions, canManageDayEvents, eventText, toast]);
+  }, [actions, canManageDayEvents, eventKind, eventText, toast]);
+
+  const handleResolveStableAlert = React.useCallback(
+    async (alertId: string) => {
+      if (resolvingAlertRef.current) return;
+      resolvingAlertRef.current = true;
+      setResolvingAlertId(alertId);
+      setAlertResolveError(null);
+      const result = await actions.resolveStableAlert(alertId);
+      resolvingAlertRef.current = false;
+      setResolvingAlertId(null);
+      if (result.success) {
+        toast.showToast('Notisen är löst.', 'success');
+      } else {
+        setAlertResolveError(result.reason);
+        toast.showToast(result.reason, 'error');
+      }
+    },
+    [actions, toast],
+  );
 
   const startHereSection = showOnboardingEntry ? (
     <Card
       tone={isDesktopWeb ? 'default' : 'muted'}
-      elevated
       style={[styles.startHereCard, !isDesktopWeb && styles.startHereCardMobile, isDesktopWeb && styles.desktopCardVisible]}
     >
       <View style={styles.startHereHeader}>
@@ -468,27 +616,297 @@ export default function OverviewScreen() {
         >
           <Text style={styles.startHerePrimaryText}>Starta onboarding</Text>
         </TouchableOpacity>
-        {isWeb ? (
-          <TouchableOpacity
-            style={styles.startHereSecondary}
-            onPress={handleOpenAdmin}
-            activeOpacity={0.9}
-          >
-            <Text style={styles.startHereSecondaryText}>Öppna admin</Text>
-          </TouchableOpacity>
-        ) : (
-          <View style={styles.startHereHint}>
-            <Text style={styles.startHereHintText}>Admin finns i webben.</Text>
-          </View>
-        )}
+        <TouchableOpacity style={styles.startHereSecondary} onPress={handleOpenAdmin} activeOpacity={0.9}>
+          <Text style={styles.startHereSecondaryText}>Mitt stall</Text>
+        </TouchableOpacity>
       </View>
+    </Card>
+  ) : null;
+
+  const prioritySection = (
+    <Card
+      tone={isDesktopWeb ? 'default' : 'muted'}
+      style={[styles.priorityCard, !isDesktopWeb && styles.priorityCardMobile, isDesktopWeb && styles.desktopCardVisible]}
+    >
+      <View style={styles.priorityHeader}>
+        <View style={styles.priorityTitleBlock}>
+          <Text style={styles.priorityEyebrow}>Idag</Text>
+          <Text style={[styles.priorityTitle, !isDesktopWeb && styles.priorityTitleMobile]}>
+            {todayOverview.mode === 'admin' ? 'Läget i stallet' : todayOverview.headline}
+          </Text>
+          <Text style={styles.prioritySubtitle}>{todayOverview.subheadline}</Text>
+        </View>
+        <View style={styles.priorityRolePill}>
+          <Text style={styles.priorityRoleText}>{roleLabel}</Text>
+        </View>
+      </View>
+
+      {todayOverview.noStableData ? (
+        <View style={styles.priorityNotice}>
+          <Feather name="info" size={15} color={palette.primary} />
+          <Text style={styles.priorityNoticeText}>Slutför setup för att se dagens stallstatus.</Text>
+        </View>
+      ) : null}
+
+      {todayOverview.permissionNote ? (
+        <View style={styles.priorityNotice}>
+          <Feather name="lock" size={15} color={palette.secondaryText} />
+          <Text style={styles.priorityNoticeText}>{todayOverview.permissionNote}</Text>
+        </View>
+      ) : null}
+
+      <View style={[styles.priorityGrid, isDesktopWeb && styles.priorityGridDesktop]}>
+        {todayOverview.insights.filter((item) =>
+          todayOverview.mode !== 'admin' || !hasTodayAssignments ||
+          (item.id !== 'stable-status' && item.id !== 'open'),
+        ).map((item) => (
+          <View
+            key={item.id}
+            style={[
+              styles.priorityItem,
+              !isDesktopWeb && styles.priorityItemMobile,
+              item.tone === 'warning' && styles.priorityItemWarning,
+              item.tone === 'success' && styles.priorityItemSuccess,
+            ]}
+          >
+            <Text style={[styles.priorityValue, !isDesktopWeb && styles.priorityValueMobile]}>{item.value}</Text>
+            <Text style={styles.priorityLabel}>{item.label}</Text>
+            <Text style={styles.priorityMeta}>
+              {item.meta}
+            </Text>
+          </View>
+        ))}
+      </View>
+      {todayOverview.myHorseSummaries[0] ? (
+        <TouchableOpacity
+          style={styles.priorityHorseButton}
+          onPress={() => router.push(`/horses/${todayOverview.myHorseSummaries[0].horse.id}`)}
+          activeOpacity={0.85}
+        >
+          <Feather name="activity" size={15} color={palette.primary} />
+          <Text style={styles.priorityHorseButtonText}>
+            Öppna {todayOverview.myHorseSummaries[0].horse.name}
+            {todayOverview.myHorseSummaries[0].paddocks.length
+              ? ` · ${todayOverview.myHorseSummaries[0].paddocks.map((paddock) => paddock.name).join(', ')}`
+              : todayOverview.myHorseSummaries[0].paddockLinksUnconfirmed ? ' · Hage ej bekräftad' : ' · Ingen hage satt'}
+          </Text>
+        </TouchableOpacity>
+      ) : null}
+    </Card>
+  );
+
+  const feedSection = currentStableId && feedFocus.totalCount > 0 ? (
+    <Card
+      tone={isDesktopWeb ? 'default' : 'muted'}
+      style={[styles.priorityCard, styles.feedingCard, isDesktopWeb && styles.desktopCardVisible]}
+    >
+      <View style={styles.priorityHeader}>
+        <View style={styles.priorityTitleBlock}>
+          <Text style={styles.priorityEyebrow}>Foder nu</Text>
+          <Text style={[styles.priorityTitle, !isDesktopWeb && styles.priorityTitleMobile]}>
+            {feedFocus.label}
+          </Text>
+          <Text style={styles.prioritySubtitle}>
+            {`${feedFocus.checkedCount}/${feedFocus.totalCount} klart`}
+            {feedFocus.deviationCount ? ` · ${feedFocus.deviationCount} avvikelser` : ''}
+          </Text>
+        </View>
+      </View>
+      <View style={{ gap: 8 }}>
+        {feedFocus.items.slice(0, 5).map((item) => {
+          const planLabel = item.plan?.label ?? 'Ingen plan satt';
+          const amountLabel = item.plan?.amount;
+          const isChecked = Boolean(item.check?.checkedAt);
+          const hasDeviation = Boolean(item.check?.deviationNote);
+          const deviationActive = feedDeviation?.horseId === item.horse.id;
+          return (
+            <View key={item.horse.id} style={{ gap: 8 }}>
+              <View style={[styles.priorityNotice, styles.feedingRow, !isDesktopWeb && { flexDirection: 'column', alignItems: 'stretch', gap: 4 }]}>
+                <View style={isDesktopWeb ? { flex: 1, minWidth: 0 } : undefined}>
+                  <Text style={styles.priorityNoticeText}>
+                    {`${item.horse.name} · ${planLabel}`}
+                  </Text>
+                  {amountLabel ? (
+                    <Text style={[styles.priorityNoticeText, { color: palette.secondaryText }]}>
+                      {amountLabel}
+                    </Text>
+                  ) : null}
+                  {hasDeviation && !deviationActive ? (
+                    <Text style={[styles.priorityNoticeText, { color: palette.secondaryText }]}>
+                      {`Avvikelse: ${item.check?.deviationNote}`}
+                    </Text>
+                  ) : null}
+                </View>
+                <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', justifyContent: isDesktopWeb ? 'flex-end' : 'flex-start' }}>
+                  <TouchableOpacity
+                    onPress={() => router.push(`/horses/${item.horse.id}`)}
+                    accessibilityRole="button"
+                    activeOpacity={0.85}
+                    style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, backgroundColor: palette.surfaceTint }}
+                  >
+                    <Text style={{ fontFamily: theme.fonts.medium, fontSize: 12, color: palette.primaryText }}>Profil</Text>
+                  </TouchableOpacity>
+                  {canCheckFeed ? (
+                    <TouchableOpacity
+                      onPress={() => handleFeedCheck(item.horse.id)}
+                      disabled={feedSavingHorseId !== null}
+                      accessibilityRole="button"
+                      accessibilityState={{ disabled: feedSavingHorseId !== null, busy: feedSavingHorseId === item.horse.id }}
+                      activeOpacity={0.85}
+                      style={{
+                        minHeight: 44,
+                        justifyContent: 'center',
+                        paddingHorizontal: 10,
+                        paddingVertical: 6,
+                        borderRadius: 999,
+                        backgroundColor: palette.surface,
+                        borderWidth: 1,
+                        borderColor: palette.border,
+                      }}
+                    >
+                      <Text
+                        style={{
+                          fontSize: 12,
+                          fontFamily: theme.fonts.medium,
+                          color: isChecked ? palette.secondaryText : palette.primaryText,
+                        }}
+                      >
+                        {feedSavingHorseId === item.horse.id ? 'Sparar…' : isChecked ? 'Klart' : 'Markera klart'}
+                      </Text>
+                    </TouchableOpacity>
+                  ) : null}
+                  {canCheckFeed ? (
+                    <TouchableOpacity
+                      onPress={() => handleFeedDeviationOpen(item.horse.id, item.check?.deviationNote ?? '')}
+                      accessibilityRole="button"
+                      disabled={feedSavingHorseId !== null}
+                      activeOpacity={0.85}
+                      style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, backgroundColor: palette.surfaceTint }}
+                    >
+                      <Text style={{ fontFamily: theme.fonts.medium, fontSize: 12, color: palette.primaryText }}>Avvikelse</Text>
+                    </TouchableOpacity>
+                  ) : null}
+                </View>
+              </View>
+              {feedSaveError?.horseId === item.horse.id ? (
+                <Text style={{ fontFamily: theme.fonts.regular, color: palette.error, fontSize: 14 }}>
+                  {feedSaveError.message}
+                </Text>
+              ) : null}
+              {deviationActive ? (
+                <View style={{ padding: 10, gap: 8, borderRadius: radius.md, backgroundColor: palette.surfaceTint }}>
+                  <TextInput
+                    multiline
+                    value={feedDeviation?.text ?? ''}
+                    editable={feedSavingHorseId === null}
+                    onChangeText={(text) =>
+                      setFeedDeviation((prev) => (prev ? { ...prev, text } : prev))
+                    }
+                    placeholder="Skriv en kort avvikelse, t.ex. Hösilage tog slut – ersatt med torrhö."
+                    placeholderTextColor={palette.secondaryText}
+                    style={{
+                      paddingHorizontal: 12,
+                      paddingVertical: 10,
+                      borderRadius: radius.md,
+                      backgroundColor: palette.surface,
+                      color: palette.primaryText,
+                      fontSize: 14,
+                      fontFamily: theme.fonts.regular,
+                    }}
+                  />
+                  <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>
+                    <TouchableOpacity
+                      onPress={() => setFeedDeviation(null)}
+                      disabled={feedSavingHorseId !== null}
+                      activeOpacity={0.85}
+                      style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, backgroundColor: palette.surface }}
+                    >
+                      <Text style={{ fontFamily: theme.fonts.medium, fontSize: 12, color: palette.primaryText }}>Avbryt</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={handleFeedDeviationSave}
+                      disabled={feedSavingHorseId !== null}
+                      accessibilityRole="button"
+                      activeOpacity={0.85}
+                      style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.border }}
+                    >
+                      <Text style={{ fontFamily: theme.fonts.medium, fontSize: 12, color: palette.primaryText }}>
+                        {feedSavingHorseId === item.horse.id ? 'Sparar…' : 'Spara avvikelse'}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              ) : null}
+            </View>
+          );
+        })}
+      </View>
+      {feedFocus.totalCount > 5 ? (
+        <TouchableOpacity accessibilityRole="button" onPress={() => router.push('/stable-horses')} style={styles.feedAllHorses}>
+          <Text style={styles.priorityNoticeText}>{`Visa alla ${feedFocus.totalCount} hästar`}</Text>
+        </TouchableOpacity>
+      ) : null}
+    </Card>
+  ) : null;
+
+  const stableAlertsSection = activeStableAlerts.length ? (
+    <Card
+      tone={isDesktopWeb ? 'default' : 'muted'}
+      style={[styles.eventsCard, !isDesktopWeb && styles.stableAlertStrip, isDesktopWeb && styles.desktopCardVisible]}
+    >
+      {isDesktopWeb ? <View style={styles.eventsHeader}>
+        <Text style={[styles.eventsTitle, !isDesktopWeb && styles.eventsTitleMobile]}>
+          Viktigt
+        </Text>
+        <Text style={[styles.eventsMeta, !isDesktopWeb && styles.eventsMetaMobile]}>
+          {`${activeStableAlerts.length} ${activeStableAlerts.length === 1 ? 'aktivt' : 'aktiva'}`}
+        </Text>
+      </View> : null}
+      <View style={styles.eventsList}>
+        {activeStableAlerts.map((alert) => (
+          <View key={alert.id} style={styles.eventRow}>
+            {isDesktopWeb ? <View
+              style={[
+                styles.eventDot,
+                { backgroundColor: alert.severity === 'urgent' ? palette.error : palette.warning },
+              ]}
+            /> : <Text style={styles.stableAlertLabel}>{alert.severity === 'urgent' ? 'AKUT!' : 'OBS!'}</Text>}
+            <View style={styles.eventBody}>
+              <Text
+                style={[styles.eventMessage, !isDesktopWeb && styles.eventMessageMobile]}
+              >
+                {alert.title}
+              </Text>
+              {alert.body ? (
+                <Text style={styles.eventTime}>
+                  {alert.body}
+                </Text>
+              ) : (
+                <Text style={styles.eventTime}>{formatEventTime(alert.createdAt)}</Text>
+              )}
+            </View>
+            {canResolveStableAlerts ? (
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel={`Markera ${alert.title} som löst`}
+                disabled={Boolean(resolvingAlertId)}
+                style={styles.alertResolveButton}
+                onPress={() => handleResolveStableAlert(alert.id)}
+                activeOpacity={0.85}
+              >
+                <Text style={styles.alertResolveText}>{resolvingAlertId === alert.id ? 'Sparar…' : 'Löst'}</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+        ))}
+      </View>
+      {alertResolveError && <Text accessibilityRole="alert" style={{ color: palette.error }}>{alertResolveError}</Text>}
     </Card>
   ) : null;
 
   const eventsSection = recentEvents.length ? (
     <Card
       tone={isDesktopWeb ? 'default' : 'muted'}
-      elevated
       style={[styles.eventsCard, !isDesktopWeb && styles.eventsCardMobile, isDesktopWeb && styles.desktopCardVisible]}
     >
       <View style={styles.eventsHeader}>
@@ -526,7 +944,6 @@ export default function OverviewScreen() {
   const missedSection = (
     <Card
       tone={isDesktopWeb ? 'default' : 'muted'}
-      elevated
       style={[styles.missedCard, !isDesktopWeb && styles.missedCardMobile, isDesktopWeb && styles.desktopCardVisible]}
     >
       <View style={styles.missedHeader}>
@@ -567,15 +984,18 @@ export default function OverviewScreen() {
   );
 
   const quickActionsSection = (
-    <View style={styles.quickActionGrid}>
-      {quickActions.map((action) => (
-        <QuickActionCard
-          key={action.id}
-          action={action}
-          isDesktop={isDesktopWeb}
-          onPress={handleQuickActionPress}
-        />
-      ))}
+    <View style={styles.quickActionsSection}>
+      <Text style={styles.sectionTitle}>Nära till hands</Text>
+      <View style={styles.quickActionGrid}>
+        {quickActions.map((action) => (
+          <QuickActionCard
+            key={action.id}
+            action={action}
+            isDesktop={isDesktopWeb}
+            onPress={handleQuickActionPress}
+          />
+        ))}
+      </View>
     </View>
   );
 
@@ -584,7 +1004,7 @@ export default function OverviewScreen() {
       <View style={styles.summaryHeader}>
         <View>
           <Text style={[styles.summaryTitle, !isDesktopWeb && styles.summaryTitleMobile]}>
-            Idag
+            Dagens pass
           </Text>
           <Text style={[styles.summarySubtitle, !isDesktopWeb && styles.summarySubtitleMobile]}>
             {hasTodayAssignments ? 'Status för dagens pass' : 'Inga pass idag'}
@@ -638,7 +1058,7 @@ export default function OverviewScreen() {
   );
 
   const summarySection = isDesktopWeb ? (
-    <Card tone="default" elevated style={[styles.summaryCard, styles.desktopCardVisible]}>
+    <Card tone="default" style={[styles.summaryCard, styles.desktopCardVisible]}>
       {summaryContent}
     </Card>
   ) : (
@@ -647,23 +1067,27 @@ export default function OverviewScreen() {
 
   const messagesSection = (
     <View style={[styles.sectionBlock, isDesktopWeb && styles.sectionBlockDesktop]}>
-      <SectionHeader title="Nya meddelanden" count={activeMessages.length} />
+      <SectionHeader title="Nya meddelanden" count={activeMessages.length} expanded={messagesExpanded} onPress={handleMessagePress} />
+      {activeMessages.length === 0 ? (
+        <Text style={styles.actionEmptyText}>Inga meddelanden i det här stallet ännu.</Text>
+      ) : null}
       {visibleMessages.map((message, index) => {
         const isPrimaryCard = index === 0;
-        const stacked = isPrimaryCard && !messagesExpanded;
+        const stacked = isPrimaryCard && !messagesExpanded && activeMessages.length > 1;
 
         return (
           <StackedCard
             key={message.id}
             offset={stacked ? [6, 16] : undefined}
             stacked={stacked}
-            onPress={isPrimaryCard ? handleMessagePress : undefined}
+            onPress={() => router.push(`/chat/${message.id}`)}
+            accessibilityLabel={`Öppna konversation med ${message.title}`}
             cardStyle={styles.messageCard}
           >
             <View style={styles.messageRow}>
               {message.group ? (
                 <View style={styles.groupAvatar}>
-                  <UserGroupsIcon width={28} height={28} />
+                  <UserGroupsIcon />
                 </View>
               ) : (
                 <Avatar
@@ -693,7 +1117,7 @@ export default function OverviewScreen() {
         );
       })}
       {messagesExpanded && (
-        <TouchableOpacity style={styles.collapseButton} onPress={handleMessagePress}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Visa färre nya meddelanden" style={styles.collapseButton} onPress={handleMessagePress}>
           <Text style={styles.collapseButtonText}>Visa mindre ↑</Text>
         </TouchableOpacity>
       )}
@@ -702,10 +1126,13 @@ export default function OverviewScreen() {
 
   const postsSection = (
     <View style={[styles.sectionBlock, isDesktopWeb && styles.sectionBlockDesktop]}>
-      <SectionHeader title="Senaste inlägg" count={activePosts.length} />
+      <SectionHeader title="Senaste inlägg" count={activePosts.length} expanded={postsExpanded} onPress={handlePostPress} />
+      {activePosts.length === 0 ? (
+        <Text style={styles.actionEmptyText}>Inga inlägg i det här stallet ännu.</Text>
+      ) : null}
       {visiblePosts.map((post, index) => {
         const isPrimaryCard = index === 0;
-        const stacked = isPrimaryCard && !postsExpanded;
+        const stacked = isPrimaryCard && !postsExpanded && activePosts.length > 1;
         const postTimeAgo = post.createdAt ? formatTimeAgo(post.createdAt) : post.timeAgo;
         const postDateLabel = post.createdAt ? formatShortDate(post.createdAt) : 'Idag';
 
@@ -729,11 +1156,11 @@ export default function OverviewScreen() {
             </View>
             <View style={styles.postFooter}>
               <View style={styles.postStat}>
-                <HeartIcon width={16} height={16} />
+                <HeartIcon />
                 <Text style={styles.postStatText}>{post.likes}</Text>
               </View>
               <View style={styles.postStat}>
-                <SpeechBubbleIcon width={16} height={16} />
+                <SpeechBubbleIcon />
                 <Text style={styles.postStatText}>{post.comments}</Text>
               </View>
             </View>
@@ -741,26 +1168,106 @@ export default function OverviewScreen() {
         );
       })}
       {postsExpanded && (
-        <TouchableOpacity style={styles.collapseButton} onPress={handlePostPress}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Visa färre senaste inlägg" style={styles.collapseButton} onPress={handlePostPress}>
           <Text style={styles.collapseButtonText}>Visa mindre ↑</Text>
         </TouchableOpacity>
       )}
     </View>
   );
 
+  const firstName = state.users[currentUserId]?.name?.trim().split(/\s+/)[0];
+  const openTodayAssignment = todayOverview.openTasksToday[0];
+  const overviewSection = (
+    <View style={styles.workspaceHero}>
+      <View style={styles.workspaceGreeting}>
+        <Text style={styles.workspaceDate}>{todayDateLabel}</Text>
+        <Text accessibilityRole="header" style={styles.workspaceTitle}>{firstName ? `Hej, ${firstName}.` : 'Välkommen till stallet.'}</Text>
+        <Text style={styles.workspaceSubtitle}>En liten överblick. En lugnare stallvardag.</Text>
+      </View>
+      <WeatherPanel stableLocation={stableLocation} isDesktop={isDesktopWeb} onEditLocation={isOwner ? () => router.push('/(onboarding)/stable-details') : undefined} />
+    </View>
+  );
+  const nextPassSection = (
+    <View style={styles.workspaceSection}>
+      <View style={styles.workspaceSectionHeader}>
+        <Text accessibilityRole="header" style={styles.workspaceSectionTitle}>Mitt närmaste pass</Text>
+        <TouchableOpacity accessibilityRole="button" onPress={() => router.push('/calendar?view=mine')} style={styles.workspaceTextAction}>
+          <Text style={styles.workspaceLink}>Mitt schema</Text>
+        </TouchableOpacity>
+      </View>
+      <Card style={styles.workspaceNextPass}>
+        {myNextAssignment ? <>
+          <View style={styles.workspaceSectionHeader}>
+            <Text style={styles.workspaceDate}>{myNextAssignment.date === todayIso ? 'Idag' : formatShortDate(myNextAssignment.date)} · {myNextAssignmentTimeLabel}</Text>
+            <Text style={styles.workspacePersonalLabel}>Ditt pass</Text>
+          </View>
+          <View style={styles.workspacePassHeading}>
+            <View style={styles.workspaceTypeIcon}><AppIcon name="calendar" size={23} /></View>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={styles.workspacePassTitle}>{myNextAssignment.label}</Text>
+              <Text style={styles.workspaceSubtitle}>{stableName}</Text>
+            </View>
+          </View>
+          {derived.cleanAssignmentNote(myNextAssignment.note) ? <Text style={styles.workspacePassNote}>{derived.cleanAssignmentNote(myNextAssignment.note)}</Text> : null}
+          <View style={styles.workspacePassFooter}>
+            <Text style={styles.workspaceSubtitle}>Detaljer, instruktioner och klarmarkering.</Text>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Öppna mitt pass" onPress={() => handleOpenAssignment(myNextAssignment.id)} style={styles.workspaceButton} activeOpacity={0.8}>
+              <Feather name="arrow-right" size={17} color={palette.primaryText} /><Text style={styles.workspaceButtonText}>Öppna mitt pass</Text>
+            </TouchableOpacity>
+          </View>
+        </> : <>
+          <Text style={styles.workspacePassTitle}>Inget pass tilldelat just nu.</Text>
+          <Text style={styles.workspacePassNote}>Dina kommande pass visas här. Du kan också se vad som är ledigt i schemat.</Text>
+          <TouchableOpacity accessibilityRole="button" onPress={() => router.push('/calendar?view=open')} style={styles.workspaceButton}><Text style={styles.workspaceButtonText}>Se lediga pass</Text><Feather name="arrow-right" size={17} color={palette.primaryText} /></TouchableOpacity>
+        </>}
+      </Card>
+    </View>
+  );
+  const agendaSection = (
+    <View style={styles.workspaceSection}>
+      <View style={styles.workspaceSectionHeader}>
+        <Text accessibilityRole="header" style={styles.workspaceSectionTitle}>Dagen i stallet</Text>
+        <TouchableOpacity accessibilityRole="button" onPress={handleOpenCalendar} style={styles.workspaceTextAction}><Text style={styles.workspaceLink}>Hela schemat</Text></TouchableOpacity>
+      </View>
+      <Card style={styles.workspaceAgenda}>
+        {todayAgendaAssignments.map((assignment) => (
+          <TouchableOpacity key={assignment.id} accessibilityRole="button" accessibilityLabel={`Öppna ${assignment.label} ${assignment.time}`} onPress={() => handleOpenAssignment(assignment.id)} style={styles.workspaceAgendaRow} activeOpacity={0.8}>
+            <Text style={styles.workspaceTime}>{assignment.time}</Text>
+            <View style={styles.workspaceAgendaIcon}><Feather name={assignment.status === 'completed' ? 'check' : 'clock'} size={17} color={palette.primaryText} /></View>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={styles.workspaceAgendaTitle}>{assignment.label}</Text>
+              <Text style={styles.workspaceSubtitle}>{assignment.status === 'completed' ? 'Klart · ' : ''}{assignment.assigneeId ? state.users[assignment.assigneeId]?.name ?? 'Tilldelad medlem' : 'Ledigt · Ansvarig behövs'}</Text>
+            </View>
+            <Feather name="chevron-right" size={17} color={palette.secondaryText} />
+          </TouchableOpacity>
+        ))}
+        {!todayAgendaAssignments.length ? <View style={styles.workspaceEmpty}><Text style={styles.workspaceAgendaTitle}>Inga stallpass idag</Text><Text style={styles.workspaceSubtitle}>Kommande pass och stallets övriga aktiviteter finns i schemat.</Text></View> : null}
+      </Card>
+    </View>
+  );
+  const horseStatusSection = (
+    <View style={styles.workspaceSection}>
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel="Häststatus & ansvar" accessibilityState={{ expanded: horseStatusExpanded }} onPress={() => setHorseStatusExpanded(value => !value)} style={styles.workspaceDisclosure}>
+        <AppIcon name="horse" size={22} focused /><Text style={styles.workspaceDisclosureText}>Häststatus & ansvar</Text><Feather name={horseStatusExpanded ? 'chevron-up' : 'chevron-down'} size={18} color={palette.primaryText} />
+      </TouchableOpacity>
+      {horseStatusExpanded ? prioritySection : null}
+    </View>
+  );
+
   return (
-    <LinearGradient colors={theme.gradients.background} style={styles.background}>
+    <View style={styles.background}>
       <SafeAreaView style={styles.safeArea}>
         <ScreenHeader
           style={[styles.pageHeader, isDesktopWeb && styles.pageHeaderDesktop]}
-          title="Dagens överblick"
+          title="Idag"
           primaryAction={
             <HeaderIconButton accessibilityLabel="Sök" onPress={handleOpenSearch}>
-              <Feather name="search" size={18} color={palette.primaryText} />
+              <SearchIcon />
             </HeaderIconButton>
           }
         />
-        {!isDesktopWeb ? <StableSwitcher showAccess /> : null}
+        {!isDesktopWeb ? <StableSwitcher showAccess showLocation={false} /> : null}
+        <View style={[styles.syncStatus, isDesktopWeb && styles.pageHeaderDesktop]}><DataSyncStatus /></View>
         <ScrollView
           style={styles.scroll}
           contentContainerStyle={[
@@ -770,52 +1277,81 @@ export default function OverviewScreen() {
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
-          {isDesktopWeb ? (
-            <View style={styles.desktopDashboard}>
-            <View style={[styles.desktopColumn, styles.desktopColumnPrimary]}>
-              {startHereSection}
-              {eventsSection}
+          {startHereSection}
+          {stableAlertsSection}
+          {overviewSection}
+          {openTodayAssignment ? <TouchableOpacity accessibilityRole="button" onPress={() => handleOpenAssignment(openTodayAssignment.id)} style={styles.workspaceStaffing} activeOpacity={0.8}>
+            <Feather name="users" size={20} color={palette.warning} />
+            <View style={{ flex: 1, minWidth: 0 }}><Text style={styles.workspaceAgendaTitle}>Ett pass behöver bemannas</Text><Text style={styles.workspaceSubtitle}>{openTodayAssignment.label} · {openTodayAssignment.time}</Text></View>
+            <Feather name="chevron-right" size={18} color={palette.secondaryText} />
+          </TouchableOpacity> : null}
+          <View style={isDesktopWeb ? styles.desktopRow : styles.workspaceSection}>
+            <View style={isDesktopWeb ? styles.desktopRowMain : styles.workspaceSection}>
+              {nextPassSection}
+              {agendaSection}
               {quickActionsSection}
+              {feedSection}
+            </View>
+            <View style={isDesktopWeb ? styles.desktopRowSide : styles.workspaceSection}>
               {summarySection}
-              {missedSection}
-              <WeatherPanel stableLocation={stableLocation} />
-            </View>
-            <View style={[styles.desktopColumn, styles.desktopColumnSecondary]}>
-              {messagesSection}
+              {horseStatusSection}
               {postsSection}
-            </View>
-            </View>
-          ) : (
-            <>
-              {startHereSection}
+              {messagesSection}
+              {missedAssignments.length ? missedSection : null}
               {eventsSection}
-              {quickActionsSection}
-              {summarySection}
-              {missedSection}
-              <WeatherPanel stableLocation={stableLocation} />
-              {messagesSection}
-              {postsSection}
-            </>
-          )}
+            </View>
+          </View>
       </ScrollView>
     </SafeAreaView>
       <QuickActionSheet
         visible={eventsModalVisible}
         title="Händelser"
         description="Skriv en kort uppdatering till stallet (t.ex. tappskor, hagbyte, parkering)."
-        onClose={() => setEventsModalVisible(false)}
-        primaryLabel="Skicka"
-        primaryDisabled={!isEventValid}
+        onClose={() => { if (!eventSavingRef.current) setEventsModalVisible(false); }}
+        primaryLabel={eventSaving ? 'Sparar…' : 'Skicka'}
+        primaryDisabled={!isEventValid || eventSaving}
         onPrimary={isEventValid ? handleSubmitEvent : undefined}
       >
+        <View style={styles.eventKindRow}>
+          {[
+            { id: 'event', label: 'Händelse' },
+            { id: 'important', label: 'Viktigt' },
+            { id: 'urgent', label: 'Akut' },
+          ].map((option) => {
+            const active = eventKind === option.id;
+            return (
+              <TouchableOpacity
+                key={option.id}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active, disabled: eventSaving }}
+                {...(Platform.OS === 'web' ? { 'aria-pressed': active } : {})}
+                style={[styles.eventKindChip, active && styles.eventKindChipActive]}
+                disabled={eventSaving}
+                onPress={() => setEventKind(option.id as typeof eventKind)}
+                activeOpacity={0.85}
+              >
+                <Text style={[styles.eventKindText, active && styles.eventKindTextActive]}>
+                  {option.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
         <TextInput
+          editable={!eventSaving}
+          multiline
           value={eventText}
           onChangeText={setEventText}
           placeholder="Ex. Kanel har tappat en sko. / Parkera inte vid containern."
           placeholderTextColor={palette.secondaryText}
           style={[styles.reportInput, styles.reportInputCompact]}
         />
-        <Text style={styles.reportHint}>Händelsen hamnar i listan “Händelser” i överblicken.</Text>
+        {eventSaveError && <Text accessibilityRole="alert" style={{ color: palette.error }}>{eventSaveError}</Text>}
+        <Text style={styles.reportHint}>
+          {eventKind === 'event'
+            ? 'Händelsen hamnar i listan “Händelser” i överblicken.'
+            : 'Viktiga och akuta notiser visas högre upp på Idag.'}
+        </Text>
       </QuickActionSheet>
 
       <Modal visible={tourVisible} transparent animationType="fade" onRequestClose={closeTour}>
@@ -845,69 +1381,59 @@ export default function OverviewScreen() {
         </View>
       </Modal>
 
-    </LinearGradient>
+    </View>
   );
 }
 
-function WeatherPanel({ stableLocation }: { stableLocation?: string }) {
-  const weather = useWeather(stableLocation);
-
-  if (!weather) {
-    return (
-      <LinearGradient
-        colors={['#3A73FF', '#5F96FF']}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.weatherPanel}
-      >
-        <Text style={styles.weatherSummary}>Laddar väder...</Text>
-      </LinearGradient>
-    );
-  }
-
+function WeatherPanel({ stableLocation, onEditLocation, isDesktop = false }: { stableLocation?: string; onEditLocation?: () => void; isDesktop?: boolean }) {
+  const { data: weather, status, error, retry } = useWeather(stableLocation);
+  const locationError = error === 'Ort ej hittad' || error === 'Ange stallets ort';
+  const canPress = Boolean(weather) || (status === 'error' && (!locationError || Boolean(onEditLocation)));
+  const symbol = weather?.symbol;
+  const icon = !weather ? 'cloud-off'
+    : symbol === 1 || symbol === 2 ? 'sun'
+      : symbol === 7 ? 'wind'
+        : symbol === 11 || symbol === 21 ? 'cloud-lightning'
+          : symbol && ((symbol >= 12 && symbol <= 17) || symbol >= 22) ? 'cloud-snow'
+            : symbol && symbol >= 8 ? 'cloud-rain' : 'cloud';
   return (
-    <LinearGradient
-      colors={['#3A73FF', '#5F96FF']}
-      start={{ x: 0, y: 0 }}
-      end={{ x: 1, y: 1 }}
-      style={styles.weatherPanel}
+    <TouchableOpacity
+      disabled={!canPress}
+      accessibilityRole={weather ? 'link' : canPress ? 'button' : undefined}
+      accessibilityState={{ disabled: !canPress, busy: status === 'loading' }}
+      accessibilityLabel={weather ? `Prognos för ${weather.location}: cirka ${weather.temperature} grader, ${weather.summary}. Kommande 24 timmar högst ${weather.high} och lägst ${weather.low} grader. Källa SMHI, uppdaterad ${weather.updatedAt}, avrundade värden. Öppna SMHI.` : canPress ? locationError ? 'Ändra stallets ort' : 'Hämta vädret igen' : undefined}
+      activeOpacity={0.85}
+      onPress={() => {
+        if (weather) {
+          void Linking.openURL('https://www.smhi.se/vader').catch(() => console.warn('[weather] Could not open SMHI.'));
+        } else if (locationError) {
+          onEditLocation?.();
+        } else {
+          retry();
+        }
+      }}
     >
-      <View style={styles.weatherTopRow}>
-        <View style={styles.weatherLocationBlock}>
-          <Text style={styles.weatherMetaLabel}>Plats</Text>
-          <Text style={styles.weatherLocation}>{weather.location}</Text>
-        </View>
-        <View style={styles.weatherMetaRight}>
-          <Text style={styles.weatherMetaLabel}>Uppdaterad</Text>
-          <Text style={styles.weatherMetaValue}>{weather.updatedAt}</Text>
-        </View>
+    <LinearGradient colors={theme.gradients.weather} style={[styles.weatherTile, isDesktop && styles.weatherTileDesktop]}>
+      <View>
+        <Text numberOfLines={1} style={[styles.weatherTileLocation, isDesktop && styles.weatherTileLocationDesktop]}>{weather?.location ?? (stableLocation?.trim() || 'Väder')}</Text>
+        <Text style={styles.weatherTileTemperature}>{weather ? '≈' : ''}{weather ? `${weather.temperature}°` : '—'}</Text>
       </View>
-
-      <View style={styles.weatherContentRow}>
-        <View style={styles.weatherTempBlock}>
-          <Text style={styles.weatherTemperatureLarge}>{weather.temperature}°</Text>
-          <Text style={styles.weatherSummary}>{weather.summary}</Text>
-        </View>
-        <CloudSun width={48} height={48} style={styles.weatherIconLarge} />
-      </View>
-
-      <View style={styles.weatherMetrics}>
-        <View style={styles.weatherMetricItem}>
-          <Text style={styles.weatherMetricLabel}>Högsta</Text>
-          <Text style={styles.weatherMetricValue}>{weather.high}°</Text>
-        </View>
-        <View style={styles.weatherMetricDivider} />
-        <View style={styles.weatherMetricItem}>
-          <Text style={styles.weatherMetricLabel}>Lägsta</Text>
-          <Text style={styles.weatherMetricValue}>{weather.low}°</Text>
-        </View>
-        <View style={styles.weatherMetricDivider} />
-        <View style={styles.weatherMetricItem}>
-          <Text style={styles.weatherMetricLabel}>Vind</Text>
-          <Text style={styles.weatherMetricValue}>{weather.wind} m/s</Text>
-        </View>
+      {status !== 'error' ? <View style={styles.weatherTileIcon}>
+        {status === 'loading' ? <ActivityIndicator size="small" color={palette.primaryText} /> : <Feather name={icon} size={26} color={palette.primaryText} />}
+      </View> : null}
+      <View>
+        <Text numberOfLines={2} style={styles.weatherTileCaption}>{weather?.summary ?? (status === 'loading' ? 'Hämtar väder' : error ?? 'Ej tillgängligt')}</Text>
+        {weather ? <>
+          <Text style={styles.weatherTileSource}>24h H:{weather.high}° L:{weather.low}°</Text>
+          <Text style={styles.weatherTileSource}>SMHI · {weather.updatedAt}</Text>
+        </> : status === 'error' ? (
+          <Text style={[styles.weatherTileAction, canPress && { textDecorationLine: 'underline' }]}>
+            {locationError ? onEditLocation ? 'Ändra ort' : 'Be ägaren ändra ort' : 'Försök igen'}
+          </Text>
+        ) : null}
       </View>
     </LinearGradient>
+    </TouchableOpacity>
   );
 }
 
@@ -920,13 +1446,14 @@ const QuickActionCard = React.memo(function QuickActionCard({
   onPress?: (action: QuickAction) => void;
   isDesktop?: boolean;
 }) {
-  const themeStyles = quickActionStyles[action.tint];
-  const badgeColor = themeStyles.icon;
+  const iconColor = action.tint === 'warning' ? palette.warning : palette.primary;
 
   return (
     <Pressable
         disabled={action.disabled}
         onPress={() => onPress?.(action)}
+        accessibilityRole="button"
+        accessibilityLabel={action.label}
         style={({ pressed }) => [
           styles.quickActionCard,
           isDesktop && styles.quickActionCardDesktop,
@@ -934,32 +1461,21 @@ const QuickActionCard = React.memo(function QuickActionCard({
           action.disabled && styles.quickActionCardDisabled,
         ]}
       >
-      <LinearGradient
-        colors={themeStyles.gradient}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
+      <View
         style={[
           styles.quickActionInner,
           !isDesktop && styles.quickActionInnerMobile,
-          {
-            borderColor: themeStyles.accentBorder,
-            shadowColor: themeStyles.shadow,
-            shadowOpacity: isDesktop ? 0.2 : 0.12,
-            shadowRadius: isDesktop ? 14 : 10,
-            shadowOffset: { width: 0, height: isDesktop ? 8 : 5 },
-            elevation: 2,
-          },
           action.disabled && styles.quickActionInnerDisabled,
         ]}
       >
         {action.highlight && !action.disabled ? (
-          <View style={[styles.quickActionBadge, { backgroundColor: badgeColor }]} />
+          <View style={[styles.quickActionBadge, { backgroundColor: iconColor }]} />
         ) : null}
-        <View style={[styles.quickActionIcon, { backgroundColor: `${themeStyles.icon}10` }]}>
+        <View style={styles.quickActionIcon}>
           <Feather
             name={action.icon}
             size={18}
-            color={action.disabled ? `${themeStyles.icon}60` : themeStyles.icon}
+            color={action.disabled ? palette.secondaryText : iconColor}
           />
         </View>
         <View style={styles.quickActionText}>
@@ -976,7 +1492,7 @@ const QuickActionCard = React.memo(function QuickActionCard({
             {action.caption}
           </Text>
         </View>
-      </LinearGradient>
+      </View>
     </Pressable>
   );
 });
@@ -1019,7 +1535,7 @@ function QuickActionSheet({
         style={styles.sheetOverlay}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <TouchableOpacity style={styles.sheetBackdrop} activeOpacity={1} onPress={onClose} />
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Stäng ${title.toLowerCase()}`} style={styles.sheetBackdrop} activeOpacity={1} onPress={onClose} />
         <View style={styles.sheetContainer}>
           <View style={styles.sheetHandle} />
           <View style={styles.sheetHeader}>
@@ -1042,6 +1558,8 @@ function QuickActionSheet({
               ) : null}
               {primaryLabel ? (
                 <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel={primaryLabel}
                   style={[
                     styles.sheetPrimaryButton,
                     primaryDisabled && styles.sheetPrimaryButtonDisabled,
@@ -1072,7 +1590,7 @@ function QuickActionSheet({
   );
 }
 
-const SectionHeader = React.memo(function SectionHeader({ title, count }: { title: string; count: number }) {
+const SectionHeader = React.memo(function SectionHeader({ title, count, expanded, onPress }: { title: string; count: number; expanded?: boolean; onPress?: () => void }) {
   return (
     <View style={styles.sectionHeader}>
       <View style={styles.sectionTitleGroup}>
@@ -1080,7 +1598,11 @@ const SectionHeader = React.memo(function SectionHeader({ title, count }: { titl
         <View style={styles.sectionDot} />
         <Text style={styles.sectionCount}>{count}</Text>
       </View>
-      <Text style={styles.sectionAction}>Visa mer ↓</Text>
+      {count > 1 ? (
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Visa ${expanded ? 'färre' : 'fler'} ${title.toLowerCase()}`} onPress={onPress} style={styles.sectionMore}>
+          <Text style={styles.sectionAction}>{expanded ? 'Visa mindre ↑' : 'Visa mer ↓'}</Text>
+        </TouchableOpacity>
+      ) : null}
     </View>
   );
 });
@@ -1089,6 +1611,7 @@ const StackedCard = React.memo(function StackedCard({
   children,
   offset,
   onPress,
+  accessibilityLabel,
   cardStyle,
   stacked = true,
   layerColors,
@@ -1096,6 +1619,7 @@ const StackedCard = React.memo(function StackedCard({
   children: React.ReactNode;
   offset?: [number, number];
   onPress?: () => void;
+  accessibilityLabel?: string;
   cardStyle?: StyleProp<ViewStyle>;
   stacked?: boolean;
   layerColors?: {
@@ -1112,6 +1636,7 @@ const StackedCard = React.memo(function StackedCard({
           <View
             pointerEvents="none"
             style={[
+              styles.stackLayer,
               layerColors?.base && { backgroundColor: layerColors.base },
               { transform: [{ translateY: secondOffset }] },
             ]}
@@ -1119,6 +1644,7 @@ const StackedCard = React.memo(function StackedCard({
           <View
             pointerEvents="none"
             style={[
+              styles.stackLayer,
               layerColors?.top && { backgroundColor: layerColors.top },
               { transform: [{ translateY: firstOffset }] },
             ]}
@@ -1126,6 +1652,8 @@ const StackedCard = React.memo(function StackedCard({
         </>
       )}
       <Pressable
+        accessibilityRole={onPress ? 'button' : undefined}
+        accessibilityLabel={accessibilityLabel}
         disabled={!onPress}
         onPress={onPress}
         style={({ pressed }) => [
@@ -1154,8 +1682,83 @@ function formatEventTime(value: string) {
 }
 
 const styles = StyleSheet.create({
+  workspaceHero: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 16, paddingVertical: 14 },
+  workspaceGreeting: { flex: 1, minWidth: 0, gap: 10 },
+  workspaceDate: { fontFamily: theme.fonts.medium, fontSize: 11, lineHeight: 17, color: palette.secondaryText },
+  workspaceTitle: { fontFamily: theme.fonts.semibold, fontSize: 30, lineHeight: 37, letterSpacing: -1, color: palette.primaryText },
+  workspaceSubtitle: { fontFamily: theme.fonts.regular, fontSize: 12, lineHeight: 19, color: palette.secondaryText },
+  workspaceSection: { gap: 18 },
+  workspaceSectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
+  workspaceSectionTitle: { fontFamily: theme.fonts.semibold, fontSize: 18, lineHeight: 25, letterSpacing: -0.4, color: palette.primaryText },
+  workspaceTextAction: { minHeight: 44, justifyContent: 'center' },
+  workspaceLink: { fontFamily: theme.fonts.medium, fontSize: 12, color: palette.primary },
+  workspaceNextPass: { padding: 22, gap: 21 },
+  workspacePersonalLabel: { fontFamily: theme.fonts.medium, fontSize: 11, color: palette.success },
+  workspacePassHeading: { flexDirection: 'row', gap: 13, alignItems: 'center' },
+  workspaceTypeIcon: { width: 44, height: 44, borderRadius: 13, backgroundColor: palette.surfaceTint, alignItems: 'center', justifyContent: 'center' },
+  workspacePassTitle: { fontFamily: theme.fonts.semibold, fontSize: 22, lineHeight: 29, letterSpacing: -0.6, color: palette.primaryText },
+  workspacePassNote: { fontFamily: theme.fonts.regular, fontSize: 14, lineHeight: 23, color: palette.secondaryText },
+  workspacePassFooter: { gap: 14, paddingTop: 16, borderTopWidth: 1, borderTopColor: palette.border },
+  workspaceButton: { alignSelf: 'flex-start', minHeight: 46, paddingHorizontal: 16, paddingVertical: 12, borderRadius: 12, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surface, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9 },
+  workspaceButtonText: { fontFamily: theme.fonts.semibold, fontSize: 13, color: palette.primaryText },
+  workspaceAgenda: { paddingHorizontal: 20, paddingVertical: 5 },
+  workspaceAgendaRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 17, gap: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: palette.border },
+  workspaceTime: { width: 38, fontFamily: theme.fonts.regular, fontSize: 11, color: palette.secondaryText },
+  workspaceAgendaIcon: { width: 30, height: 30, borderRadius: 10, backgroundColor: palette.surfaceTint, alignItems: 'center', justifyContent: 'center' },
+  workspaceAgendaTitle: { fontFamily: theme.fonts.semibold, fontSize: 13, lineHeight: 20, color: palette.primaryText },
+  workspaceEmpty: { paddingVertical: 23, gap: 5 },
+  workspaceStaffing: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, backgroundColor: palette.surfaceTint, borderRadius: 14, borderWidth: 1, borderColor: palette.border },
+  workspaceDisclosure: { minHeight: 52, paddingHorizontal: 15, flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderColor: palette.border, borderRadius: 13 },
+  workspaceDisclosureText: { flex: 1, fontFamily: theme.fonts.medium, fontSize: 13, color: palette.primaryText },
+  overviewSection: { gap: 10 },
+  overviewRow: { flexDirection: 'row', alignItems: 'stretch', gap: 10 },
+  calendarPreview: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 100,
+    padding: 10,
+    borderWidth: 1,
+    borderColor: '#F5F5F5',
+    borderRadius: 12,
+    flexDirection: 'row',
+    gap: 8,
+  },
+  calendarToday: { flex: 1, minWidth: 0, gap: 3 },
+  calendarWeekday: { fontFamily: theme.fonts.semibold, fontSize: 11, lineHeight: 14, color: '#2196F3', textTransform: 'uppercase' },
+  calendarDate: { fontFamily: theme.fonts.regular, fontSize: 20, lineHeight: 24, color: palette.primaryText },
+  calendarTag: { paddingHorizontal: 4, paddingVertical: 1, backgroundColor: '#E5F5FF', borderLeftWidth: 1.5, borderLeftColor: palette.primary, borderRadius: 2 },
+  calendarTagOpen: { backgroundColor: '#FFE5E5', borderLeftColor: palette.error },
+  calendarTagText: { fontFamily: theme.fonts.regular, fontSize: 10, lineHeight: 13, color: palette.primaryText },
+  calendarNext: { flex: 1, minWidth: 0, gap: 8, justifyContent: 'center' },
+  calendarNextDay: { gap: 3 },
+  calendarNextDate: { fontFamily: theme.fonts.medium, fontSize: 10, lineHeight: 13, color: palette.secondaryText },
+  previewEmpty: { fontFamily: theme.fonts.regular, fontSize: 11, lineHeight: 15, color: palette.secondaryText },
+  horsePreview: { flex: 1, minWidth: 0, minHeight: 100, padding: 10, gap: 5, borderRadius: 12, backgroundColor: '#F5F5F5' },
+  previewHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 4 },
+  previewTitle: { fontFamily: theme.fonts.regular, fontSize: 17, lineHeight: 22, color: palette.primaryText },
+  previewBody: { fontFamily: theme.fonts.regular, fontSize: 12, lineHeight: 16, color: palette.primaryText },
+  quickPreview: { flex: 1, minWidth: 0, minHeight: 100, padding: 10, borderRadius: 12, backgroundColor: '#0099FF', justifyContent: 'space-between' },
+  quickPreviewTitle: { fontFamily: theme.fonts.regular, fontSize: 15, lineHeight: 20, color: '#FFFFFF' },
+  quickPreviewActions: { flexDirection: 'row', gap: 8 },
+  quickPreviewButton: { flex: 1, minWidth: 0, minHeight: 44, justifyContent: 'center' },
+  quickPreviewPill: { minHeight: 26, justifyContent: 'center', alignItems: 'center', borderRadius: 999, backgroundColor: '#FFFFFF' },
+  quickPreviewButtonText: { fontFamily: theme.fonts.regular, fontSize: 12, lineHeight: 16, color: palette.primaryText },
+  feedingCard: { padding: 14, borderRadius: 12, borderColor: '#F5F5F5', backgroundColor: '#FFFFFF', gap: 10 },
+  feedingRow: { backgroundColor: 'transparent', paddingHorizontal: 0, paddingVertical: 4, borderRadius: 0 },
+  sectionMore: { minHeight: 44, paddingLeft: 12, justifyContent: 'center' },
+  syncStatus: { paddingHorizontal: 20 },
+  weatherTile: { width: 114, minHeight: 126, borderRadius: 16, borderWidth: 1, borderColor: palette.border, paddingHorizontal: 12, paddingVertical: 12, justifyContent: 'space-between', gap: 9 },
+  weatherTileDesktop: { width: 220, paddingHorizontal: 16, paddingVertical: 14 },
+  weatherTileLocation: { fontFamily: theme.fonts.medium, fontSize: 12, lineHeight: 15, color: palette.primaryText, maxWidth: 80 },
+  weatherTileLocationDesktop: { maxWidth: 170 },
+  weatherTileTemperature: { fontFamily: theme.fonts.semibold, fontSize: 17, lineHeight: 22, color: palette.primaryText },
+  weatherTileCaption: { fontFamily: theme.fonts.regular, fontSize: 12, lineHeight: 15, color: palette.primaryText },
+  weatherTileSource: { fontFamily: theme.fonts.regular, fontSize: 10, lineHeight: 13, color: palette.primaryText },
+  weatherTileAction: { fontFamily: theme.fonts.medium, fontSize: 11, lineHeight: 15, color: palette.primaryText, marginTop: 4 },
+  weatherTileIcon: { position: 'absolute', right: 12, top: 36, width: 30, height: 30 },
   background: {
     flex: 1,
+    backgroundColor: color.bg,
   },
   safeArea: {
     flex: 1,
@@ -1166,50 +1769,73 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 50,
-    gap: 18,
+    paddingTop: 8,
+    paddingBottom: 120,
+    gap: 20,
   },
   scrollContentDesktop: {
-    maxWidth: 1400,
+    maxWidth: 1100,
     width: '100%',
     alignSelf: 'center',
-    paddingHorizontal: 48,
-    paddingTop: 8,
-    paddingBottom: 64,
-    gap: 32,
+    paddingHorizontal: 36,
+    paddingTop: 0,
+    paddingBottom: 40,
+    gap: 20,
   },
-  desktopDashboard: {
+  todayHeading: {
+    gap: 5,
+    paddingBottom: 2,
+  },
+  todayContext: {
+    fontFamily: theme.fonts.regular,
+    fontSize: 13,
+    lineHeight: 18,
+    color: palette.secondaryText,
+  },
+  todayTitle: {
+    fontFamily: theme.fonts.medium,
+    fontSize: 22,
+    lineHeight: 28,
+    fontWeight: '500',
+    letterSpacing: 0,
+    color: palette.primaryText,
+  },
+  todaySubtitle: {
+    fontFamily: theme.fonts.regular,
+    fontSize: 14,
+    lineHeight: 20,
+    color: palette.secondaryText,
+  },
+  desktopRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 36,
+    gap: 20,
     width: '100%',
   },
-  desktopColumn: {
-    flex: 1,
+  desktopRowMain: {
+    flex: 1.2,
     minWidth: 0,
-    gap: 28,
+    gap: 20,
   },
-  desktopColumnPrimary: {
-    flex: 1.25,
-  },
-  desktopColumnSecondary: {
-    flex: 0.75,
+  desktopRowSide: {
+    flex: 0.8,
+    minWidth: 0,
+    gap: 20,
   },
   desktopClamp: {
-    maxWidth: 1400,
+    maxWidth: 1100,
     width: '100%',
     alignSelf: 'center',
-    paddingHorizontal: 40,
+    paddingHorizontal: 36,
   },
   pageHeader: {
-    marginBottom: 8,
+    marginBottom: 0,
   },
   pageHeaderDesktop: {
-    maxWidth: 1400,
+    maxWidth: 1100,
     width: '100%',
     alignSelf: 'center',
-    paddingHorizontal: 48,
+    paddingHorizontal: 36,
     marginBottom: 0,
   },
   alertCard: {
@@ -1224,11 +1850,13 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   alertLabel: {
+    fontFamily: theme.fonts.semibold,
     fontSize: 15,
     fontWeight: '600',
     color: palette.error,
   },
   alertText: {
+    fontFamily: theme.fonts.regular,
     fontSize: 15,
     color: palette.primaryText,
   },
@@ -1239,17 +1867,36 @@ const styles = StyleSheet.create({
     marginTop: 0,
     marginBottom: 0,
   },
+  quickActionsSection: {
+    gap: 12,
+  },
   eventsCard: {
-    paddingHorizontal: 28,
-    paddingVertical: 24,
-    borderWidth: 0,
-    gap: 16,
-    borderRadius: radius.xl,
+    paddingHorizontal: 20,
+    paddingVertical: 18,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: palette.border,
+    gap: 12,
+    borderRadius: radius.lg,
   },
   eventsCardMobile: {
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(15,22,34,0.08)',
+    borderColor: palette.border,
     backgroundColor: palette.surface,
+  },
+  stableAlertStrip: {
+    paddingHorizontal: 0,
+    paddingVertical: 0,
+    borderWidth: 0,
+    borderRadius: 0,
+    backgroundColor: 'transparent',
+  },
+  stableAlertLabel: {
+    fontFamily: theme.fonts.semibold,
+    fontSize: 15,
+    lineHeight: 20,
+    color: '#FF0000',
+    alignSelf: 'flex-start',
+    paddingTop: 6,
   },
   eventsHeader: {
     flexDirection: 'row',
@@ -1257,22 +1904,26 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   eventsTitle: {
-    fontSize: 20,
-    fontWeight: '700',
+    fontFamily: theme.fonts.regular,
+    fontSize: 17,
+    fontWeight: '400',
     color: palette.primaryText,
-    letterSpacing: -0.3,
+    letterSpacing: 0,
   },
   eventsTitleMobile: {
+    fontFamily: theme.fonts.regular,
     fontSize: 17,
-    fontWeight: '600',
+    fontWeight: '400',
   },
   eventsMeta: {
+    fontFamily: theme.fonts.medium,
     fontSize: 13,
     color: palette.secondaryText,
     fontWeight: '500',
   },
   eventsMetaMobile: {
-    fontSize: 11,
+    fontFamily: theme.fonts.regular,
+    fontSize: 12,
   },
   eventsList: {
     gap: 10,
@@ -1292,29 +1943,55 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   eventMessage: {
+    fontFamily: theme.fonts.medium,
     fontSize: 15,
     color: palette.primaryText,
     fontWeight: '500',
     lineHeight: 20,
   },
   eventMessageMobile: {
-    fontSize: 14,
-    lineHeight: 18,
+    fontFamily: theme.fonts.regular,
+    fontSize: 15,
+    lineHeight: 21,
   },
   eventTime: {
+    fontFamily: theme.fonts.regular,
     fontSize: 13,
     color: palette.secondaryText,
   },
+  alertResolveButton: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: radius.full,
+    backgroundColor: palette.surfaceTint,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: palette.border,
+  },
+  alertResolveText: {
+    fontFamily: theme.fonts.semibold,
+    fontSize: 12,
+    fontWeight: '700',
+    color: palette.primaryText,
+  },
+  feedAllHorses: {
+    minHeight: 44,
+    justifyContent: 'center',
+    alignSelf: 'flex-start',
+    paddingHorizontal: 10,
+  },
   missedCard: {
-    paddingHorizontal: 28,
-    paddingVertical: 24,
-    borderWidth: 0,
+    paddingHorizontal: 20,
+    paddingVertical: 18,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: palette.border,
     gap: 16,
-    borderRadius: radius.xl,
+    borderRadius: radius.lg,
   },
   missedCardMobile: {
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(15,22,34,0.08)',
+    borderColor: palette.border,
     backgroundColor: palette.surface,
   },
   missedHeader: {
@@ -1323,21 +2000,25 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   missedTitle: {
+    fontFamily: theme.fonts.semibold,
     fontSize: 20,
     fontWeight: '700',
     color: palette.primaryText,
     letterSpacing: -0.3,
   },
   missedTitleMobile: {
+    fontFamily: theme.fonts.semibold,
     fontSize: 17,
     fontWeight: '600',
   },
   missedMeta: {
+    fontFamily: theme.fonts.medium,
     fontSize: 13,
     color: palette.secondaryText,
     fontWeight: '500',
   },
   missedMetaMobile: {
+    fontFamily: theme.fonts.regular,
     fontSize: 11,
   },
   missedList: {
@@ -1359,15 +2040,18 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   missedLabel: {
+    fontFamily: theme.fonts.medium,
     fontSize: 15,
     color: palette.primaryText,
     fontWeight: '500',
   },
   missedTime: {
+    fontFamily: theme.fonts.regular,
     fontSize: 13,
     color: palette.secondaryText,
   },
   missedEmpty: {
+    fontFamily: theme.fonts.regular,
     fontSize: 14,
     color: palette.secondaryText,
   },
@@ -1381,15 +2065,16 @@ const styles = StyleSheet.create({
     backgroundColor: palette.surfaceTint,
   },
   missedActionText: {
+    fontFamily: theme.fonts.semibold,
     fontSize: 13,
     fontWeight: '600',
     color: palette.primary,
   },
   quickActionCard: {
-    flexGrow: 0,
-    flexBasis: '48%',
-    minWidth: '48%',
-    borderRadius: radii.xl,
+    flexGrow: 1,
+    flexBasis: '47%',
+    minWidth: 0,
+    borderRadius: radius.lg,
     overflow: 'hidden',
   },
   quickActionCardDesktop: {
@@ -1398,21 +2083,23 @@ const styles = StyleSheet.create({
     flexGrow: 1,
   },
   quickActionCardPressed: {
-    transform: [{ scale: 0.98 }],
+    opacity: 0.8,
   },
   quickActionCardDisabled: {
     opacity: 0.7,
   },
   quickActionInner: {
-    borderRadius: radii.xl,
-    paddingVertical: 20,
-    paddingHorizontal: 20,
-    gap: 12,
-    borderWidth: StyleSheet.hairlineWidth,
-    backgroundColor: systemPalette.surface,
+    flex: 1,
+    borderRadius: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    gap: 6,
+    borderWidth: 0,
+    borderColor: palette.border,
+    backgroundColor: palette.surfaceTint,
   },
   quickActionInnerMobile: {
-    borderColor: 'rgba(15,22,34,0.08)',
+    paddingHorizontal: 14,
   },
   quickActionInnerDisabled: {
     opacity: 0.7,
@@ -1429,9 +2116,10 @@ const styles = StyleSheet.create({
     backgroundColor: palette.primary,
   },
   quickActionIcon: {
-    width: 42,
-    height: 42,
-    borderRadius: radii.md,
+    width: 24,
+    height: 24,
+    borderRadius: radius.md,
+    backgroundColor: 'transparent',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1439,25 +2127,29 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   quickActionLabel: {
-    fontSize: 17,
-    fontWeight: '600',
+    fontFamily: theme.fonts.medium,
+    fontSize: 14,
+    fontWeight: '500',
     color: palette.primaryText,
-    letterSpacing: -0.2,
+    letterSpacing: 0,
   },
   quickActionLabelMobile: {
-    fontSize: 14,
-    letterSpacing: -0.2,
-    fontWeight: '700',
+    fontFamily: theme.fonts.medium,
+    fontSize: 13,
+    letterSpacing: 0,
+    fontWeight: '500',
   },
   quickActionCaption: {
-    fontSize: 13,
-    lineHeight: 18,
+    fontFamily: theme.fonts.regular,
+    fontSize: 12,
+    lineHeight: 16,
     color: palette.secondaryText,
   },
   quickActionCaptionMobile: {
-    fontSize: 11,
-    lineHeight: 15,
-    color: palette.mutedText,
+    fontFamily: theme.fonts.regular,
+    fontSize: 12,
+    lineHeight: 16,
+    color: palette.secondaryText,
   },
   startHereCard: {
     paddingHorizontal: 28,
@@ -1482,12 +2174,14 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   startHereTitle: {
+    fontFamily: theme.fonts.semibold,
     fontSize: 22,
     fontWeight: '700',
     color: palette.primaryText,
     letterSpacing: -0.3,
   },
   startHereSubtitle: {
+    fontFamily: theme.fonts.regular,
     fontSize: 14,
     lineHeight: 20,
     color: palette.secondaryText,
@@ -1501,6 +2195,7 @@ const styles = StyleSheet.create({
     backgroundColor: palette.surfaceTint,
   },
   startHereBadgeText: {
+    fontFamily: theme.fonts.semibold,
     fontSize: 11,
     fontWeight: '700',
     color: palette.primaryText,
@@ -1520,6 +2215,7 @@ const styles = StyleSheet.create({
     backgroundColor: palette.primary,
   },
   startHereText: {
+    fontFamily: theme.fonts.regular,
     fontSize: 13,
     color: palette.primaryText,
   },
@@ -1537,12 +2233,15 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderRadius: radius.full,
     alignItems: 'center',
-    backgroundColor: palette.primary,
+    backgroundColor: palette.surface,
+    borderWidth: 1,
+    borderColor: palette.border,
   },
   startHerePrimaryText: {
+    fontFamily: theme.fonts.semibold,
     fontSize: 14,
     fontWeight: '700',
-    color: palette.inverseText,
+    color: palette.primaryText,
   },
   startHereSecondary: {
     flex: 1,
@@ -1554,6 +2253,7 @@ const styles = StyleSheet.create({
     backgroundColor: palette.surface,
   },
   startHereSecondaryText: {
+    fontFamily: theme.fonts.semibold,
     fontSize: 14,
     fontWeight: '600',
     color: palette.primaryText,
@@ -1567,9 +2267,158 @@ const styles = StyleSheet.create({
     backgroundColor: palette.surfaceTint,
   },
   startHereHintText: {
+    fontFamily: theme.fonts.semibold,
     fontSize: 12,
     fontWeight: '600',
     color: palette.secondaryText,
+  },
+  priorityCard: {
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: palette.border,
+    gap: 12,
+    borderRadius: 12,
+  },
+  priorityCardMobile: {
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: palette.border,
+    backgroundColor: palette.surface,
+  },
+  priorityHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  priorityTitleBlock: {
+    flex: 1,
+    minWidth: 0,
+    gap: 5,
+  },
+  priorityEyebrow: {
+    fontFamily: theme.fonts.medium,
+    fontSize: 11,
+    fontWeight: '500',
+    color: palette.primary,
+    textTransform: 'uppercase',
+  },
+  priorityTitle: {
+    fontFamily: theme.fonts.regular,
+    fontSize: 17,
+    fontWeight: '400',
+    color: palette.primaryText,
+  },
+  priorityTitleMobile: {
+    fontFamily: theme.fonts.regular,
+    fontSize: 17,
+  },
+  prioritySubtitle: {
+    fontFamily: theme.fonts.regular,
+    fontSize: 12,
+    lineHeight: 17,
+    color: palette.secondaryText,
+  },
+  priorityRolePill: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: radius.full,
+    backgroundColor: palette.surfaceTint,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: palette.border,
+  },
+  priorityRoleText: {
+    fontFamily: theme.fonts.semibold,
+    fontSize: 11,
+    fontWeight: '700',
+    color: palette.primaryText,
+  },
+  priorityNotice: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: radius.md,
+    backgroundColor: palette.surfaceTint,
+  },
+  priorityNoticeText: {
+    fontFamily: theme.fonts.regular,
+    flex: 1,
+    fontSize: 13,
+    lineHeight: 18,
+    color: palette.primaryText,
+  },
+  priorityGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+  },
+  priorityGridDesktop: {
+    flexWrap: 'wrap',
+  },
+  priorityItem: {
+    flexGrow: 1,
+    flexBasis: 150,
+    minWidth: 130,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+    borderRadius: radius.md,
+    backgroundColor: palette.surface,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: palette.border,
+    gap: 4,
+  },
+  priorityItemWarning: {
+    borderColor: 'rgba(238, 166, 45, 0.38)',
+    backgroundColor: 'rgba(255, 246, 230, 0.82)',
+  },
+  priorityItemMobile: {
+    flexBasis: '45%',
+    minWidth: 0,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+  },
+  priorityValueMobile: { fontSize: 20 },
+  priorityItemSuccess: {
+    borderColor: 'rgba(36, 153, 100, 0.22)',
+    backgroundColor: 'rgba(235, 249, 241, 0.8)',
+  },
+  priorityValue: {
+    fontFamily: theme.fonts.medium,
+    fontSize: 20,
+    fontWeight: '500',
+    color: palette.primaryText,
+  },
+  priorityLabel: {
+    fontFamily: theme.fonts.medium,
+    fontSize: 13,
+    fontWeight: '500',
+    color: palette.primaryText,
+  },
+  priorityMeta: {
+    fontFamily: theme.fonts.regular,
+    fontSize: 12,
+    lineHeight: 16,
+    color: palette.secondaryText,
+  },
+  priorityHorseButton: {
+    minHeight: 42,
+    alignSelf: 'flex-start',
+    paddingHorizontal: 14,
+    borderRadius: radius.full,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: palette.surfaceTint,
+  },
+  priorityHorseButtonText: {
+    fontFamily: theme.fonts.medium,
+    fontSize: 13,
+    fontWeight: '500',
+    color: palette.primaryText,
   },
   summarySection: {
     gap: 16,
@@ -1579,11 +2428,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 2,
   },
   summaryCard: {
-    paddingHorizontal: 28,
-    paddingVertical: 24,
-    borderWidth: 0,
+    paddingHorizontal: 20,
+    paddingVertical: 20,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: palette.border,
     gap: 16,
-    borderRadius: radius.xl,
+    borderRadius: radius.lg,
   },
   summaryHeader: {
     flexDirection: 'row',
@@ -1592,22 +2442,26 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   summaryTitle: {
-    fontSize: 22,
-    fontWeight: '700',
+    fontFamily: theme.fonts.regular,
+    fontSize: 17,
+    fontWeight: '400',
     color: palette.primaryText,
-    letterSpacing: -0.3,
+    letterSpacing: 0,
   },
   summaryTitleMobile: {
+    fontFamily: theme.fonts.regular,
     fontSize: 17,
-    fontWeight: '600',
-    letterSpacing: -0.2,
+    fontWeight: '400',
+    letterSpacing: 0,
   },
   summarySubtitle: {
+    fontFamily: theme.fonts.regular,
     marginTop: 4,
     fontSize: 15,
     color: palette.secondaryText,
   },
   summarySubtitleMobile: {
+    fontFamily: theme.fonts.regular,
     fontSize: 12,
     color: palette.mutedText,
   },
@@ -1621,9 +2475,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: radius.full,
-    backgroundColor: 'rgba(45,108,246,0.1)',
+    backgroundColor: palette.surfaceTint,
   },
   summaryBadgeText: {
+    fontFamily: theme.fonts.semibold,
     fontSize: 12,
     fontWeight: '600',
     color: palette.primary,
@@ -1632,12 +2487,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'nowrap',
     gap: 10,
-    marginTop: 10,
+    marginTop: 0,
   },
   summaryTilesDesktop: {
     gap: 16,
   },
   summaryEmpty: {
+    fontFamily: theme.fonts.regular,
     marginTop: 8,
     fontSize: 13,
     color: palette.mutedText,
@@ -1645,57 +2501,46 @@ const styles = StyleSheet.create({
   summaryTile: {
     flex: 1,
     minWidth: 0,
-    borderRadius: radius.xl,
-    paddingVertical: 22,
-    paddingHorizontal: 22,
-    backgroundColor: color.card,
-    gap: 10,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(15,22,34,0.04)',
-    shadowColor: 'rgba(15,22,34,0.06)',
-    shadowOpacity: 0.1,
-    shadowRadius: 20,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 1,
+    paddingVertical: 8,
+    gap: 5,
   },
   summaryTileMobile: {
-    borderColor: 'rgba(15,22,34,0.08)',
-    shadowOpacity: 0.1,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
+    paddingHorizontal: 2,
   },
   summaryValue: {
-    fontSize: 32,
-    fontWeight: '700',
-    color: '#1B1E2F',
-    letterSpacing: -0.5,
+    fontFamily: theme.fonts.medium,
+    fontSize: 20,
+    fontWeight: '500',
+    color: palette.primaryText,
+    letterSpacing: 0,
   },
   summaryLabel: {
-    fontSize: 12,
+    fontFamily: theme.fonts.semibold,
+    fontSize: 13,
     fontWeight: '600',
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-    color: '#8B8F9E',
+    color: palette.primaryText,
   },
   summaryLabelMobile: {
     letterSpacing: 0.4,
   },
   summaryMeta: {
+    fontFamily: theme.fonts.regular,
     fontSize: 12,
-    color: palette.mutedText,
+    lineHeight: 17,
+    color: palette.secondaryText,
   },
   summaryMetaMobile: {
-    fontSize: 11,
+    fontFamily: theme.fonts.regular,
+    fontSize: 12,
   },
   activityColumn: {
     gap: 8,
   },
   activityTitle: {
-    fontSize: 12,
+    fontFamily: theme.fonts.semibold,
+    fontSize: 14,
     fontWeight: '600',
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-    color: '#8B8F9E',
+    color: palette.primaryText,
   },
   activityRow: {
     flexDirection: 'row',
@@ -1704,11 +2549,12 @@ const styles = StyleSheet.create({
   },
   activityChip: {
     borderRadius: radius.full,
-    backgroundColor: 'rgba(10,132,255,0.08)',
+    backgroundColor: palette.surfaceTint,
     paddingHorizontal: 14,
     paddingVertical: 8,
   },
   activityChipText: {
+    fontFamily: theme.fonts.medium,
     fontSize: 13,
     fontWeight: '500',
     color: palette.primaryText,
@@ -1729,15 +2575,18 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   myPassTitle: {
+    fontFamily: theme.fonts.semibold,
     fontSize: 15,
     fontWeight: '600',
     color: palette.primaryText,
   },
   myPassMeta: {
+    fontFamily: theme.fonts.regular,
     fontSize: 13,
     color: palette.secondaryText,
   },
   myPassNote: {
+    fontFamily: theme.fonts.regular,
     fontSize: 13,
     color: palette.primaryText,
     lineHeight: 18,
@@ -1770,11 +2619,13 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   sheetTitle: {
+    fontFamily: theme.fonts.semibold,
     fontSize: 18,
     fontWeight: '700',
     color: palette.primaryText,
   },
   sheetDescription: {
+    fontFamily: theme.fonts.regular,
     fontSize: 13,
     color: palette.secondaryText,
     lineHeight: 18,
@@ -1793,6 +2644,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   sheetSecondaryLabel: {
+    fontFamily: theme.fonts.semibold,
     fontSize: 15,
     fontWeight: '600',
     color: palette.primary,
@@ -1801,18 +2653,21 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 14,
     borderRadius: radius.full,
-    backgroundColor: palette.primary,
+    backgroundColor: palette.surface,
     alignItems: 'center',
     justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: palette.border,
   },
   sheetPrimaryButtonDisabled: {
     backgroundColor: palette.surfaceTint,
     opacity: 0.7,
   },
   sheetPrimaryLabel: {
+    fontFamily: theme.fonts.semibold,
     fontSize: 15,
     fontWeight: '600',
-    color: palette.inverseText,
+    color: palette.primaryText,
   },
   sheetPrimaryLabelDisabled: {
     color: palette.primaryText,
@@ -1825,29 +2680,63 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   actionDetailTitle: {
+    fontFamily: theme.fonts.semibold,
     fontSize: 16,
     fontWeight: '600',
     color: palette.primaryText,
   },
   actionDetailMeta: {
+    fontFamily: theme.fonts.regular,
     fontSize: 13,
     color: palette.secondaryText,
   },
   actionDetailNote: {
+    fontFamily: theme.fonts.regular,
     fontSize: 13,
     color: palette.primaryText,
     lineHeight: 18,
   },
   actionDetailHint: {
+    fontFamily: theme.fonts.regular,
     fontSize: 12,
     color: palette.secondaryText,
   },
   actionEmptyText: {
+    fontFamily: theme.fonts.regular,
     fontSize: 13,
     color: palette.secondaryText,
     lineHeight: 18,
   },
+  eventKindRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  eventKindChip: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: radius.full,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: palette.border,
+    backgroundColor: palette.surfaceTint,
+  },
+  eventKindChipActive: {
+    borderColor: palette.primary,
+    backgroundColor: theme.tints.primary,
+  },
+  eventKindText: {
+    fontFamily: theme.fonts.semibold,
+    fontSize: 12,
+    fontWeight: '700',
+    color: palette.primaryText,
+  },
+  eventKindTextActive: {
+    color: palette.primary,
+  },
   reportInput: {
+    fontFamily: theme.fonts.regular,
     borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: 'rgba(15,22,34,0.15)',
@@ -1863,6 +2752,7 @@ const styles = StyleSheet.create({
     textAlignVertical: 'center',
   },
   reportHint: {
+    fontFamily: theme.fonts.regular,
     fontSize: 12,
     color: palette.secondaryText,
   },
@@ -1872,7 +2762,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     gap: 14,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(255,255,255,0.25)',
+    borderColor: palette.border,
   },
   weatherTopRow: {
     flexDirection: 'row',
@@ -1883,24 +2773,27 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   weatherMetaLabel: {
+    fontFamily: theme.fonts.regular,
     fontSize: 11,
-    color: 'rgba(255,255,255,0.7)',
+    color: palette.secondaryText,
     textTransform: 'uppercase',
     letterSpacing: 0.6,
   },
   weatherLocation: {
+    fontFamily: theme.fonts.semibold,
     fontSize: 18,
     fontWeight: '600',
-    color: 'white',
+    color: palette.primaryText,
   },
   weatherMetaRight: {
     alignItems: 'flex-end',
     gap: 2,
   },
   weatherMetaValue: {
+    fontFamily: theme.fonts.medium,
     fontSize: 12,
     fontWeight: '500',
-    color: 'white',
+    color: palette.secondaryText,
   },
   weatherContentRow: {
     flexDirection: 'row',
@@ -1911,14 +2804,16 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   weatherTemperatureLarge: {
+    fontFamily: theme.fonts.semibold,
     fontSize: 36,
     fontWeight: '700',
-    color: 'white',
+    color: palette.primaryText,
     letterSpacing: -1,
   },
   weatherSummary: {
+    fontFamily: theme.fonts.regular,
     fontSize: 12,
-    color: 'rgba(255,255,255,0.9)',
+    color: palette.secondaryText,
     letterSpacing: 0.2,
   },
   weatherIconLarge: {
@@ -1930,7 +2825,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: 'rgba(255,255,255,0.2)',
+    backgroundColor: palette.surfaceTint,
     borderRadius: radius.full,
     paddingHorizontal: 14,
     paddingVertical: 6,
@@ -1941,20 +2836,22 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   weatherMetricLabel: {
+    fontFamily: theme.fonts.regular,
     fontSize: 9,
-    color: 'rgba(255,255,255,0.7)',
+    color: palette.secondaryText,
     textTransform: 'uppercase',
     letterSpacing: 0.8,
   },
   weatherMetricValue: {
+    fontFamily: theme.fonts.semibold,
     fontSize: 12,
     fontWeight: '600',
-    color: 'white',
+    color: palette.primaryText,
   },
   weatherMetricDivider: {
     width: 1,
     height: 16,
-    backgroundColor: 'rgba(255,255,255,0.25)',
+    backgroundColor: palette.border,
   },
   scheduleCard: {
     flex: 1,
@@ -1975,11 +2872,13 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   scheduleTitle: {
+    fontFamily: theme.fonts.semibold,
     fontSize: 15,
     fontWeight: '600',
     color: palette.primaryText,
   },
   scheduleSubtitle: {
+    fontFamily: theme.fonts.regular,
     fontSize: 11,
     color: palette.secondaryText,
   },
@@ -1995,12 +2894,14 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   scheduleMainDayName: {
+    fontFamily: theme.fonts.semibold,
     fontSize: 12,
     fontWeight: '600',
     color: palette.accent,
     letterSpacing: 0.1,
   },
   scheduleMainDate: {
+    fontFamily: theme.fonts.regular,
     fontSize: 21,
     fontWeight: '400',
     color: palette.primaryText,
@@ -2013,6 +2914,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   scheduleSecondaryDayName: {
+    fontFamily: theme.fonts.semibold,
     fontSize: 12,
     fontWeight: '600',
     color: palette.mutedText,
@@ -2033,6 +2935,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
   scheduleChipText: {
+    fontFamily: theme.fonts.medium,
     fontSize: 11,
     fontWeight: '500',
     color: palette.secondaryText,
@@ -2043,26 +2946,16 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   sectionBlockDesktop: {
-    padding: 28,
-    borderRadius: radius.xl,
+    padding: 18,
+    borderRadius: radius.md,
     backgroundColor: '#FFFFFF',
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(15,22,34,0.06)',
-    shadowColor: 'rgba(15,22,38,0.08)',
-    shadowOpacity: 1,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 1,
+    borderColor: palette.border,
   },
   desktopCardVisible: {
     backgroundColor: '#FFFFFF',
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(15,22,34,0.06)',
-    shadowColor: 'rgba(15,22,38,0.08)',
-    shadowOpacity: 1,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 1,
+    borderColor: palette.border,
   },
   sectionHeader: {
     flexDirection: 'row',
@@ -2072,14 +2965,15 @@ const styles = StyleSheet.create({
   sectionTitleGroup: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    marginBottom: 8,
+    gap: 5,
+    marginBottom: 0,
   },
   sectionTitle: {
-    fontSize: 20,
-    fontWeight: '600',
+    fontFamily: theme.fonts.regular,
+    fontSize: 17,
+    fontWeight: '400',
     color: palette.primaryText,
-    letterSpacing: -0.3,
+    letterSpacing: 0,
   },
   sectionDot: {
     width: 6,
@@ -2088,12 +2982,14 @@ const styles = StyleSheet.create({
     backgroundColor: palette.accent,
   },
   sectionCount: {
+    fontFamily: theme.fonts.regular,
     fontSize: 12,
     color: palette.secondaryText,
   },
   sectionAction: {
+    fontFamily: theme.fonts.regular,
     fontSize: 12,
-    color: palette.primary,
+    color: palette.primaryText,
   },
   stackedWrapper: {
     position: 'relative',
@@ -2102,22 +2998,35 @@ const styles = StyleSheet.create({
   stackedWrapperFlat: {
     marginBottom: 0,
   },
+  stackLayer: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: '#F5F5F5',
+    borderRadius: 20,
+    shadowColor: '#000000',
+    shadowOpacity: 0.08,
+    shadowOffset: { width: 0, height: 2 },
+    shadowRadius: 3,
+  },
   primaryCard: {
     backgroundColor: palette.surfaceTint,
     borderRadius: radius.lg,
-    padding: space.lg,
+    padding: 15,
   },
   primaryCardPressed: {
     transform: [{ translateY: 1 }],
   },
   postCard: {
-    gap: 14,
-    paddingHorizontal: 8,
-    paddingVertical: 14,
+    gap: 10,
+    paddingHorizontal: 15,
+    paddingVertical: 15,
   },
   messageCard: {
-    paddingHorizontal: 8,
-    paddingVertical: 14,
+    paddingHorizontal: 15,
+    paddingVertical: 15,
   },
   postHeader: {
     flexDirection: 'row',
@@ -2126,15 +3035,17 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   postAuthor: {
-    fontSize: 17,
-    fontWeight: '600',
+    fontFamily: theme.fonts.regular,
+    fontSize: 15,
+    fontWeight: '400',
     color: palette.primaryText,
     marginBottom: 8,
   },
   postBody: {
-    fontSize: 15,
+    fontFamily: theme.fonts.regular,
+    fontSize: 12,
     color: palette.primaryText,
-    lineHeight: 22,
+    lineHeight: 17,
   },
   postContent: {
     flex: 1,
@@ -2146,10 +3057,12 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   postMetaDay: {
+    fontFamily: theme.fonts.regular,
     fontSize: 13,
     color: palette.secondaryText,
   },
   postMetaTime: {
+    fontFamily: theme.fonts.regular,
     fontSize: 13,
     color: palette.secondaryText,
   },
@@ -2164,25 +3077,26 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   postStatText: {
+    fontFamily: theme.fonts.regular,
     fontSize: 12,
     color: palette.secondaryText,
   },
   messageRow: {
     flexDirection: 'row',
-    gap: 12,
+    gap: 10,
     alignItems: 'center',
   },
   groupAvatar: {
-    width: 44,
-    height: 44,
+    width: 46,
+    height: 50,
     borderRadius: radius.full,
-    backgroundColor: palette.surfaceMuted,
+    backgroundColor: 'transparent',
     alignItems: 'center',
     justifyContent: 'center',
   },
   messageAvatar: {
-    width: 44,
-    height: 44,
+    width: 40,
+    height: 40,
     borderRadius: radius.full,
     backgroundColor: palette.surfaceMuted,
     alignItems: 'center',
@@ -2203,12 +3117,14 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   messageTitle: {
-    fontSize: 17,
+    fontFamily: theme.fonts.regular,
+    fontSize: 14,
     color: palette.primaryText,
-    fontWeight: '600',
+    fontWeight: '400',
     letterSpacing: -0.2,
   },
   messageTime: {
+    fontFamily: theme.fonts.regular,
     fontSize: 13,
     color: palette.secondaryText,
     fontWeight: '400',
@@ -2218,30 +3134,36 @@ const styles = StyleSheet.create({
     height: 18,
     borderRadius: radius.full,
     paddingHorizontal: 6,
-    backgroundColor: palette.primary,
+    backgroundColor: palette.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
   messageBadgeText: {
+    fontFamily: theme.fonts.semibold,
     fontSize: 10,
-    color: palette.inverseText,
+    color: palette.primaryText,
     fontWeight: '600',
   },
   messageAuthor: {
-    fontSize: 14,
+    fontFamily: theme.fonts.medium,
+    fontSize: 12,
     color: palette.secondaryText,
     fontWeight: '500',
   },
   messagePreview: {
-    fontSize: 14,
+    fontFamily: theme.fonts.regular,
+    fontSize: 12,
     color: palette.mutedText,
-    lineHeight: 20,
+    lineHeight: 17,
   },
   collapseButton: {
+    minHeight: 44,
+    justifyContent: 'center',
     alignSelf: 'flex-start',
     marginTop: 6,
   },
   collapseButtonText: {
+    fontFamily: theme.fonts.regular,
     fontSize: 12,
     fontWeight: '400',
     color: palette.primaryText,
@@ -2298,10 +3220,12 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 12,
     borderRadius: radius.full,
-    backgroundColor: palette.primary,
+    backgroundColor: palette.surface,
     alignItems: 'center',
+    borderWidth: 1,
+    borderColor: palette.border,
   },
-  tourPrimaryText: { fontSize: 14, fontWeight: '700', color: palette.inverseText },
+  tourPrimaryText: { fontSize: 14, fontWeight: '700', color: palette.primaryText },
   userRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -2313,7 +3237,7 @@ const styles = StyleSheet.create({
     borderColor: palette.border,
     backgroundColor: palette.surfaceTint,
   },
-  userRowActive: { borderColor: 'rgba(45,108,246,0.4)', backgroundColor: 'rgba(45,108,246,0.08)' },
+  userRowActive: { borderColor: 'rgba(62,155,95,0.4)', backgroundColor: 'rgba(62,155,95,0.08)' },
   userName: { fontSize: 15, fontWeight: '700', color: palette.primaryText },
   userMeta: { fontSize: 12, color: palette.secondaryText, marginTop: 2 },
 });

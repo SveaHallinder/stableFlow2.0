@@ -1,8 +1,9 @@
 import React from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
-import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { usePathname, useRouter, type Href } from 'expo-router';
-import Logo from '@/assets/images/logo-blue.svg';
+import { AppIcon, type AppIconName } from '@/components/AppIcon';
+import Logo from '@/assets/images/figma/logo.svg';
 import { theme } from '@/components/theme';
 import { useAppData } from '@/context/AppDataContext';
 import { Avatar } from '@/components/Avatar';
@@ -11,15 +12,31 @@ import { roleLabels } from '@/lib/roleLabels';
 
 const palette = theme.colors;
 
-const navItems = [
-  { label: 'Överblick', route: '/' },
-  { label: 'Schema', route: '/calendar' },
-  { label: 'Meddelanden', route: '/messages' },
-  { label: 'Inlägg', route: '/feed' },
-  { label: 'Admin', route: '/admin', adminOnly: true },
-  { label: 'Stall', route: '/stables', adminOnly: true },
-  { label: 'Medlemmar', route: '/members' },
-  { label: 'Profil', route: '/profile' },
+type NavItem = {
+  label: string;
+  route: string;
+  icon: AppIconName;
+  adminOnly?: boolean;
+};
+
+type NavGroup = {
+  title?: string;
+  items: NavItem[];
+};
+
+const navGroups: NavGroup[] = [
+  { items: [
+    { label: 'Idag', route: '/', icon: 'home' },
+    { label: 'Hästar', route: '/stable-horses', icon: 'horse' },
+    { label: 'Schema', route: '/calendar', icon: 'calendar' },
+    { label: 'Flöde', route: '/feed', icon: 'feed' },
+    { label: 'Chatt', route: '/messages', icon: 'chat' },
+  ] },
+  { items: [
+    { label: 'Mitt stall', route: '/admin', icon: 'stable', adminOnly: true },
+    { label: 'Medlemmar', route: '/members', icon: 'members' },
+    { label: 'Meny', route: '/menu', icon: 'menu' },
+  ] },
 ];
 
 type DesktopNavProps = {
@@ -37,7 +54,7 @@ export function DesktopNav({ style, variant = 'inline', showHeader = true }: Des
   const currentStable = stables.find((stable) => stable.id === currentStableId);
   const currentFarm = state.farms.find((farm) => farm.id === currentStable?.farmId);
   const currentUser = state.users[state.currentUserId];
-  const canManageOnboarding = derived.canManageOnboardingAny;
+  const canManageOnboarding = derived.permissions.canManageOnboarding;
   const memberStableIds = currentUser?.membership?.map((entry) => entry.stableId) ?? [];
   const visibleStables = stables.filter((stable) => memberStableIds.includes(stable.id));
   const stablesToShow = visibleStables.length ? visibleStables : stables;
@@ -55,107 +72,154 @@ export function DesktopNav({ style, variant = 'inline', showHeader = true }: Des
   const metaLabel = accessLabel ? `${roleLabel} · ${accessLabel}` : roleLabel;
   const showSidebarHeader = isSidebar && showHeader;
 
+  // Flatten for inline variant
+  const allItems = [...navGroups.flatMap((group) => group.items), { label: 'Min profil', route: '/profile', icon: 'profile' as const, adminOnly: false }];
+
+  if (!isSidebar) {
+    return (
+      <View style={[styles.container, style]}>
+        {allItems
+          .filter((item) => !item.adminOnly || canManageOnboarding)
+          .map((item) => {
+            const isActive = item.route === '/' ? pathname === '/' : pathname.startsWith(item.route);
+            return (
+              <TouchableOpacity
+                key={item.route}
+                accessibilityRole="button"
+                accessibilityLabel={item.label}
+                accessibilityState={{ selected: isActive }}
+                {...(Platform.OS === 'web' ? { 'aria-current': isActive ? 'page' : undefined } : {})}
+                onPress={() => router.push(item.route as Href)}
+                activeOpacity={0.85}
+                style={[styles.item, isActive && styles.itemActive]}
+              >
+                <Text style={[styles.label, isActive && styles.labelActive]}>
+                  {item.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+      </View>
+    );
+  }
+
   return (
-    <View
-      style={[
-        styles.container,
-        isSidebar && styles.containerSidebar,
-        style,
-      ]}
-    >
+    <View style={[styles.containerSidebar, style]}>
       {showSidebarHeader ? (
         <View style={styles.sidebarHeader}>
           <View style={styles.brandRow}>
-            <Logo width={28} height={28} />
-            <View>
+            <Logo />
+            <View style={styles.brandTextCol}>
               <Text style={styles.brandTitle}>StableFlow</Text>
-              <Text style={styles.brandMeta}>
-                {currentFarm?.name ? `Aktiv gård: ${currentFarm.name}` : 'Ingen gård vald'}
-              </Text>
+              {currentFarm?.name ? (
+                <Text style={styles.brandMeta} numberOfLines={1}>{currentFarm.name}</Text>
+              ) : null}
             </View>
           </View>
-          <View style={styles.stableSwitcher}>
-            <Text style={styles.stableLabel}>Stall</Text>
-            <View style={styles.stableList}>
-              {stablesToShow.length ? (
-                stablesToShow.map((stable) => {
+
+          {stablesToShow.length > 0 ? (
+            <View style={styles.stableSwitcher}>
+              <Text style={styles.sectionLabel}>STALL</Text>
+              <View style={styles.stableChips}>
+                {stablesToShow.map((stable) => {
                   const active = stable.id === currentStableId;
                   return (
                     <TouchableOpacity
                       key={stable.id}
-                      style={[styles.stableItem, active && styles.stableItemActive]}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Byt till ${stable.name}`}
+                      accessibilityState={{ selected: active }}
+                      style={[styles.stableChip, active && styles.stableChipActive]}
                       onPress={() => actions.setCurrentStable(stable.id)}
                       activeOpacity={0.85}
                     >
-                      <Text style={[styles.stableName, active && styles.stableNameActive]}>
+                      <Text style={[styles.stableChipText, active && styles.stableChipTextActive]} numberOfLines={1}>
                         {stable.name}
                       </Text>
-                      {stable.location ? (
-                        <Text
-                          style={[styles.stableLocation, active && styles.stableLocationActive]}
-                          numberOfLines={1}
-                        >
-                          {stable.location}
-                        </Text>
-                      ) : null}
                     </TouchableOpacity>
                   );
-                })
-              ) : (
-                <Text style={styles.stableEmpty}>Inga stall än</Text>
-              )}
+                })}
+              </View>
             </View>
-          </View>
-          <TouchableOpacity
-            style={styles.profileRow}
-            onPress={() => router.push('/profile')}
-            activeOpacity={0.85}
-          >
-            <Avatar
-              source={currentUser?.avatar}
-              style={styles.profileAvatar}
-              accessibilityLabel={`${currentUser?.name ?? 'Användare'} profilbild`}
-            />
-            <View style={styles.profileText}>
-              <Text style={styles.profileName}>{currentUser?.name ?? 'Okänd användare'}</Text>
-              <Text style={styles.profileMeta}>{metaLabel}</Text>
-            </View>
-          </TouchableOpacity>
+          ) : null}
         </View>
       ) : null}
-      {navItems
-        .filter((item) => !item.adminOnly || canManageOnboarding)
-        .map((item) => {
-        const isActive = item.route === '/' ? pathname === '/' : pathname.startsWith(item.route);
-        return (
-          <TouchableOpacity
-            key={item.route}
-            onPress={() => router.push(item.route as Href)}
-            activeOpacity={0.85}
-            style={[
-              styles.item,
-              isSidebar && styles.itemSidebar,
-              isActive && styles.itemActive,
-              isActive && isSidebar && styles.itemSidebarActive,
-            ]}
-          >
-            <Text
-              style={[
-                styles.label,
-                isSidebar && styles.labelSidebar,
-                isActive && styles.labelActive,
-              ]}
-            >
-              {item.label}
-            </Text>
-          </TouchableOpacity>
-        );
-      })}
+
+      <View style={styles.navBody}>
+        {navGroups.map((group, groupIndex) => {
+          const filteredItems = group.items.filter(
+            (item) => !item.adminOnly || canManageOnboarding,
+          );
+          if (filteredItems.length === 0) return null;
+
+          return (
+            <View key={groupIndex} style={styles.navGroup}>
+              {group.title ? (
+                <Text style={styles.sectionLabel}>{group.title.toUpperCase()}</Text>
+              ) : null}
+              {filteredItems.map((item) => {
+                const isActive = item.route === '/' ? pathname === '/' : pathname.startsWith(item.route);
+                return (
+                  <TouchableOpacity
+                    key={item.route}
+                    accessibilityRole="button"
+                    accessibilityLabel={item.label}
+                    accessibilityState={{ selected: isActive }}
+                    {...(Platform.OS === 'web' ? { 'aria-current': isActive ? 'page' : undefined } : {})}
+                    onPress={() => router.push(item.route as Href)}
+                    activeOpacity={0.7}
+                    style={[
+                      styles.navItem,
+                      isActive && styles.navItemActive,
+                    ]}
+                  >
+                    <AppIcon
+                      name={item.icon}
+                      focused={isActive}
+                      size={19}
+                      color={isActive ? palette.primaryText : palette.secondaryText}
+                    />
+                    <Text
+                      style={[
+                        styles.navLabel,
+                        isActive && styles.navLabelActive,
+                      ]}
+                    >
+                      {item.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          );
+        })}
+      </View>
+
+      {showSidebarHeader ? (
+        <TouchableOpacity
+          style={styles.profileRow}
+          accessibilityRole="button"
+          accessibilityLabel="Öppna profil"
+          onPress={() => router.push('/profile')}
+          activeOpacity={0.85}
+        >
+          <Avatar
+            source={currentUser?.avatar}
+            style={styles.profileAvatar}
+            accessibilityLabel={`${currentUser?.name ?? 'Användare'} profilbild`}
+          />
+          <View style={styles.profileText}>
+            <Text style={styles.profileName} numberOfLines={1}>{currentUser?.name ?? 'Okänd'}</Text>
+            <Text style={styles.profileMeta} numberOfLines={1}>Min profil · {metaLabel}</Text>
+          </View>
+        </TouchableOpacity>
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  // Inline variant (horizontal, unchanged)
   container: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -168,85 +232,140 @@ const styles = StyleSheet.create({
     width: '100%',
     alignSelf: 'center',
   },
+  item: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: radius.full,
+    backgroundColor: palette.surfaceTint,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: palette.border,
+  },
+  itemActive: {
+    backgroundColor: palette.surface,
+    borderColor: palette.primaryText,
+  },
+  label: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: palette.primaryText,
+  },
+  labelActive: {
+    color: palette.primaryText,
+  },
+
+  // Sidebar variant
   containerSidebar: {
-    flexDirection: 'column',
-    alignItems: 'stretch',
-    paddingHorizontal: 0,
-    paddingVertical: 0,
-    gap: 6,
-    maxWidth: '100%',
-    width: '100%',
+    flex: 1,
+    justifyContent: 'flex-start',
   },
   sidebarHeader: {
-    gap: 14,
-    paddingBottom: 20,
-    marginBottom: 8,
+    gap: 16,
+    paddingBottom: 16,
+    marginBottom: 4,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: 'rgba(27, 30, 47, 0.06)',
+    borderBottomColor: palette.border,
   },
   brandRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
   },
+  brandTextCol: {
+    flex: 1,
+    minWidth: 0,
+  },
   brandTitle: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontFamily: theme.fonts.semibold,
+    fontSize: 23,
+    fontWeight: '600',
     color: palette.primaryText,
+    letterSpacing: -0.3,
   },
   brandMeta: {
     fontSize: 12,
     color: palette.secondaryText,
+    marginTop: 1,
+  },
+  sectionLabel: {
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 1,
+    color: palette.secondaryText,
+    opacity: 0.7,
+    marginBottom: 2,
   },
   stableSwitcher: {
-    gap: 8,
+    gap: 6,
   },
-  stableLabel: {
-    fontSize: 12,
-    letterSpacing: 0.6,
-    color: palette.secondaryText,
-    textTransform: 'uppercase',
+  stableChips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
   },
-  stableList: {
-    gap: 8,
-  },
-  stableItem: {
-    paddingHorizontal: 12,
+  stableChip: {
+    paddingHorizontal: 10,
     paddingVertical: 10,
-    borderRadius: 14,
+    minHeight: 44,
+    justifyContent: 'center',
+    borderRadius: 12,
     backgroundColor: palette.surface,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: palette.border,
   },
-  stableItemActive: {
-    backgroundColor: palette.primary,
-    borderColor: palette.primary,
+  stableChipActive: {
+    backgroundColor: palette.surface,
+    borderColor: palette.primaryText,
   },
-  stableName: {
+  stableChipText: {
     fontSize: 13,
     fontWeight: '600',
     color: palette.primaryText,
   },
-  stableNameActive: {
-    color: palette.inverseText,
+  stableChipTextActive: {
+    color: palette.primaryText,
   },
-  stableLocation: {
-    fontSize: 11,
+
+  // Navigation body
+  navBody: {
+    flex: 1,
+    gap: 20,
+    paddingTop: 12,
+  },
+  navGroup: {
+    gap: 4,
+  },
+  navItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 10,
+    minHeight: 44,
+    borderRadius: 12,
+  },
+  navItemActive: {
+    backgroundColor: 'transparent',
+  },
+  navLabel: {
+    fontSize: 15,
+    fontWeight: '500',
     color: palette.secondaryText,
+    letterSpacing: -0.1,
   },
-  stableLocationActive: {
-    color: 'rgba(255,255,255,0.8)',
+  navLabelActive: {
+    color: palette.primaryText,
+    fontWeight: '600',
   },
-  stableEmpty: {
-    fontSize: 12,
-    color: palette.secondaryText,
-  },
+
+  // Profile footer
   profileRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    paddingTop: 8,
-    paddingBottom: 4,
+    paddingTop: 12,
+    marginTop: 8,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: palette.border,
   },
   profileAvatar: {
     width: 36,
@@ -256,70 +375,15 @@ const styles = StyleSheet.create({
   profileText: {
     flex: 1,
     minWidth: 0,
-    gap: 2,
+    gap: 1,
   },
   profileName: {
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '600',
     color: palette.primaryText,
   },
   profileMeta: {
     fontSize: 11,
     color: palette.secondaryText,
-  },
-  profileActionButton: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: radius.full,
-    backgroundColor: palette.surfaceTint,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: palette.border,
-    alignSelf: 'flex-start',
-  },
-  profileActionText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: palette.primaryText,
-  },
-  item: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: radius.full,
-    backgroundColor: palette.surfaceTint,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: palette.border,
-  },
-  itemSidebar: {
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    backgroundColor: 'transparent',
-    borderWidth: 0,
-    width: '100%',
-  },
-  itemActive: {
-    backgroundColor: palette.primary,
-    borderColor: palette.primary,
-  },
-  itemSidebarActive: {
-    shadowColor: palette.primary,
-    shadowOpacity: 0.12,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 2,
-    borderWidth: 0,
-  },
-  label: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: palette.primaryText,
-  },
-  labelSidebar: {
-    fontSize: 15,
-    fontWeight: '500',
-    letterSpacing: -0.1,
-  },
-  labelActive: {
-    color: palette.inverseText,
   },
 });

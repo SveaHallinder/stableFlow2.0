@@ -1,203 +1,77 @@
 import React from 'react';
 import { Tabs, useGlobalSearchParams } from 'expo-router';
-import { ActivityIndicator, View, StyleSheet, Platform } from 'react-native';
-import { BlurView } from 'expo-blur';
+import { ActivityIndicator, Text, View, StyleSheet } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { theme } from '@/components/theme';
 import { DesktopNav } from '@/components/DesktopNav';
+import { AppIcon } from '@/components/AppIcon';
 import { useAuth } from '@/context/AuthContext';
 import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
 
-// SVG imports
-import DashOutlineIcon from '@/assets/images/tabbar-outl-dash.svg';
-import DashFillIcon from '@/assets/images/Tabbar-dash.svg';
-import CalendarOutlineIcon from '@/assets/images/tabbar-cal.svg';
-import CalendarFillIcon from '@/assets/images/tabbar-fill-cal.svg';
-import HomeOutlineIcon from '@/assets/images/tabbar-home.svg';
-import HomeFillIcon from '@/assets/images/tabbar-fill-home.svg';
-import MessageOutlineIcon from '@/assets/images/tabbar-msg.svg';
-import MessageFillIcon from '@/assets/images/tabbar-fill-msg.svg';
-import ProfileOutlineIcon from '@/assets/images/tabbar-prof.svg';
-import ProfileFillIcon from '@/assets/images/tabbar-fill-prof.svg';
-
 const palette = theme.colors;
-const radii = theme.radii;
 
 export default function TabLayout() {
   const { session, loading } = useAuth();
   const isDesktopWeb = useIsDesktopWeb();
+  const insets = useSafeAreaInsets();
   const searchParams = useGlobalSearchParams();
   const fromOnboardingRaw = searchParams.fromOnboarding;
-  const fromOnboarding = Array.isArray(fromOnboardingRaw)
-    ? fromOnboardingRaw[0]
-    : fromOnboardingRaw;
+  const fromOnboarding = Array.isArray(fromOnboardingRaw) ? fromOnboardingRaw[0] : fromOnboardingRaw;
   const hideTabs = fromOnboarding === '1';
 
   if (loading || !session) {
-    return (
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: palette.background }}>
-        <ActivityIndicator color={palette.primary} />
-      </View>
-    );
+    return <View style={styles.loading}><ActivityIndicator color={palette.primary} /></View>;
   }
 
   const tabs = (
     <Tabs
+      safeAreaInsets={{ bottom: 0 }}
       screenOptions={{
         headerShown: false,
-        tabBarStyle: hideTabs
+        tabBarStyle: hideTabs || isDesktopWeb
           ? styles.tabBarHidden
-          : isDesktopWeb
-            ? [styles.tabBar, styles.tabBarHidden]
-            : styles.tabBar,
-        tabBarBackground: isDesktopWeb
-          ? undefined
-          : () => <BlurView intensity={12.5} style={styles.blurBackground} />,
-        tabBarActiveTintColor: palette.icon,
+          : [styles.tabBar, { height: 64 + insets.bottom, paddingBottom: Math.max(8, insets.bottom) }],
+        tabBarActiveTintColor: palette.primaryText,
         tabBarInactiveTintColor: palette.secondaryText,
+        tabBarActiveBackgroundColor: 'transparent',
         tabBarItemStyle: styles.tabBarItem,
-        tabBarShowLabel: false,
+        tabBarLabelPosition: 'below-icon',
+        tabBarLabel: ({ focused, color, children }) => (
+          <Text style={[styles.tabBarLabel, { color, fontFamily: focused ? theme.fonts.semibold : theme.fonts.regular }]}>{children}</Text>
+        ),
       }}>
-      <Tabs.Screen
-        name="index"
-        options={{
-          tabBarAccessibilityLabel: 'Överblick',
-          tabBarIcon: ({ color, focused }) => (
-            focused ? (
-              <DashFillIcon width={23} height={25} />
-            ) : (
-              <DashOutlineIcon width={23} height={25} />
-            )
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="calendar"
-        options={{
-          tabBarAccessibilityLabel: 'Schema',
-          tabBarIcon: ({ color, focused }) => (
-            focused ? (
-              <CalendarFillIcon width={25} height={25} />
-            ) : (
-              <CalendarOutlineIcon width={25} height={25} />
-            )
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="feed"
-        options={{
-          tabBarAccessibilityLabel: 'Inlägg',
-          tabBarIcon: ({ color, focused }) => (
-            focused ? (
-              <HomeFillIcon width={24} height={24} />
-            ) : (
-              <HomeOutlineIcon width={24} height={24} />
-            )
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="messages"
-        options={{
-          tabBarAccessibilityLabel: 'Meddelanden',
-          tabBarIcon: ({ color, focused }) => (
-            focused ? (
-              <MessageFillIcon width={25} height={25} />
-            ) : (
-              <MessageOutlineIcon width={25} height={25} />
-            )
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="profile"
-        options={{
-          tabBarAccessibilityLabel: 'Profil',
-          tabBarIcon: ({ color, focused }) => (
-            focused ? (
-              <ProfileFillIcon width={22} height={25} />
-            ) : (
-              <ProfileOutlineIcon width={22} height={25} />
-            )
-          ),
-        }}
-      />
+      <Tabs.Screen name="index" options={{ title: 'Idag', tabBarAccessibilityLabel: 'Idag', tabBarIcon: ({ focused, color }) => <AppIcon name="home" focused={focused} color={color} /> }} />
+      <Tabs.Screen name="stable-horses" options={{ title: 'Hästar', tabBarAccessibilityLabel: 'Hästar', tabBarIcon: ({ focused, color }) => <AppIcon name="horse" focused={focused} color={color} /> }} />
+      <Tabs.Screen name="calendar" options={{ title: 'Schema', tabBarAccessibilityLabel: 'Schema', tabBarIcon: ({ focused, color }) => <AppIcon name="calendar" focused={focused} color={color} /> }} />
+      <Tabs.Screen name="feed" options={{ title: 'Flöde', tabBarAccessibilityLabel: 'Flöde', tabBarIcon: ({ focused, color }) => <AppIcon name="feed" focused={focused} color={color} /> }} />
+      <Tabs.Screen name="messages" options={{ title: 'Chatt', tabBarAccessibilityLabel: 'Chatt', tabBarIcon: ({ focused, color }) => <AppIcon name="chat" focused={focused} color={color} /> }} />
+      <Tabs.Screen name="profile" options={{ title: 'Profil', href: null }} />
     </Tabs>
   );
 
-  if (!isDesktopWeb || hideTabs) {
-    return tabs;
-  }
-
+  if (!isDesktopWeb || hideTabs) return tabs;
   return (
     <View style={styles.desktopShell}>
-      <View style={styles.desktopSidebar}>
-        <DesktopNav variant="sidebar" />
-      </View>
+      <View style={styles.desktopSidebar}><DesktopNav variant="sidebar" /></View>
       <View style={styles.desktopMain}>{tabs}</View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  loading: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: palette.background },
   tabBar: {
-    position: 'absolute',
-    bottom: 20,
-    marginLeft: 20,
-    marginRight: 20,
-    paddingTop: 5,
-    alignItems: 'center',
-    height: 60,
-    backgroundColor: 'rgba(224, 224, 224, 0.25)',
-    borderWidth: 1.5,
-    borderRadius: radii.full,
-    borderColor: palette.border,
-    paddingHorizontal: 5,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    overflow: 'hidden',
+    position: 'absolute', bottom: 0, left: 0, right: 0,
+    backgroundColor: palette.surface, borderTopWidth: 1, borderTopColor: palette.border,
+    paddingTop: 9, paddingHorizontal: 8, elevation: 0,
   },
-  blurBackground: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    borderRadius: radii.full,
-  },
-  tabBarItem: {
-    paddingVertical: 8,
-    paddingHorizontal: 0,
-    minHeight: 25,
-    justifyContent: 'center',
-    alignItems: 'center',
-    flex: 1,
-  },
-  tabBarHidden: {
-    display: 'none',
-  },
-  desktopShell: {
-    flex: 1,
-    flexDirection: 'row',
-    backgroundColor: palette.background,
-  },
+  tabBarItem: { minHeight: 48, minWidth: 44, paddingVertical: 2, justifyContent: 'center' },
+  tabBarLabel: { fontFamily: theme.fonts.regular, fontSize: 10, marginTop: 4 },
+  tabBarHidden: { display: 'none' },
+  desktopShell: { flex: 1, flexDirection: 'row', backgroundColor: palette.background },
   desktopSidebar: {
-    width: 272,
-    paddingHorizontal: 24,
-    paddingTop: 28,
-    paddingBottom: 24,
-    borderRightWidth: StyleSheet.hairlineWidth,
-    borderRightColor: 'rgba(27, 30, 47, 0.06)',
-    backgroundColor: '#FBFCFE',
-    shadowColor: 'rgba(15,22,34,0.04)',
-    shadowOpacity: 0.06,
-    shadowRadius: 20,
-    shadowOffset: { width: 4, height: 0 },
-    elevation: 1,
+    width: 238, paddingHorizontal: 20, paddingTop: 28, paddingBottom: 24,
+    borderRightWidth: 1, borderRightColor: palette.border, backgroundColor: palette.surface,
   },
-  desktopMain: {
-    flex: 1,
-    minWidth: 0,
-    backgroundColor: '#F8FAFD',
-  },
+  desktopMain: { flex: 1, minWidth: 0, backgroundColor: palette.background },
 });

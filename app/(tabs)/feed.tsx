@@ -1,7 +1,6 @@
 import React from 'react';
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   Image,
   Platform,
@@ -15,6 +14,7 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
+import { Asset } from 'expo-asset';
 import * as ImagePicker from 'expo-image-picker';
 import { PostCard, PostData } from '@/components/Post';
 import { theme } from '@/components/theme';
@@ -26,7 +26,10 @@ import { space } from '@/design/tokens';
 import { useIsDesktopWeb, webStickyStyle } from '@/hooks/useIsDesktopWeb';
 import { useAppData } from '@/context/AppDataContext';
 import { useToast } from '@/components/ToastProvider';
+import { confirmAction } from '@/lib/confirm';
 import { formatTimeAgo } from '@/lib/time';
+import { isQaDemoMode } from '@/lib/qaDemo';
+import { generateId } from '@/lib/ids';
 
 const palette = theme.colors;
 const gradients = theme.gradients;
@@ -59,6 +62,8 @@ export default function FeedScreen() {
       users,
       currentUserId,
       groups,
+      stableAlerts,
+      blockedUserIds,
     },
     derived,
     actions,
@@ -69,9 +74,21 @@ export default function FeedScreen() {
   const [postContent, setPostContent] = React.useState('');
   const [selectedGroups, setSelectedGroups] = React.useState<string[]>([]);
   const [postImage, setPostImage] = React.useState<string | null>(null);
+  const publishingRef = React.useRef(false);
+  const postRequestIdRef = React.useRef<string | null>(null);
+  const currentStableIdRef = React.useRef(currentStableId);
+  currentStableIdRef.current = currentStableId;
+  const [publishing, setPublishing] = React.useState(false);
+  const [publishError, setPublishError] = React.useState<string | null>(null);
   const [newGroupName, setNewGroupName] = React.useState('');
+  const groupRequestIdRef = React.useRef<string | null>(null);
+  const groupSavingRef = React.useRef(false);
+  const [groupSaving, setGroupSaving] = React.useState(false);
+  const [groupError, setGroupError] = React.useState<string | null>(null);
   const [focusComposerTick, setFocusComposerTick] = React.useState(0);
   const [isComposerOpen, setIsComposerOpen] = React.useState(false);
+  const [showGroupOptions, setShowGroupOptions] = React.useState(false);
+  const [showGroupManager, setShowGroupManager] = React.useState(false);
 
   const currentStable = stables.find((stable) => stable.id === currentStableId);
   const currentFarmId = currentStable?.farmId;
@@ -80,6 +97,24 @@ export default function FeedScreen() {
   const canPublishPost = permissions.canCreatePost;
   const canEditGroups = permissions.canManageGroups;
   const canInteract = permissions.canLikePost && permissions.canCommentPost;
+  const importantAlerts = React.useMemo(
+    () =>
+      stableAlerts
+        .filter(
+          (alert) =>
+            alert.stableId === currentStableId &&
+            !alert.resolvedAt &&
+            alert.severity !== 'info',
+        )
+        .sort((a, b) => {
+          if (a.severity !== b.severity) {
+            return a.severity === 'urgent' ? -1 : 1;
+          }
+          return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+        })
+        .slice(0, 2),
+    [currentStableId, stableAlerts],
+  );
 
   const groupsById = React.useMemo(
     () => new Map(groups.map((group) => [group.id, group])),
@@ -117,6 +152,9 @@ export default function FeedScreen() {
   React.useEffect(() => {
     setCustomFilterId('');
     setNewGroupName('');
+    groupRequestIdRef.current = null;
+    setGroupError(null);
+    postRequestIdRef.current = null;
   }, [currentStableId]);
 
   const horseIdsForUser = React.useMemo(() => {
@@ -165,13 +203,16 @@ export default function FeedScreen() {
       stableGroupIdValue,
     ]);
     return posts.filter((post) => {
+      if (post.authorId && blockedUserIds.includes(post.authorId)) {
+        return false;
+      }
       const groups = getPostGroups(post);
       if (!groups.length) {
         return !post.stableId || post.stableId === currentStableId;
       }
       return groups.some((groupId) => accessibleGroups.has(groupId));
     });
-  }, [currentFarmId, currentStableId, getPostGroups, groups, posts, stableGroupIdValue]);
+  }, [blockedUserIds, currentFarmId, currentStableId, getPostGroups, groups, posts, stableGroupIdValue]);
 
   const filteredPosts = React.useMemo(() => {
     if (groupFilter === 'all') {
@@ -218,9 +259,20 @@ export default function FeedScreen() {
         .filter((label): label is string => Boolean(label));
       const groupLabels = Array.from(new Set(labels));
       const timeAgo = post.createdAt ? formatTimeAgo(post.createdAt) : post.timeAgo;
-      return { ...post, groupLabels, timeAgo };
+      // Hide comments from blocked users and keep the visible count honest.
+      const visibleComments = post.commentsData?.filter(
+        (comment) => !blockedUserIds.includes(comment.authorId),
+      );
+      const hiddenComments = (post.commentsData?.length ?? 0) - (visibleComments?.length ?? 0);
+      return {
+        ...post,
+        commentsData: visibleComments ?? post.commentsData,
+        comments: Math.max(0, post.comments - hiddenComments),
+        groupLabels,
+        timeAgo,
+      };
     });
-  }, [filteredPosts, getPostGroups, groupsById, stableGroupIdValue]);
+  }, [blockedUserIds, filteredPosts, getPostGroups, groupsById, stableGroupIdValue]);
 
   const canDeletePost = React.useCallback(
     (post: PostData) => {
@@ -249,7 +301,7 @@ export default function FeedScreen() {
 
   const handleToggleGroup = React.useCallback(
     (groupId: string, locked?: boolean) => {
-      if (locked || groupId === stableGroupIdValue) {
+      if (publishingRef.current || locked || groupId === stableGroupIdValue) {
         return;
       }
       setSelectedGroups((prev) =>
@@ -259,7 +311,8 @@ export default function FeedScreen() {
     [stableGroupIdValue],
   );
 
-  const handlePublish = React.useCallback(() => {
+  const handlePublish = React.useCallback(async () => {
+    if (publishingRef.current || groupSavingRef.current) return;
     if (!canPublishPost) {
       toast.showToast('Du saknar behörighet att publicera i det här stallet.', 'error');
       return;
@@ -269,21 +322,36 @@ export default function FeedScreen() {
       toast.showToast('Skriv en kort uppdatering först.', 'error');
       return;
     }
-    const result = actions.addPost({
-      content: trimmed,
-      stableId: currentStableId,
-      groupIds: selectedGroups.length ? selectedGroups : [stableGroupIdValue],
-      image: postImage ?? undefined,
-    });
-    if (!result.success) {
-      toast.showToast(result.reason, 'error');
-      return;
-    }
-    setPostContent('');
-    setSelectedGroups([stableGroupIdValue]);
-    setPostImage(null);
-    setIsComposerOpen(false);
-    toast.showToast('Inlägget är publicerat.', 'success');
+    publishingRef.current = true;
+    setPublishing(true);
+    setPublishError(null);
+    postRequestIdRef.current ??= generateId();
+    try {
+      const result = await actions.addPost({
+        requestId: postRequestIdRef.current,
+        content: trimmed,
+        stableId: currentStableId,
+        groupIds: selectedGroups.length ? selectedGroups : [stableGroupIdValue],
+        image: postImage ?? undefined,
+      });
+      if (currentStableIdRef.current !== currentStableId) return;
+      if (!result.success) {
+        setPublishError(result.reason);
+        toast.showToast(result.reason, 'error');
+        return;
+      }
+      setPostContent('');
+      postRequestIdRef.current = null;
+      setSelectedGroups([stableGroupIdValue]);
+      setPostImage(null);
+      setIsComposerOpen(false);
+      toast.showToast('Inlägget är publicerat.', 'success');
+    } catch (error) {
+      console.warn('[post publish form] Kunde inte publicera inlägg', error);
+      if (currentStableIdRef.current === currentStableId) {
+        setPublishError('Inlägget kunde inte publiceras. Text och bild finns kvar. Försök igen.');
+      }
+    } finally { publishingRef.current = false; setPublishing(false); }
   }, [
     actions,
     canPublishPost,
@@ -297,6 +365,7 @@ export default function FeedScreen() {
 
   const openImagePicker = React.useCallback(
     async (source: 'library' | 'camera') => {
+      if (publishingRef.current) return;
       if (source === 'camera' && Platform.OS === 'web') {
         toast.showToast('Kamera stöds inte i webbläsaren.', 'error');
         return;
@@ -331,25 +400,33 @@ export default function FeedScreen() {
       if (result.canceled || result.assets.length === 0) {
         return;
       }
-      setPostImage(result.assets[0].uri);
+      if (!publishingRef.current) setPostImage(result.assets[0].uri);
     },
     [toast],
   );
 
   const handlePickImage = React.useCallback(() => {
+    if (publishingRef.current) return;
+    if (isQaDemoMode) {
+      setPostImage(Asset.fromModule(require('@/assets/images/logo-splash.png')).uri);
+      setIsComposerOpen(true);
+      toast.showToast('QA-bild vald.', 'success');
+      return;
+    }
     void openImagePicker('library');
-  }, [openImagePicker]);
+  }, [openImagePicker, toast]);
 
   const handleTakePhoto = React.useCallback(() => {
     void openImagePicker('camera');
   }, [openImagePicker]);
 
   const handleClearImage = React.useCallback(() => {
+    if (publishingRef.current) return;
     setPostImage(null);
   }, []);
 
   React.useEffect(() => {
-    if (!isDesktopWeb && !isComposerOpen && (postContent.trim() || postImage)) {
+    if (!isComposerOpen && (postContent.trim() || postImage)) {
       setIsComposerOpen(true);
     }
   }, [isComposerOpen, isDesktopWeb, postContent, postImage]);
@@ -372,91 +449,149 @@ export default function FeedScreen() {
     requestAnimationFrame(() => composerInputRef.current?.focus());
   }, [focusComposerTick]);
 
+  const handleToggleGroupManager = React.useCallback(() => {
+    if (groupSavingRef.current || publishingRef.current) return;
+    setShowGroupManager((visible) => !visible);
+  }, []);
+
   const handleResetFilters = React.useCallback(() => {
     setGroupFilter('all');
     setCustomFilterId('');
   }, []);
 
-  const handleCreateGroup = React.useCallback(() => {
-    if (!canEditGroups) {
-      toast.showToast('Du saknar behörighet att skapa grupper.', 'error');
-      return;
-    }
+  const handleCreateGroup = React.useCallback(async () => {
+    if (groupSavingRef.current || publishingRef.current) return;
+    if (!canEditGroups) { setGroupError('Du saknar behörighet att skapa grupper.'); return; }
     const name = newGroupName.trim();
-    if (!name) {
-      toast.showToast('Skriv ett gruppnamn.', 'error');
-      return;
-    }
-    const result = actions.createGroup({ name, stableId: currentStableId });
-    if (!result.success) {
-      toast.showToast(result.reason, 'error');
-      return;
-    }
-    setNewGroupName('');
-    if (result.data?.id) {
-      setSelectedGroups((prev) => [...prev, result.data!.id]);
-      setCustomFilterId(result.data.id);
-    }
-    toast.showToast('Gruppen är skapad.', 'success');
+    if (!name) { setGroupError('Skriv ett gruppnamn.'); return; }
+    const stableId = currentStableId;
+    groupRequestIdRef.current ??= generateId();
+    groupSavingRef.current = true;
+    setGroupSaving(true);
+    setGroupError(null);
+    try {
+      const result = await actions.createGroup({ requestId: groupRequestIdRef.current, name, stableId });
+      if (currentStableIdRef.current !== stableId) return;
+      if (!result.success || !result.data) {
+        setGroupError(result.success ? 'Servern bekräftade inte gruppen.' : result.reason);
+        return;
+      }
+      setNewGroupName('');
+      groupRequestIdRef.current = null;
+      const groupId = result.data.id;
+      setSelectedGroups((prev) => prev.includes(groupId) ? prev : [...prev, groupId]);
+      setCustomFilterId(groupId);
+      toast.showToast('Gruppen är skapad.', 'success');
+    } catch {
+      if (currentStableIdRef.current === stableId) setGroupError('Gruppen kunde inte sparas. Namnet finns kvar. Försök igen.');
+    } finally { groupSavingRef.current = false; setGroupSaving(false); }
   }, [actions, canEditGroups, currentStableId, newGroupName, toast]);
 
   const handleDeleteGroup = React.useCallback(
-    (groupId: string) => {
-      if (!canEditGroups) {
-        toast.showToast('Du saknar behörighet att ta bort grupper.', 'error');
-        return;
-      }
-      const result = actions.deleteGroup(groupId);
-      if (!result.success) {
-        toast.showToast(result.reason, 'error');
-        return;
-      }
-      if (customFilterId === groupId) {
-        setCustomFilterId('');
-      }
-      setSelectedGroups((prev) => prev.filter((id) => id !== groupId));
-      toast.showToast('Gruppen är borttagen.', 'success');
+    async (groupId: string) => {
+      if (groupSavingRef.current || publishingRef.current) return;
+      if (!canEditGroups) { setGroupError('Du saknar behörighet att ta bort grupper.'); return; }
+      const stableId = currentStableId;
+      const confirmed = await confirmAction({ title: 'Ta bort grupp?', message: 'Gruppen tas bort från flödets målgrupper. Inläggen finns kvar.', confirmLabel: 'Ta bort', destructive: true });
+      if (!confirmed || groupSavingRef.current || currentStableIdRef.current !== stableId) return;
+      groupSavingRef.current = true;
+      setGroupSaving(true);
+      setGroupError(null);
+      try {
+        const result = await actions.deleteGroup(groupId);
+        if (currentStableIdRef.current !== stableId) return;
+        if (!result.success) { setGroupError(result.reason); return; }
+        if (customFilterId === groupId) setCustomFilterId('');
+        setSelectedGroups((prev) => prev.filter((id) => id !== groupId));
+        toast.showToast('Gruppen är borttagen.', 'success');
+      } catch {
+        if (currentStableIdRef.current === stableId) setGroupError('Gruppen kunde inte tas bort. Försök igen.');
+      } finally { groupSavingRef.current = false; setGroupSaving(false); }
     },
-    [actions, canEditGroups, customFilterId, toast],
+    [actions, canEditGroups, currentStableId, customFilterId, toast],
   );
 
   const handleToggleLike = React.useCallback(
-    (postId: string) => {
-      const result = actions.togglePostLike(postId);
+    async (postId: string) => {
+      const result = await actions.togglePostLike(postId);
       if (!result.success) {
         toast.showToast(result.reason, 'error');
       }
+      return result;
     },
     [actions, toast],
   );
 
   const handleAddComment = React.useCallback(
-    (postId: string, text: string) => {
-      const result = actions.addPostComment(postId, text);
+    async (postId: string, text: string, requestId: string) => {
+      const result = await actions.addPostComment(postId, text, requestId);
       if (!result.success) {
+        toast.showToast(result.reason, 'error');
+      }
+      return result;
+    },
+    [actions, toast],
+  );
+
+  const handleDeletePost = React.useCallback(
+    async (postId: string) => {
+      const confirmed = await confirmAction({
+        title: 'Ta bort inlägg?',
+        message: 'Detta går inte att ångra.',
+        confirmLabel: 'Ta bort',
+        destructive: true,
+      });
+      if (!confirmed) {
+        return;
+      }
+      const result = await actions.deletePost(postId);
+      if (result.success) {
+        toast.showToast('Inlägget är borttaget.', 'success');
+      } else {
         toast.showToast(result.reason, 'error');
       }
     },
     [actions, toast],
   );
 
-  const handleDeletePost = React.useCallback(
-    (postId: string) => {
-      Alert.alert('Ta bort inlägg?', 'Detta går inte att ångra.', [
-        { text: 'Avbryt', style: 'cancel' },
-        {
-          text: 'Ta bort',
-          style: 'destructive',
-          onPress: async () => {
-            const result = await actions.deletePost(postId);
-            if (result.success) {
-              toast.showToast('Inlägget är borttaget.', 'success');
-            } else {
-              toast.showToast(result.reason, 'error');
-            }
-          },
-        },
-      ]);
+  const handleReportPost = React.useCallback(
+    async (postId: string) => {
+      const confirmed = await confirmAction({
+        title: 'Rapportera inlägg?',
+        message: 'Inlägget skickas till stallets administratörer för granskning.',
+        confirmLabel: 'Rapportera',
+        destructive: true,
+      });
+      if (!confirmed) {
+        return;
+      }
+      const result = await actions.reportPost(postId);
+      if (result.success) {
+        toast.showToast('Tack, rapporten har skickats.', 'success');
+      } else {
+        toast.showToast(result.reason, 'error');
+      }
+    },
+    [actions, toast],
+  );
+
+  const handleReportComment = React.useCallback(
+    async (postId: string, commentId: string) => {
+      const confirmed = await confirmAction({
+        title: 'Rapportera kommentar?',
+        message: 'Kommentaren skickas till stallets administratörer för granskning.',
+        confirmLabel: 'Rapportera',
+        destructive: true,
+      });
+      if (!confirmed) {
+        return;
+      }
+      const result = await actions.reportComment(postId, commentId);
+      if (result.success) {
+        toast.showToast('Tack, rapporten har skickats.', 'success');
+      } else {
+        toast.showToast(result.reason, 'error');
+      }
     },
     [actions, toast],
   );
@@ -533,9 +668,12 @@ export default function FeedScreen() {
     return sections;
   }, [customGroups, farmGroup, horseGroups, stableGroupIdValue]);
 
-  const canPublish = postContent.trim().length > 0;
+  const selectedAudienceNames = groupSections.flatMap((section) => section.options
+    .filter((option) => option.locked || selectedGroups.includes(option.id))
+    .map((option) => option.label));
+  const canPublish = postContent.trim().length > 0 && !publishing && !groupSaving;
   const canUseCamera = Platform.OS !== 'web';
-  const shouldShowComposer = canPublishPost && (isDesktopWeb || isComposerOpen);
+  const shouldShowComposer = canPublishPost && isComposerOpen;
   const composerCard = shouldShowComposer ? (
     <Card tone="muted" style={styles.composerCard}>
       <View style={styles.composerHeader}>
@@ -551,6 +689,7 @@ export default function FeedScreen() {
       <TextInput
         ref={composerInputRef}
         value={postContent}
+        editable={!publishing}
         onChangeText={setPostContent}
         placeholder="Vad behöver alla veta idag?"
         placeholderTextColor={palette.mutedText}
@@ -562,6 +701,7 @@ export default function FeedScreen() {
           <TouchableOpacity
             style={styles.composerActionButton}
             onPress={handlePickImage}
+            disabled={publishing}
             activeOpacity={0.85}
             accessibilityRole="button"
             accessibilityLabel={postImage ? 'Byt bild' : 'Välj bild'}
@@ -574,6 +714,7 @@ export default function FeedScreen() {
             <TouchableOpacity
               style={styles.composerActionButton}
               onPress={handleTakePhoto}
+              disabled={publishing}
               activeOpacity={0.85}
               accessibilityRole="button"
               accessibilityLabel="Ta bild med kamera"
@@ -585,6 +726,7 @@ export default function FeedScreen() {
             <TouchableOpacity
               style={styles.composerActionButton}
               onPress={handleClearImage}
+              disabled={publishing}
               activeOpacity={0.85}
               accessibilityRole="button"
               accessibilityLabel="Ta bort vald bild"
@@ -598,7 +740,11 @@ export default function FeedScreen() {
       {postImage ? (
         <Image source={{ uri: postImage }} style={styles.composerImage} />
       ) : null}
-      <View style={styles.groupPicker}>
+      <TouchableOpacity accessibilityRole="button" accessibilityState={{ expanded: showGroupOptions }} onPress={() => setShowGroupOptions(!showGroupOptions)} style={styles.groupDisclosure}>
+        <Text style={[styles.composerActionText, { flex: 1 }]}>Synligt för {selectedAudienceNames.join(', ')}</Text>
+        <Text style={styles.composerSubtitle}>{showGroupOptions ? 'Dölj' : 'Ändra'}</Text>
+      </TouchableOpacity>
+      <View style={[styles.groupPicker, !showGroupOptions && styles.hiddenPanel]} accessibilityElementsHidden={!showGroupOptions} importantForAccessibility={showGroupOptions ? 'auto' : 'no-hide-descendants'}>
         {groupSections.map((section) => (
           <View key={section.title} style={styles.groupSection}>
             <Text style={styles.groupLabel}>{section.title}</Text>
@@ -610,7 +756,7 @@ export default function FeedScreen() {
                     key={option.id}
                     onPress={() => handleToggleGroup(option.id, option.locked)}
                     activeOpacity={0.85}
-                    disabled={option.locked}
+                    disabled={publishing || option.locked}
                   >
                     <Pill
                       active={isSelected}
@@ -636,7 +782,14 @@ export default function FeedScreen() {
         ))}
       </View>
       {canEditGroups ? (
-        <View style={styles.groupManager}>
+        <View>
+          <TouchableOpacity accessibilityRole="button" disabled={groupSaving || publishing} accessibilityState={{ expanded: showGroupManager, disabled: groupSaving || publishing }} onPress={handleToggleGroupManager} style={styles.groupDisclosure}>
+            <Text style={styles.composerActionText}>Hantera egna grupper</Text>
+            <Text style={styles.composerSubtitle}>{showGroupManager ? 'Dölj' : 'Visa'}</Text>
+          </TouchableOpacity>
+          {groupError ? <Text accessibilityRole="alert" style={{ color: palette.error }}>{groupError}</Text> : null}
+          {groupSaving ? <Text accessibilityLiveRegion="polite" style={{ color: palette.mutedText }}>Sparar gruppändring…</Text> : null}
+        <View style={[styles.groupManager, !showGroupManager && styles.hiddenPanel]} accessibilityElementsHidden={!showGroupManager} importantForAccessibility={showGroupManager ? 'auto' : 'no-hide-descendants'}>
           <View style={styles.groupManagerHeader}>
             <Text style={styles.groupManagerTitle}>Egna grupper</Text>
             <Text style={styles.groupManagerHint}>Skapa för flöden och målgrupper.</Text>
@@ -644,6 +797,7 @@ export default function FeedScreen() {
           <View style={styles.groupCreateRow}>
             <TextInput
               value={newGroupName}
+              editable={!groupSaving && !publishing}
               onChangeText={setNewGroupName}
               placeholder="Nytt gruppnamn"
               placeholderTextColor={palette.mutedText}
@@ -656,7 +810,9 @@ export default function FeedScreen() {
               ]}
               onPress={handleCreateGroup}
               activeOpacity={0.85}
-              disabled={!newGroupName.trim()}
+              disabled={!newGroupName.trim() || groupSaving || publishing}
+              accessibilityRole="button"
+              accessibilityLabel="Skapa grupp"
             >
               <Text style={styles.createGroupButtonText}>Skapa</Text>
             </TouchableOpacity>
@@ -670,6 +826,9 @@ export default function FeedScreen() {
                     onPress={() => handleDeleteGroup(group.id)}
                     activeOpacity={0.85}
                     style={styles.groupRowAction}
+                    disabled={groupSaving || publishing}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Ta bort grupp ${group.name}`}
                   >
                     <Text style={styles.groupRowActionText}>Ta bort</Text>
                   </TouchableOpacity>
@@ -680,7 +839,9 @@ export default function FeedScreen() {
             <Text style={styles.groupEmpty}>Inga egna grupper ännu.</Text>
           )}
         </View>
+        </View>
       ) : null}
+      {publishError ? <Text accessibilityRole="alert" style={{ color: palette.error }}>{publishError}</Text> : null}
       <View style={styles.composerFooter}>
         <Text style={styles.composerHint}>Synlig för valda grupper</Text>
         <TouchableOpacity
@@ -692,7 +853,7 @@ export default function FeedScreen() {
           accessibilityLabel="Publicera inlägg"
           accessibilityState={{ disabled: !canPublish }}
         >
-          <Text style={styles.publishButtonText}>Publicera</Text>
+          <Text style={styles.publishButtonText}>{publishing ? 'Publicerar…' : 'Publicera'}</Text>
         </TouchableOpacity>
       </View>
     </Card>
@@ -701,7 +862,7 @@ export default function FeedScreen() {
 
 
   const composerClosedCard =
-    canPublishPost && !isDesktopWeb && !isComposerOpen ? (
+    canPublishPost && !isComposerOpen ? (
       <Card tone="muted" style={styles.composerClosedCard}>
         <View style={styles.composerClosedRow}>
           <Avatar
@@ -731,6 +892,37 @@ export default function FeedScreen() {
       <Text style={styles.readOnlyText}>
         Du kan läsa flödet men inte publicera i det här stallet.
       </Text>
+    </Card>
+  ) : null;
+
+  const importantAlertsStrip = importantAlerts.length ? (
+    <Card tone="muted" style={styles.importantAlertsCard}>
+      <View style={styles.importantAlertsHeader}>
+        <Text style={styles.importantAlertsTitle}>Viktigt i stallet</Text>
+        <Text style={styles.importantAlertsMeta}>{`${importantAlerts.length} aktiva`}</Text>
+      </View>
+      <View style={styles.importantAlertsList}>
+        {importantAlerts.map((alert) => (
+          <View key={alert.id} style={styles.importantAlertRow}>
+            <View
+              style={[
+                styles.importantAlertDot,
+                { backgroundColor: alert.severity === 'urgent' ? palette.error : palette.warning },
+              ]}
+            />
+            <View style={styles.importantAlertBody}>
+              <Text style={styles.importantAlertTitle} numberOfLines={1}>
+                {alert.title}
+              </Text>
+              {alert.body ? (
+                <Text style={styles.importantAlertText} numberOfLines={1}>
+                  {alert.body}
+                </Text>
+              ) : null}
+            </View>
+          </View>
+        ))}
+      </View>
     </Card>
   ) : null;
 
@@ -783,6 +975,7 @@ export default function FeedScreen() {
                 ]}
                 onPress={action.onPress}
                 activeOpacity={0.85}
+                accessibilityRole="button"
               >
                 <Text
                   style={[
@@ -894,7 +1087,7 @@ export default function FeedScreen() {
       <SafeAreaView style={styles.safeArea}>
         <ScreenHeader
           style={[styles.pageHeader, isDesktopWeb && styles.pageHeaderDesktop]}
-          title="Feed"
+          title="Flöde"
         />
         {isDesktopWeb ? (
           <>
@@ -924,6 +1117,7 @@ export default function FeedScreen() {
                 <View style={styles.desktopFeed}>
                   <View style={[styles.postList, styles.postListDesktop]}>
                     {readOnlyCard}
+                    {importantAlertsStrip}
                     {composerClosedCard}
                     {composerCard}
                     {postCards.length === 0 ? (
@@ -936,10 +1130,20 @@ export default function FeedScreen() {
                             data={post}
                             currentUserId={currentUserId}
                             onToggleLike={() => handleToggleLike(post.id)}
-                            onAddComment={(text) => handleAddComment(post.id, text)}
+                            onAddComment={(text, requestId) => handleAddComment(post.id, text, requestId)}
                             canInteract={canInteract}
                             canDelete={canDeletePost(post)}
                             onDelete={() => handleDeletePost(post.id)}
+                            onReport={
+                              currentUserId && post.authorId && post.authorId !== currentUserId
+                                ? () => handleReportPost(post.id)
+                                : undefined
+                            }
+                            onReportComment={
+                              currentUserId
+                                ? (commentId) => handleReportComment(post.id, commentId)
+                                : undefined
+                            }
                           />
                         ))}
                         {renderLoadMoreFooter()}
@@ -967,16 +1171,26 @@ export default function FeedScreen() {
                   data={post}
                   currentUserId={currentUserId}
                   onToggleLike={() => handleToggleLike(post.id)}
-                  onAddComment={(text) => handleAddComment(post.id, text)}
+                  onAddComment={(text, requestId) => handleAddComment(post.id, text, requestId)}
                   canInteract={canInteract}
                   canDelete={canDeletePost(post)}
                   onDelete={() => handleDeletePost(post.id)}
+                  onReport={
+                    currentUserId && post.authorId && post.authorId !== currentUserId
+                      ? () => handleReportPost(post.id)
+                      : undefined
+                  }
+                  onReportComment={
+                    currentUserId
+                      ? (commentId) => handleReportComment(post.id, commentId)
+                      : undefined
+                  }
                 />
               </View>
             )}
             ListHeaderComponent={
               <View style={styles.flatListHeader}>
-                <StableSwitcher />
+                <StableSwitcher disabled={publishing} />
                 <ScrollView
                   horizontal
                   showsHorizontalScrollIndicator={false}
@@ -990,6 +1204,7 @@ export default function FeedScreen() {
                   </View>
                 ) : null}
                 {readOnlyCard}
+                {importantAlertsStrip}
                 {composerClosedCard}
                 {composerCard}
               </View>
@@ -1013,6 +1228,8 @@ export default function FeedScreen() {
 }
 
 const styles = StyleSheet.create({
+  hiddenPanel: { display: 'none' },
+  groupDisclosure: { minHeight: 44, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
   background: {
     flex: 1,
   },
@@ -1021,13 +1238,13 @@ const styles = StyleSheet.create({
     backgroundColor: palette.background,
   },
   content: {
-    paddingHorizontal: space.lg,
+    paddingHorizontal: 22,
     paddingBottom: 50,
-    gap: space.xl,
-    paddingTop: 24,
+    gap: 20,
+    paddingTop: 10,
   },
   contentDesktop: {
-    maxWidth: 1400,
+    maxWidth: 1100,
     width: '100%',
     alignSelf: 'center',
     paddingHorizontal: 48,
@@ -1050,21 +1267,21 @@ const styles = StyleSheet.create({
     marginBottom: 0,
   },
   pageHeaderDesktop: {
-    maxWidth: 1400,
+    maxWidth: 1100,
     width: '100%',
     alignSelf: 'center',
     paddingHorizontal: 48,
     marginBottom: 12,
   },
   postList: {
-    gap: space.xl,
+    gap: 10,
   },
   flatListItem: {
-    marginBottom: space.xl,
+    marginBottom: 10,
   },
   flatListHeader: {
-    gap: space.xl,
-    marginBottom: space.xl,
+    gap: 10,
+    marginBottom: 10,
   },
   flatListEmpty: {
     marginBottom: space.xl,
@@ -1087,30 +1304,38 @@ const styles = StyleSheet.create({
   },
   loadMoreButtonText: {
     fontSize: 14,
+    fontFamily: theme.fonts.semibold,
     fontWeight: '600',
-    color: palette.primary,
+    color: palette.primaryText,
   },
   loadMoreText: {
     fontSize: 13,
+    fontFamily: theme.fonts.regular,
     color: palette.mutedText,
   },
   loadMoreError: {
     fontSize: 12,
+    fontFamily: theme.fonts.regular,
     color: palette.error,
   },
   postListDesktop: {
-    gap: space.xl,
+    gap: 10,
   },
   composerCard: {
+    borderRadius: 22,
     paddingHorizontal: 16,
     paddingVertical: 16,
-    borderWidth: 0,
+    borderWidth: 1,
+    borderColor: palette.border,
     gap: 14,
   },
   composerClosedCard: {
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderWidth: 0,
+    borderRadius: 22,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderWidth: 1,
+    borderColor: palette.border,
+    backgroundColor: palette.surface,
   },
   composerClosedRow: {
     flexDirection: 'row',
@@ -1121,12 +1346,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 999,
-    backgroundColor: palette.primary,
+    backgroundColor: palette.surface,
+    borderWidth: 1,
+    borderColor: palette.border,
+    minHeight: 44,
+    justifyContent: 'center',
   },
   composerOpenButtonText: {
     fontSize: 12,
+    fontFamily: theme.fonts.semibold,
     fontWeight: '600',
-    color: palette.inverseText,
+    color: palette.primaryText,
   },
 
   composerHeader: {
@@ -1145,11 +1375,13 @@ const styles = StyleSheet.create({
   },
   composerTitle: {
     fontSize: 15,
-    fontWeight: '700',
+    fontFamily: theme.fonts.regular,
+    fontWeight: '400',
     color: palette.primaryText,
   },
   composerSubtitle: {
     fontSize: 12,
+    fontFamily: theme.fonts.regular,
     color: palette.secondaryText,
   },
   composerInput: {
@@ -1160,7 +1392,8 @@ const styles = StyleSheet.create({
     backgroundColor: palette.surface,
     paddingHorizontal: 12,
     paddingVertical: 10,
-    fontSize: 14,
+    fontSize: 16,
+    fontFamily: theme.fonts.regular,
     color: palette.primaryText,
     textAlignVertical: 'top',
   },
@@ -1173,6 +1406,7 @@ const styles = StyleSheet.create({
   },
   composerMeta: {
     fontSize: 11,
+    fontFamily: theme.fonts.regular,
     color: palette.secondaryText,
   },
   composerActionButton: {
@@ -1182,9 +1416,12 @@ const styles = StyleSheet.create({
     backgroundColor: palette.surfaceTint,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: palette.border,
+    minHeight: 44,
+    justifyContent: 'center',
   },
   composerActionText: {
     fontSize: 12,
+    fontFamily: theme.fonts.semibold,
     fontWeight: '600',
     color: palette.primaryText,
   },
@@ -1192,22 +1429,79 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 520,
     alignSelf: 'flex-start',
-    aspectRatio: 1,
-    borderRadius: 16,
+    aspectRatio: 1.75,
+    borderRadius: 18,
   },
   readOnlyCard: {
     paddingHorizontal: 16,
     paddingVertical: 14,
-    borderWidth: 0,
+    borderWidth: 1,
+    borderColor: palette.border,
     gap: 6,
   },
   readOnlyTitle: {
     fontSize: 14,
+    fontFamily: theme.fonts.bold,
     fontWeight: '700',
     color: palette.primaryText,
   },
   readOnlyText: {
     fontSize: 12,
+    fontFamily: theme.fonts.regular,
+    color: palette.secondaryText,
+  },
+  importantAlertsCard: {
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderWidth: 1,
+    borderColor: palette.border,
+    gap: 12,
+  },
+  importantAlertsHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 12,
+  },
+  importantAlertsTitle: {
+    fontSize: 14,
+    fontFamily: theme.fonts.bold,
+    fontWeight: '800',
+    color: palette.primaryText,
+  },
+  importantAlertsMeta: {
+    fontSize: 12,
+    fontFamily: theme.fonts.semibold,
+    fontWeight: '600',
+    color: palette.secondaryText,
+  },
+  importantAlertsList: {
+    gap: 8,
+  },
+  importantAlertRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  importantAlertDot: {
+    width: 9,
+    height: 9,
+    borderRadius: 999,
+  },
+  importantAlertBody: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  importantAlertTitle: {
+    fontSize: 13,
+    fontFamily: theme.fonts.bold,
+    fontWeight: '700',
+    color: palette.primaryText,
+  },
+  importantAlertText: {
+    fontSize: 12,
+    fontFamily: theme.fonts.regular,
     color: palette.secondaryText,
   },
   groupPicker: {
@@ -1218,6 +1512,7 @@ const styles = StyleSheet.create({
   },
   groupLabel: {
     fontSize: 12,
+    fontFamily: theme.fonts.semibold,
     fontWeight: '600',
     color: palette.secondaryText,
   },
@@ -1232,16 +1527,17 @@ const styles = StyleSheet.create({
     borderColor: palette.border,
   },
   groupChipLocked: {
-    backgroundColor: 'rgba(45, 108, 246, 0.12)',
-    borderColor: 'rgba(45, 108, 246, 0.3)',
+    backgroundColor: palette.surfaceTint,
+    borderColor: palette.primaryText,
   },
   groupChipText: {
     fontSize: 12,
+    fontFamily: theme.fonts.semibold,
     fontWeight: '600',
     color: palette.primaryText,
   },
   groupChipTextActive: {
-    color: palette.primary,
+    color: palette.primaryText,
   },
   groupManager: {
     gap: 10,
@@ -1252,11 +1548,13 @@ const styles = StyleSheet.create({
   },
   groupManagerTitle: {
     fontSize: 14,
+    fontFamily: theme.fonts.bold,
     fontWeight: '700',
     color: palette.primaryText,
   },
   groupManagerHint: {
     fontSize: 12,
+    fontFamily: theme.fonts.regular,
     color: palette.secondaryText,
   },
   groupCreateRow: {
@@ -1272,22 +1570,29 @@ const styles = StyleSheet.create({
     backgroundColor: palette.surface,
     paddingHorizontal: 12,
     paddingVertical: 10,
-    fontSize: 13,
+    fontSize: 16,
+    fontFamily: theme.fonts.regular,
     color: palette.primaryText,
+    minHeight: 44,
   },
   createGroupButton: {
     paddingHorizontal: 14,
     paddingVertical: 10,
     borderRadius: 999,
-    backgroundColor: palette.primary,
+    backgroundColor: palette.surface,
+    borderWidth: 1,
+    borderColor: palette.border,
+    minHeight: 44,
+    justifyContent: 'center',
   },
   createGroupButtonDisabled: {
     opacity: 0.5,
   },
   createGroupButtonText: {
     fontSize: 12,
+    fontFamily: theme.fonts.semibold,
     fontWeight: '600',
-    color: palette.inverseText,
+    color: palette.primaryText,
   },
   groupList: {
     gap: 8,
@@ -1302,6 +1607,7 @@ const styles = StyleSheet.create({
   },
   groupRowText: {
     fontSize: 13,
+    fontFamily: theme.fonts.semibold,
     color: palette.primaryText,
     fontWeight: '600',
   },
@@ -1312,14 +1618,18 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(249, 95, 95, 0.12)',
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: 'rgba(249, 95, 95, 0.22)',
+    minHeight: 44,
+    justifyContent: 'center',
   },
   groupRowActionText: {
     fontSize: 11,
+    fontFamily: theme.fonts.semibold,
     fontWeight: '600',
     color: palette.error,
   },
   groupEmpty: {
     fontSize: 12,
+    fontFamily: theme.fonts.regular,
     color: palette.secondaryText,
   },
   composerFooter: {
@@ -1330,29 +1640,35 @@ const styles = StyleSheet.create({
   },
   composerHint: {
     fontSize: 12,
+    fontFamily: theme.fonts.regular,
     color: palette.secondaryText,
   },
   publishButton: {
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: 999,
-    backgroundColor: palette.primary,
+    backgroundColor: palette.surface,
+    borderWidth: 1,
+    borderColor: palette.border,
+    minHeight: 44,
+    justifyContent: 'center',
   },
   publishButtonDisabled: {
     opacity: 0.5,
   },
   publishButtonText: {
     fontSize: 12,
+    fontFamily: theme.fonts.semibold,
     fontWeight: '600',
-    color: palette.inverseText,
+    color: palette.primaryText,
   },
   filterScroll: {
-    paddingHorizontal: space.lg,
-    paddingTop: 8,
-    paddingBottom: 4,
+    paddingHorizontal: 0,
+    paddingTop: 0,
+    paddingBottom: 0,
   },
   customFilterWrap: {
-    paddingHorizontal: space.lg,
+    paddingHorizontal: 0,
     paddingTop: 4,
     paddingBottom: 4,
   },
@@ -1378,6 +1694,7 @@ const styles = StyleSheet.create({
   },
   customFilterLabel: {
     fontSize: 12,
+    fontFamily: theme.fonts.semibold,
     fontWeight: '600',
     color: palette.secondaryText,
   },
@@ -1390,9 +1707,11 @@ const styles = StyleSheet.create({
     backgroundColor: palette.surfaceTint,
   },
   filterChip: {
-    backgroundColor: palette.surfaceTint,
-    borderWidth: StyleSheet.hairlineWidth,
+    backgroundColor: palette.surface,
+    borderWidth: 1,
     borderColor: palette.border,
+    minHeight: 44,
+    justifyContent: 'center',
   },
   filterChipPanel: {
     paddingHorizontal: 12,
@@ -1400,36 +1719,42 @@ const styles = StyleSheet.create({
   },
   filterChipText: {
     fontSize: 12,
-    fontWeight: '600',
+    fontFamily: theme.fonts.regular,
+    fontWeight: '400',
     color: palette.primaryText,
   },
   filterChipTextActive: {
-    color: palette.primary,
+    color: palette.primaryText,
   },
   panelCard: {
     paddingHorizontal: 16,
     paddingVertical: 14,
-    borderWidth: 0,
+    borderWidth: 1,
+    borderColor: palette.border,
     gap: 10,
   },
   panelTitle: {
     fontSize: 15,
+    fontFamily: theme.fonts.bold,
     fontWeight: '700',
     color: palette.primaryText,
   },
   panelText: {
     fontSize: 13,
+    fontFamily: theme.fonts.regular,
     lineHeight: 18,
     color: palette.secondaryText,
   },
   emptyCard: {
     paddingHorizontal: 16,
     paddingVertical: 16,
-    borderWidth: 0,
+    borderWidth: 1,
+    borderColor: palette.border,
     gap: 10,
   },
   emptyTitle: {
     fontSize: 16,
+    fontFamily: theme.fonts.bold,
     fontWeight: '700',
     color: palette.primaryText,
   },
@@ -1442,6 +1767,7 @@ const styles = StyleSheet.create({
   emptyAction: {
     flexGrow: 1,
     minWidth: 140,
+    minHeight: 44,
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: 999,
@@ -1450,13 +1776,16 @@ const styles = StyleSheet.create({
   },
   emptyActionText: {
     fontSize: 13,
+    fontFamily: theme.fonts.semibold,
     fontWeight: '600',
   },
   emptyActionPrimary: {
-    backgroundColor: palette.primary,
+    backgroundColor: palette.surface,
+    borderWidth: 1,
+    borderColor: palette.border,
   },
   emptyActionPrimaryText: {
-    color: palette.inverseText,
+    color: palette.primaryText,
     fontWeight: '700',
   },
   emptyActionSecondary: {
@@ -1469,6 +1798,7 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     fontSize: 13,
+    fontFamily: theme.fonts.regular,
     color: palette.secondaryText,
     lineHeight: 18,
   },

@@ -13,7 +13,7 @@ import {
   type ViewProps,
 } from 'react-native';
 import { shadow, color, radius, space } from '../design/tokens';
-import { systemPalette } from '../design/system';
+import { systemFonts, systemPalette } from '../design/system';
 
 type CardProps = PropsWithChildren<
   ViewProps & {
@@ -36,7 +36,7 @@ export const Card = ({ style, children, elevated, tone = 'default', ...props }: 
       {
         backgroundColor: tone === 'muted' ? color.cardGlass : color.card,
         borderRadius: radius.lg,
-        borderWidth: 0,
+        borderWidth: 1,
         borderColor: color.divider,
         ...getCardShadow(elevated),
       },
@@ -62,7 +62,9 @@ export const Pill = ({ active, style, children, ...props }: PillProps) => (
         paddingHorizontal: space.md,
         paddingVertical: space.sm,
         borderRadius: radius.full,
-        backgroundColor: active ? color.tint : color.card,
+        backgroundColor: active ? color.cardGlass : color.card,
+        borderWidth: 1,
+        borderColor: active ? color.text : color.divider,
       },
       style,
     ]}
@@ -81,12 +83,11 @@ export const SearchBar = ({ style, ...props }: SearchBarProps) => (
     style={[
       {
         backgroundColor: color.card,
-        borderRadius: radius.xl,
+        borderRadius: radius.md,
         paddingVertical: space.md,
         paddingHorizontal: space.md,
-        borderWidth: StyleSheet.hairlineWidth,
+        borderWidth: 1,
         borderColor: color.divider,
-        ...(Platform.OS === 'ios' ? shadow.ios.micro : { elevation: shadow.android.small }),
       },
       style,
     ]}
@@ -95,7 +96,8 @@ export const SearchBar = ({ style, ...props }: SearchBarProps) => (
     <TextInput
       placeholderTextColor={color.textMuted}
       style={{
-        fontSize: 16,
+        fontFamily: systemFonts.regular,
+        fontSize: 15,
         color: color.text,
         padding: 0,
         margin: 0,
@@ -107,14 +109,14 @@ export const SearchBar = ({ style, ...props }: SearchBarProps) => (
 
 const headerStyles = StyleSheet.create({
   container: {
-    height: 68, // Fixed height instead of minHeight for consistency
+    minHeight: 64,
     paddingHorizontal: space.sm,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
   side: {
-    width: 48,
+    minWidth: 48,
     height: 48,
     alignItems: 'center',
     justifyContent: 'center',
@@ -127,49 +129,49 @@ const headerStyles = StyleSheet.create({
     paddingHorizontal: 0,
   },
   title: {
-    fontSize: 22,
+    fontFamily: systemFonts.regular,
+    fontSize: 17,
     fontWeight: '400',
     color: color.text,
     textAlign: 'center',
-    letterSpacing: -0.3,
-    lineHeight: 26, // Consistent line height
+    lineHeight: 22,
   },
   iconButton: {
-    width: 40,
-    height: 40,
+    width: 44,
+    height: 44,
     borderRadius: radius.full,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: systemPalette.surface,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: systemPalette.border,
+    backgroundColor: 'transparent',
   },
   titleStack: {
     alignItems: 'center',
     gap: 2,
   },
   subtitle: {
+    fontFamily: systemFonts.regular,
     fontSize: 13,
-    fontWeight: '400',
+    fontWeight: '500',
     color: color.textMuted,
     letterSpacing: -0.2,
   },
   actionButton: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.full,
-    paddingHorizontal: 0,
+    minWidth: 44,
+    minHeight: 44,
+    borderRadius: radius.md,
+    paddingHorizontal: 14,
     paddingVertical: 0,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: systemPalette.surface,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     borderColor: systemPalette.border,
   },
   actionLabel: {
-    fontSize: 13,
+    fontFamily: systemFonts.medium,
+    fontSize: 14,
     fontWeight: '600',
-    color: color.text,
+    color: systemPalette.textPrimary,
     letterSpacing: -0.2,
     textAlign: 'center',
   },
@@ -205,6 +207,7 @@ type HeaderIconButtonProps = PropsWithChildren<
 
 export const HeaderIconButton = ({ style, ...props }: HeaderIconButtonProps) => (
   <TouchableOpacity
+    accessibilityRole="button"
     style={[headerStyles.iconButton, style]}
     activeOpacity={0.85}
     {...props}
@@ -221,6 +224,8 @@ type HeaderActionButtonProps = PropsWithChildren<
 
 export const HeaderActionButton = ({ label, children, style, textStyle, ...props }: HeaderActionButtonProps) => (
   <TouchableOpacity
+    accessibilityRole="button"
+    accessibilityLabel={label}
     style={[headerStyles.actionButton, style]}
     activeOpacity={0.85}
     {...props}

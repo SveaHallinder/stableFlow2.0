@@ -1,4 +1,4 @@
-import { Stack, useGlobalSearchParams, useRouter, useSegments } from 'expo-router';
+import { Stack, useGlobalSearchParams, useRootNavigationState, useRouter, useSegments } from 'expo-router';
 import { useFrameworkReady } from '@/hooks/useFrameworkReady';
 import React from 'react';
 import { ActivityIndicator, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
@@ -6,13 +6,29 @@ import { AppDataProvider, useAppData } from '@/context/AppDataContext';
 import { ToastProvider } from '@/components/ToastProvider';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { usePushNotifications } from '@/hooks/usePushNotifications';
+import { useFonts } from 'expo-font';
+import { systemPalette } from '@/design/system';
 
 export default function RootLayout() {
   useFrameworkReady();
+  const [fontsLoaded, fontError] = useFonts({
+    Inter: require('@/assets/fonts/Inter-Regular.ttf'),
+    'Inter-Medium': require('@/assets/fonts/Inter-Medium.ttf'),
+    'Inter-SemiBold': require('@/assets/fonts/Inter-SemiBold.ttf'),
+    'Inter-Bold': require('@/assets/fonts/Inter-Bold.ttf'),
+  });
+
+  React.useEffect(() => {
+    if (fontError) console.warn('[design fonts] Could not load Inter; using the system font.', fontError.message);
+  }, [fontError]);
+
+  if (!fontsLoaded && !fontError) {
+    return <View style={loadingStyles.container}><ActivityIndicator color="#0099FF" /></View>;
+  }
 
   return (
     <ErrorBoundary>
-      <StatusBar barStyle="dark-content" backgroundColor="#F8FAFD" />
+      <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
       <ToastProvider>
         <AuthProvider>
           <AuthGate>
@@ -74,7 +90,7 @@ const errorStyles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     padding: 32,
-    backgroundColor: '#F8FAFD',
+    backgroundColor: '#FFFFFF',
   },
   title: {
     fontSize: 20,
@@ -93,7 +109,7 @@ const errorStyles = StyleSheet.create({
     paddingHorizontal: 24,
     paddingVertical: 12,
     borderRadius: 999,
-    backgroundColor: '#2D6CF6',
+    backgroundColor: systemPalette.primary,
   },
   buttonText: {
     fontSize: 14,
@@ -104,17 +120,19 @@ const errorStyles = StyleSheet.create({
 
 function NotificationBootstrap() {
   const { user } = useAuth();
-  usePushNotifications(user?.id);
+  const navigationState = useRootNavigationState();
+  usePushNotifications(user?.id, Boolean(navigationState?.key));
   return null;
 }
 
 function AuthGate({ children }: { children: React.ReactNode }) {
-  const { session, loading } = useAuth();
+  const { session, loading, initializationError, retryInitialization } = useAuth();
   const segments = useSegments();
   const router = useRouter();
+  const isResetRoute = segments[0] === '(auth)' && segments[1] === 'reset';
 
   React.useEffect(() => {
-    if (loading) {
+    if (loading || initializationError) {
       return;
     }
     const rootSegment = segments[0];
@@ -124,16 +142,32 @@ function AuthGate({ children }: { children: React.ReactNode }) {
       router.replace('/(auth)');
       return;
     }
-    if (session && (inAuthGroup || isNotFound)) {
+    if (session && (inAuthGroup || isNotFound) && !isResetRoute) {
       router.replace('/(tabs)');
     }
-  }, [loading, router, segments, session]);
+  }, [loading, initializationError, router, segments, session, isResetRoute]);
 
   if (loading) {
     return (
       <View style={loadingStyles.container}>
-        <ActivityIndicator size="large" color="#2D6CF6" />
+        <ActivityIndicator size="large" color={systemPalette.primary} />
         <Text style={loadingStyles.text}>Laddar...</Text>
+      </View>
+    );
+  }
+
+  if (initializationError) {
+    return (
+      <View style={errorStyles.container}>
+        <Text style={errorStyles.title}>Kunde inte ansluta</Text>
+        <Text style={errorStyles.body}>{initializationError}</Text>
+        <TouchableOpacity
+          accessibilityRole="button"
+          style={errorStyles.button}
+          onPress={retryInitialization}
+        >
+          <Text style={errorStyles.buttonText}>Försök igen</Text>
+        </TouchableOpacity>
       </View>
     );
   }
@@ -146,7 +180,7 @@ const loadingStyles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#F8FAFD',
+    backgroundColor: '#FFFFFF',
     gap: 12,
   },
   text: {
@@ -158,20 +192,23 @@ const loadingStyles = StyleSheet.create({
 
 function OnboardingGate({ children }: { children: React.ReactNode }) {
   const { session, loading } = useAuth();
-  const { hydrating, derived } = useAppData();
+  const { hydrating, refreshing, derived, refreshError, state, actions } = useAppData();
   const segments = useSegments();
   const searchParams = useGlobalSearchParams();
   const router = useRouter();
+  const isResetRoute = segments[0] === '(auth)' && segments[1] === 'reset';
+  const isSettingsRoute = segments[0] === 'settings';
+  const onboardingDismissed = Boolean(state.users?.[state.currentUserId]?.onboardingDismissed);
 
   React.useEffect(() => {
-    if (loading || hydrating || !session) {
+    if (loading || hydrating || refreshing || refreshError || !session || isResetRoute || isSettingsRoute) {
       return;
     }
     const rootSegment = segments[0];
     const childSegment = segments[1];
     const inOnboarding = rootSegment === '(onboarding)';
     const needsOnboarding =
-      derived.canManageOnboardingAny && !derived.onboardingComplete;
+      derived.canManageOnboardingAny && !derived.onboardingComplete && !onboardingDismissed;
     const isJoinRoute = inOnboarding && childSegment === 'join';
     const nextRoute = '/(onboarding)/setup';
     const fromOnboardingRaw = searchParams.fromOnboarding;
@@ -195,7 +232,12 @@ function OnboardingGate({ children }: { children: React.ReactNode }) {
   }, [
     loading,
     hydrating,
+    refreshing,
+    refreshError,
     session,
+    isResetRoute,
+    isSettingsRoute,
+    onboardingDismissed,
     segments,
     router,
     derived.canManageOnboardingAny,
@@ -203,5 +245,34 @@ function OnboardingGate({ children }: { children: React.ReactNode }) {
     searchParams.fromOnboarding,
   ]);
 
-  return <>{children}</>;
+  if (session && refreshError && !state.currentStableId && !isResetRoute && !isSettingsRoute) {
+    return (
+      <View style={errorStyles.container}>
+        <Text style={errorStyles.title}>Kunde inte hämta stallet</Text>
+        <Text style={errorStyles.body}>{refreshError}</Text>
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityState={{ disabled: hydrating || refreshing }}
+          disabled={hydrating || refreshing}
+          style={errorStyles.button}
+          onPress={() => { void actions.refreshData(); }}
+        >
+          <Text style={errorStyles.buttonText}>{hydrating || refreshing ? 'Försöker igen…' : 'Försök igen'}</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
+
+  const waitingForStable = Boolean(session && hydrating && !state.currentUserId && !isResetRoute && !isSettingsRoute);
+  return (
+    <View style={{ flex: 1 }}>
+      <View style={{ flex: 1 }} pointerEvents={waitingForStable ? 'none' : 'auto'}>{children}</View>
+      {waitingForStable && (
+        <View style={[StyleSheet.absoluteFill, loadingStyles.container]}>
+          <ActivityIndicator size="large" color={systemPalette.primary} />
+          <Text style={loadingStyles.text}>Hämtar ditt stall…</Text>
+        </View>
+      )}
+    </View>
+  );
 }

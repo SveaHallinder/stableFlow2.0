@@ -1,7 +1,6 @@
 import React from 'react';
 import {
-  Image,
-  Platform,
+  ActivityIndicator,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -15,7 +14,7 @@ import { Feather } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { theme } from '@/components/theme';
 import { radius } from '@/design/tokens';
-import { surfacePresets, systemPalette } from '@/design/system';
+import { surfacePresets } from '@/design/system';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { Card, HeaderIconButton, Pill } from '@/components/Primitives';
 import { Avatar } from '@/components/Avatar';
@@ -31,6 +30,9 @@ import type {
 } from '@/context/AppDataContext';
 import { useToast } from '@/components/ToastProvider';
 import { roleLabels } from '@/lib/roleLabels';
+import HorseIcon from '@/assets/images/figma/profile-horse.svg';
+import LocationIcon from '@/assets/images/figma/profile-location.svg';
+import PhoneIcon from '@/assets/images/figma/profile-phone.svg';
 
 const palette = theme.colors;
 const radii = theme.radii;
@@ -63,17 +65,36 @@ const assignmentStatusStyles: Record<AssignmentStatus, { label: string; backgrou
 
 export default function ProfileScreen() {
   const router = useRouter();
+  const handleBack = React.useCallback(() => {
+    if (router.canGoBack()) { router.back(); return; }
+    router.replace('/menu');
+  }, [router]);
   const { section } = useLocalSearchParams<{ section?: string | string[] }>();
   const { state, derived, actions, refreshing } = useAppData();
   const { currentUserId, users, currentStableId } = state;
   const currentUser = users[currentUserId];
   const toast = useToast();
+  const [defaultPassSaving, setDefaultPassSaving] = React.useState(false);
+  const defaultPassSavingRef = React.useRef(false);
+  const [defaultPassError, setDefaultPassError] = React.useState<string | null>(null);
+  const handleToggleDefaultPass = React.useCallback(async (weekday: WeekdayIndex, slot: AssignmentSlot) => {
+    if (defaultPassSavingRef.current) return;
+    defaultPassSavingRef.current = true;
+    setDefaultPassSaving(true);
+    setDefaultPassError(null);
+    try {
+      const result = await actions.toggleDefaultPass(weekday, slot);
+      if (!result.success) setDefaultPassError(result.reason);
+    } finally { defaultPassSavingRef.current = false; setDefaultPassSaving(false); }
+  }, [actions]);
   const scrollRef = React.useRef<ScrollView>(null);
   const [defaultPassAnchor, setDefaultPassAnchor] = React.useState<number | null>(null);
   const [highlightDefaultPass, setHighlightDefaultPass] = React.useState(false);
   const [didScrollToSection, setDidScrollToSection] = React.useState(false);
+  const [claimingAssignmentIds, setClaimingAssignmentIds] = React.useState<Set<string>>(
+    () => new Set(),
+  );
   const isDesktopWeb = useIsDesktopWeb();
-  const isWeb = Platform.OS === 'web';
   const currentStable = state.stables.find((stable) => stable.id === currentStableId);
   const resolvedSection = Array.isArray(section) ? section[0] : section;
   const hasStable = Boolean(currentStableId && currentStable);
@@ -155,15 +176,27 @@ export default function ProfileScreen() {
   }, [router]);
 
   const handleTakeAssignment = React.useCallback(
-    (assignmentId: string) => {
-      const result = actions.claimAssignment(assignmentId);
-      if (result.success && result.data) {
-        toast.showToast(`${result.data.label} ${result.data.time} är nu ditt.`, 'success');
-      } else if (!result.success) {
-        toast.showToast(result.reason, 'error');
+    async (assignmentId: string) => {
+      if (claimingAssignmentIds.has(assignmentId)) {
+        return;
+      }
+      setClaimingAssignmentIds((current) => new Set(current).add(assignmentId));
+      try {
+        const result = await actions.claimAssignment(assignmentId);
+        if (result.success && result.data) {
+          toast.showToast(`${result.data.label} ${result.data.time} är nu ditt.`, 'success');
+        } else if (!result.success) {
+          toast.showToast(result.reason, 'error');
+        }
+      } finally {
+        setClaimingAssignmentIds((current) => {
+          const next = new Set(current);
+          next.delete(assignmentId);
+          return next;
+        });
       }
     },
-    [actions, toast],
+    [actions, claimingAssignmentIds, toast],
   );
 
   if (!currentUser) {
@@ -210,31 +243,21 @@ export default function ProfileScreen() {
           accessibilityLabel={`${currentUser.name} profilbild`}
         />
         <View style={styles.heroTextBlock}>
-          <Text style={styles.heroName}>{currentUser.name}</Text>
-          <Text style={styles.heroRole}>Stall: {stableLabel}</Text>
-          <DetailRow icon="user" text={`Roll: ${roleLabel}`} />
-          {accessLabel ? (
-            <DetailRow icon="shield" text={`Behörighet: ${accessLabel}`} />
-          ) : null}
+          <DetailRow icon="heart" text={currentUser.horses.join(', ') || 'Ingen häst kopplad ännu'} />
           <DetailRow icon="map-pin" text={currentUser.location} />
           <DetailRow icon="phone" text={currentUser.phone} />
         </View>
       </View>
-      <View style={styles.heroChips}>
-        {currentUser.horses.map((horse) => (
-          <View key={horse} style={styles.heroChip}>
-            <Feather name="heart" size={12} color="#2D6CF6" />
-            <Text style={styles.heroChipText}>{horse}</Text>
-          </View>
-        ))}
-      </View>
+      <Text style={styles.heroRole}>
+        {stableLabel} · {roleLabel}{accessLabel ? ` · ${accessLabel}` : ''}
+      </Text>
       <View style={styles.profileActionRow}>
-        <TouchableOpacity style={styles.primaryActionButton} onPress={scrollToDefaultPass}>
-          <Feather name="calendar" size={16} color={palette.inverseText} />
+        <TouchableOpacity style={styles.primaryActionButton} onPress={scrollToDefaultPass} accessibilityRole="button" activeOpacity={0.85}>
+          <Feather name="calendar" size={14} color={palette.primaryText} />
           <Text style={styles.primaryActionLabel}>Standardpass</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={styles.secondaryActionButton} onPress={handleOpenSettings}>
-          <Feather name="settings" size={16} color={palette.primary} />
+        <TouchableOpacity style={styles.secondaryActionButton} onPress={handleOpenSettings} accessibilityRole="button" activeOpacity={0.85}>
+          <Feather name="settings" size={14} color={palette.primaryText} />
           <Text style={styles.secondaryActionLabel}>Kontoinställningar</Text>
         </TouchableOpacity>
       </View>
@@ -279,18 +302,22 @@ export default function ProfileScreen() {
   );
 
   const membersSection = (
-    <Card tone="muted" style={styles.membersCard}>
-      <View style={styles.sectionHeader}>
-        <View style={styles.sectionTitleGroup}>
-          <Text style={styles.sectionTitle}>Medlemmar</Text>
-          <View style={styles.sectionDot} />
+    <Card style={styles.membersCard}>
+      <TouchableOpacity style={styles.settingsRow} onPress={handleOpenMembers} activeOpacity={0.85} accessibilityRole="button" accessibilityLabel="Öppna medlemmar">
+        <View style={styles.settingsRowLeft}>
+          <Feather name="users" size={18} color={palette.primaryText} />
+          <Text style={styles.settingsRowText}>Medlemmar</Text>
           <Text style={styles.sectionCount}>{memberCount}</Text>
         </View>
-        <TouchableOpacity onPress={handleOpenMembers}>
-          <Text style={styles.sectionAction}>Öppna</Text>
-        </TouchableOpacity>
-      </View>
-      <Text style={styles.membersHint}>Roller, kontaktuppgifter och hästar för valt stall.</Text>
+        <Feather name="chevron-right" size={18} color={palette.secondaryText} />
+      </TouchableOpacity>
+      <TouchableOpacity style={styles.settingsRow} onPress={handleOpenJoinStable} activeOpacity={0.85} accessibilityRole="button" accessibilityLabel="Gå med i annat stall">
+        <View style={styles.settingsRowLeft}>
+          <Feather name="user-plus" size={18} color={palette.primaryText} />
+          <Text style={styles.settingsRowText}>Gå med i annat stall</Text>
+        </View>
+        <Feather name="chevron-right" size={18} color={palette.secondaryText} />
+      </TouchableOpacity>
     </Card>
   );
 
@@ -299,7 +326,7 @@ export default function ProfileScreen() {
       <Text style={styles.infoTitle}>Inget stall valt</Text>
       <Text style={styles.infoText}>
         {canManageAdmin
-          ? 'Starta uppstarten från Överblick eller öppna Admin i webben för att skapa ett stall.'
+          ? 'Starta uppstarten från Idag eller öppna Mitt stall för att skapa ett stall.'
           : 'Gå till Överblick för att skapa stall eller invänta en inbjudan.'}
       </Text>
       <View style={styles.infoActionRow}>
@@ -320,26 +347,26 @@ export default function ProfileScreen() {
   ) : null;
 
   const adminSection =
-    isWeb && canManageAdmin ? (
+    canManageAdmin ? (
       <Card tone="muted" style={styles.adminCard}>
-        <Text style={styles.adminTitle}>Admincenter</Text>
+        <Text style={styles.adminTitle}>Mitt stall</Text>
         <Text style={styles.adminText}>
-          Hantera stall, medlemmar, hästar och scheman i adminvyn.
+          Medlemmar, inbjudningar, rutiner och stallinställningar — samlat på ett ställe.
         </Text>
         <TouchableOpacity
           style={styles.adminAction}
           onPress={() => router.push('/admin')}
           activeOpacity={0.85}
           accessibilityRole="button"
-          accessibilityLabel="Öppna admin"
+          accessibilityLabel="Öppna mitt stall"
         >
-          <Text style={styles.adminActionText}>Öppna admin</Text>
+          <Text style={styles.adminActionText}>Öppna mitt stall</Text>
         </TouchableOpacity>
       </Card>
     ) : null;
 
   const defaultPassSubtitle = hasStable
-    ? 'Välj dagar du oftast kan ta pass. De markeras automatiskt som dina i schemat.'
+    ? 'De tre valen nedan gäller äldre pass. Säsongens egna pass och fasta veckodagar väljer du i Fasta pass.'
     : 'Välj dagar du brukar kunna ta pass. Sparas lokalt tills du går med i ett stall.';
 
   const defaultPassSection = (
@@ -354,8 +381,15 @@ export default function ProfileScreen() {
         <View style={styles.defaultPassHeader}>
           <Text style={styles.defaultPassTitle}>Standardpass</Text>
           <Text style={styles.defaultPassSubtitle}>{defaultPassSubtitle}</Text>
+          {hasStable ? (
+            <TouchableOpacity style={styles.adminAction} onPress={() => router.push('/season-schedule')} accessibilityRole="button" accessibilityLabel="Mina fasta veckopass">
+              <Text style={styles.adminActionText}>Mina fasta veckopass</Text>
+            </TouchableOpacity>
+          ) : null}
         </View>
 
+        {defaultPassError && <Text accessibilityRole="alert" style={{ color: palette.error }}>{defaultPassError}</Text>}
+        {defaultPassSaving && <Text style={styles.defaultPassSubtitle}>Sparar standardpass…</Text>}
         <View style={styles.defaultPassGrid}>
           {DEFAULT_SLOTS.map((slot) => (
             <View key={slot.value} style={styles.defaultPassRow}>
@@ -366,7 +400,12 @@ export default function ProfileScreen() {
                   return (
                     <TouchableOpacity
                       key={`${slot.value}-${day.value}`}
-                      onPress={() => actions.toggleDefaultPass(day.value, slot.value)}
+                      style={{ width: isDesktopWeb ? '12%' : '13%', minWidth: 44 }}
+                      onPress={() => handleToggleDefaultPass(day.value, slot.value)}
+                      disabled={defaultPassSaving || refreshing}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${slot.label}, ${day.label}`}
+                      aria-pressed={active}
                       activeOpacity={0.85}
                     >
                       <Pill active={active} style={styles.defaultPassChip}>
@@ -398,7 +437,7 @@ export default function ProfileScreen() {
           <View style={styles.sectionDot} />
           <Text style={styles.sectionCount}>{upcomingAssignments.length}</Text>
         </View>
-        <TouchableOpacity onPress={() => router.push('/calendar?view=mine')}>
+        <TouchableOpacity style={styles.sectionActionButton} onPress={() => router.push('/calendar?view=mine')} activeOpacity={0.85} accessibilityRole="button">
           <Text style={styles.sectionAction}>Visa schema</Text>
         </TouchableOpacity>
       </View>
@@ -412,6 +451,7 @@ export default function ProfileScreen() {
               isCurrentUser={isCurrentUser}
               timeLabel={timeLabel}
               note={note}
+              isPending={claimingAssignmentIds.has(assignment.id)}
               onTakeAssignment={handleTakeAssignment}
             />
           ))
@@ -441,8 +481,10 @@ export default function ProfileScreen() {
       <SafeAreaView style={styles.safeArea}>
         <ScreenHeader
           style={[styles.pageHeader, isDesktopWeb && styles.pageHeaderDesktop]}
-          title={currentUser.name}
+          title="Min profil"
+          subtitle={currentUser.name}
           showSearch={false}
+          left={<HeaderIconButton accessibilityLabel="Tillbaka" onPress={handleBack}><Feather name="arrow-left" size={20} color={palette.primaryText} /></HeaderIconButton>}
           right={
             <HeaderIconButton
               accessibilityLabel="Inställningar"
@@ -470,6 +512,7 @@ export default function ProfileScreen() {
             <View style={styles.desktopLayout}>
               <View style={styles.desktopSidebar}>
                 {heroSection}
+                {membersSection}
                 {settingsSection}
                 {awaySection}
               </View>
@@ -478,17 +521,16 @@ export default function ProfileScreen() {
               {adminSection}
               {defaultPassSection}
               {hasStable ? upcomingSection : null}
-              {hasStable ? membersSection : null}
             </View>
           </View>
         ) : (
           <>
             {heroSection}
+            {membersSection}
             {noStableSection}
             {adminSection}
             {defaultPassSection}
             {hasStable ? upcomingSection : null}
-            {hasStable ? membersSection : null}
             {settingsSection}
             {awaySection}
             </>
@@ -505,7 +547,11 @@ const DetailRow = React.memo(function DetailRow({ icon, text }: { icon: keyof ty
   }
   return (
     <View style={styles.detailRow}>
-      <Feather name={icon} size={14} color={palette.icon} />
+      <View style={styles.detailIcon}>
+        {icon === 'heart' ? <HorseIcon /> : icon === 'map-pin' ? <LocationIcon /> : icon === 'phone' ? (
+          <View style={styles.phoneIcon}><PhoneIcon /></View>
+        ) : <Feather name={icon} size={15} color={palette.primaryText} />}
+      </View>
       <Text style={styles.detailText}>{text}</Text>
     </View>
   );
@@ -517,6 +563,7 @@ const AssignmentCard = React.memo(function AssignmentCard({
   isCurrentUser,
   timeLabel,
   note,
+  isPending,
   onTakeAssignment,
 }: {
   assignment: Assignment;
@@ -524,7 +571,8 @@ const AssignmentCard = React.memo(function AssignmentCard({
   isCurrentUser: boolean;
   timeLabel: string;
   note?: string;
-  onTakeAssignment: (assignmentId: string) => void;
+  isPending: boolean;
+  onTakeAssignment: (assignmentId: string) => void | Promise<void>;
 }) {
   const status = assignmentStatusStyles[assignment.status];
 
@@ -547,11 +595,18 @@ const AssignmentCard = React.memo(function AssignmentCard({
       {note ? <Text style={styles.assignmentNote}>{note}</Text> : null}
       {assignment.status === 'open' ? (
         <TouchableOpacity
-          style={styles.assignmentAction}
+          style={[styles.assignmentAction, isPending && styles.assignmentActionDisabled]}
           activeOpacity={0.85}
-          onPress={() => onTakeAssignment(assignment.id)}
+          onPress={() => void onTakeAssignment(assignment.id)}
+          disabled={isPending}
+          accessibilityRole="button"
+          accessibilityLabel={isPending ? 'Tar passet' : `Ta ${formatAssignmentTitle(assignment)}`}
+          accessibilityState={{ disabled: isPending, busy: isPending }}
         >
-          <Text style={styles.assignmentActionLabel}>Ta passet</Text>
+          {isPending ? <ActivityIndicator size="small" color={palette.primaryText} /> : null}
+          <Text style={styles.assignmentActionLabel}>
+            {isPending ? 'Tar pass...' : 'Ta passet'}
+          </Text>
         </TouchableOpacity>
       ) : null}
     </Card>
@@ -601,10 +656,10 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: 20,
-    paddingBottom: 50,
-    gap: 28,
-    paddingTop: 12,
+    paddingHorizontal: 21,
+    paddingBottom: 120,
+    gap: 36,
+    paddingTop: 28,
   },
   scrollContentDesktop: {
     maxWidth: 1400,
@@ -621,11 +676,13 @@ const styles = StyleSheet.create({
   },
   loadingTitle: {
     fontSize: 18,
+    fontFamily: theme.fonts.semibold,
     fontWeight: '600',
     color: palette.primaryText,
   },
   loadingSubtitle: {
     fontSize: 13,
+    fontFamily: theme.fonts.regular,
     color: palette.secondaryText,
     textAlign: 'center',
   },
@@ -656,11 +713,8 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   profileHero: {
-    gap: 18,
-    paddingHorizontal: 22,
-    paddingVertical: 22,
-    borderRadius: radius.xl,
-    backgroundColor: surfacePresets.hero,
+    gap: 16,
+    paddingVertical: 6,
   },
   profileHeroDesktop: {
     paddingHorizontal: 24,
@@ -669,105 +723,101 @@ const styles = StyleSheet.create({
   profileHeroContent: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 16,
+    gap: 10,
   },
   avatar: {
-    width: 72,
-    height: 72,
+    width: 75,
+    height: 75,
     borderRadius: radius.full,
   },
   heroTextBlock: {
     flex: 1,
-    gap: 6,
-  },
-  heroName: {
-    fontSize: 22,
-    fontWeight: '700',
-    color: palette.primaryText,
+    gap: 5,
   },
   heroRole: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: palette.secondaryText,
-    letterSpacing: 0.2,
-  },
-  heroChips: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  heroChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: radius.full,
-    backgroundColor: surfacePresets.section,
-  },
-  heroChipText: {
     fontSize: 12,
-    fontWeight: '600',
-    color: systemPalette.primary,
+    fontFamily: theme.fonts.regular,
+    fontWeight: '400',
+    color: palette.secondaryText,
   },
   detailRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 7,
+  },
+  detailIcon: {
+    width: 17,
+    alignItems: 'center',
+  },
+  phoneIcon: {
+    transform: [{ rotate: '180deg' }, { scaleY: -1 }],
   },
   detailText: {
-    fontSize: 14,
-    fontWeight: '500',
+    flexShrink: 1,
+    fontSize: 15,
+    fontFamily: theme.fonts.regular,
+    fontWeight: '400',
     color: palette.primaryText,
   },
   profileActionRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    marginTop: 4,
+    flexWrap: 'wrap',
+    gap: 8,
   },
   primaryActionButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    backgroundColor: palette.primary,
+    gap: 6,
+    minHeight: 44,
+    backgroundColor: palette.surface,
+    borderWidth: 1,
+    borderColor: palette.border,
     borderRadius: radius.full,
-    paddingHorizontal: 18,
-    paddingVertical: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
   },
   primaryActionLabel: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: palette.inverseText,
+    fontSize: 12,
+    fontFamily: theme.fonts.medium,
+    fontWeight: '500',
+    color: palette.primaryText,
   },
   secondaryActionButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    backgroundColor: surfacePresets.section,
+    gap: 6,
+    minHeight: 44,
+    backgroundColor: palette.surface,
+    borderWidth: 1,
+    borderColor: palette.border,
     borderRadius: radius.full,
-    paddingHorizontal: 18,
-    paddingVertical: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
   },
   secondaryActionLabel: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: palette.primary,
+    fontSize: 12,
+    fontFamily: theme.fonts.medium,
+    fontWeight: '500',
+    color: palette.primaryText,
   },
   infoCard: {
     gap: 12,
     paddingHorizontal: 20,
     paddingVertical: 18,
-    borderWidth: 0,
-    backgroundColor: palette.surfaceTint,
+    borderWidth: 1,
+    borderRadius: radius.sm,
+    backgroundColor: palette.surface,
   },
   infoTitle: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: 17,
+    fontFamily: theme.fonts.regular,
+    fontWeight: '400',
     color: palette.primaryText,
   },
   infoText: {
     fontSize: 13,
+    fontFamily: theme.fonts.regular,
     color: palette.secondaryText,
     lineHeight: 18,
   },
@@ -778,18 +828,25 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   infoAction: {
+    minHeight: 44,
+    justifyContent: 'center',
     alignSelf: 'flex-start',
-    backgroundColor: palette.primary,
+    backgroundColor: palette.surface,
+    borderWidth: 1,
+    borderColor: palette.border,
     borderRadius: radius.full,
     paddingHorizontal: 16,
     paddingVertical: 8,
   },
   infoActionText: {
     fontSize: 13,
+    fontFamily: theme.fonts.semibold,
     fontWeight: '600',
-    color: palette.inverseText,
+    color: palette.primaryText,
   },
   infoSecondaryAction: {
+    minHeight: 44,
+    justifyContent: 'center',
     alignSelf: 'flex-start',
     backgroundColor: surfacePresets.section,
     borderRadius: radius.full,
@@ -798,6 +855,7 @@ const styles = StyleSheet.create({
   },
   infoSecondaryActionText: {
     fontSize: 13,
+    fontFamily: theme.fonts.semibold,
     fontWeight: '600',
     color: palette.primary,
   },
@@ -805,40 +863,49 @@ const styles = StyleSheet.create({
     gap: 12,
     paddingHorizontal: 20,
     paddingVertical: 18,
-    borderWidth: 0,
-    backgroundColor: palette.surfaceTint,
+    borderWidth: 1,
+    borderRadius: radius.sm,
+    backgroundColor: palette.surface,
   },
   adminTitle: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: 17,
+    fontFamily: theme.fonts.regular,
+    fontWeight: '400',
     color: palette.primaryText,
   },
   adminText: {
     fontSize: 13,
+    fontFamily: theme.fonts.regular,
     color: palette.secondaryText,
     lineHeight: 18,
   },
   adminAction: {
+    minHeight: 44,
+    justifyContent: 'center',
     alignSelf: 'flex-start',
-    backgroundColor: palette.primary,
+    backgroundColor: palette.surface,
+    borderWidth: 1,
+    borderColor: palette.border,
     borderRadius: radius.full,
     paddingHorizontal: 16,
     paddingVertical: 8,
   },
   adminActionText: {
     fontSize: 13,
+    fontFamily: theme.fonts.semibold,
     fontWeight: '600',
-    color: palette.inverseText,
+    color: palette.primaryText,
   },
   defaultPassAnchor: {
     width: '100%',
   },
   defaultPassCard: {
-    paddingHorizontal: 18,
-    paddingVertical: 18,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
     gap: 14,
-    borderWidth: 0,
-    backgroundColor: palette.surfaceTint,
+    borderWidth: 1,
+    borderRadius: radius.sm,
+    backgroundColor: palette.surface,
   },
   defaultPassCardHighlight: {
     borderWidth: 1,
@@ -853,12 +920,14 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   defaultPassTitle: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: 17,
+    fontFamily: theme.fonts.regular,
+    fontWeight: '400',
     color: palette.primaryText,
   },
   defaultPassSubtitle: {
     fontSize: 12,
+    fontFamily: theme.fonts.regular,
     color: palette.secondaryText,
     lineHeight: 17,
   },
@@ -870,27 +939,32 @@ const styles = StyleSheet.create({
   },
   defaultPassRowLabel: {
     fontSize: 12,
-    fontWeight: '600',
+    fontFamily: theme.fonts.medium,
+    fontWeight: '500',
     color: palette.secondaryText,
-    letterSpacing: 0.4,
-    textTransform: 'uppercase',
   },
   defaultPassRowChips: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: 2,
   },
   defaultPassChip: {
-    paddingHorizontal: 10,
+    width: '100%',
+    minWidth: 44,
+    minHeight: 44,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 4,
     paddingVertical: 6,
   },
   defaultPassChipText: {
     fontSize: 12,
-    fontWeight: '600',
+    fontFamily: theme.fonts.medium,
+    fontWeight: '500',
     color: palette.primaryText,
   },
   defaultPassChipTextActive: {
-    color: palette.inverseText,
+    color: palette.primaryText,
   },
   sectionBlock: {
     gap: 14,
@@ -909,8 +983,9 @@ const styles = StyleSheet.create({
     gap: 10,
     paddingHorizontal: 18,
     paddingVertical: 16,
-    borderWidth: 0,
-    backgroundColor: palette.surfaceTint,
+    borderWidth: 1,
+    borderRadius: radius.sm,
+    backgroundColor: palette.surface,
   },
   assignmentHeader: {
     flexDirection: 'row',
@@ -923,12 +998,14 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   assignmentTitle: {
-    fontSize: 16,
+    fontSize: 15,
+    fontFamily: theme.fonts.semibold,
     fontWeight: '600',
     color: palette.primaryText,
   },
   assignmentMeta: {
     fontSize: 12,
+    fontFamily: theme.fonts.regular,
     color: palette.secondaryText,
   },
   assignmentStatus: {
@@ -938,40 +1015,56 @@ const styles = StyleSheet.create({
   },
   assignmentStatusText: {
     fontSize: 11,
-    fontWeight: '700',
+    fontFamily: theme.fonts.medium,
+    fontWeight: '500',
     letterSpacing: 0.4,
   },
   assignmentAssignee: {
     fontSize: 13,
+    fontFamily: theme.fonts.medium,
     color: palette.secondaryText,
     fontWeight: '500',
   },
   assignmentNote: {
     fontSize: 12,
+    fontFamily: theme.fonts.regular,
     color: palette.mutedText,
   },
   assignmentAction: {
+    minHeight: 44,
+    justifyContent: 'center',
     alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
     marginTop: 4,
-    backgroundColor: palette.primary,
+    backgroundColor: palette.surface,
+    borderWidth: 1,
+    borderColor: palette.border,
     borderRadius: radius.full,
     paddingHorizontal: 16,
     paddingVertical: 8,
   },
+  assignmentActionDisabled: {
+    opacity: 0.65,
+  },
   assignmentActionLabel: {
     fontSize: 13,
+    fontFamily: theme.fonts.semibold,
     fontWeight: '600',
-    color: palette.inverseText,
+    color: palette.primaryText,
   },
   awayCard: {
     gap: 12,
     paddingHorizontal: 20,
     paddingVertical: 18,
-    borderWidth: 0,
-    backgroundColor: palette.surfaceTint,
+    borderWidth: 1,
+    borderRadius: radius.sm,
+    backgroundColor: palette.surface,
   },
   awayTitle: {
-    fontSize: 16,
+    fontSize: 17,
+    fontFamily: theme.fonts.semibold,
     fontWeight: '600',
     color: palette.primaryText,
   },
@@ -983,25 +1076,29 @@ const styles = StyleSheet.create({
   },
   awayRange: {
     fontSize: 13,
+    fontFamily: theme.fonts.semibold,
     fontWeight: '600',
     color: palette.primaryText,
   },
   awayNote: {
     fontSize: 12,
+    fontFamily: theme.fonts.regular,
     color: palette.secondaryText,
   },
   settingsCard: {
     gap: 12,
     paddingHorizontal: 20,
     paddingVertical: 18,
-    borderWidth: 0,
-    backgroundColor: palette.surfaceTint,
+    borderWidth: 1,
+    borderRadius: radius.sm,
+    backgroundColor: palette.surface,
   },
   settingsRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingVertical: 6,
+    minHeight: 44,
   },
   settingsRowLeft: {
     flexDirection: 'row',
@@ -1009,12 +1106,14 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   settingsRowText: {
-    fontSize: 14,
-    fontWeight: '600',
+    fontSize: 15,
+    fontFamily: theme.fonts.regular,
+    fontWeight: '400',
     color: palette.primaryText,
   },
   settingsHint: {
     fontSize: 12,
+    fontFamily: theme.fonts.regular,
     color: palette.secondaryText,
     lineHeight: 18,
   },
@@ -1022,11 +1121,13 @@ const styles = StyleSheet.create({
     gap: 12,
     paddingHorizontal: 20,
     paddingVertical: 18,
-    borderWidth: 0,
-    backgroundColor: palette.surfaceTint,
+    borderWidth: 1,
+    borderRadius: radius.sm,
+    backgroundColor: palette.surface,
   },
   membersHint: {
     fontSize: 13,
+    fontFamily: theme.fonts.regular,
     color: palette.secondaryText,
     lineHeight: 18,
   },
@@ -1041,8 +1142,9 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   sectionTitle: {
-    fontSize: 18,
-    fontWeight: '500',
+    fontSize: 17,
+    fontFamily: theme.fonts.regular,
+    fontWeight: '400',
     color: palette.primaryText,
   },
   sectionDot: {
@@ -1053,14 +1155,22 @@ const styles = StyleSheet.create({
   },
   sectionCount: {
     fontSize: 12,
+    fontFamily: theme.fonts.regular,
     color: palette.mutedText,
   },
   sectionAction: {
     fontSize: 12,
+    fontFamily: theme.fonts.regular,
     color: palette.secondaryText,
+  },
+  sectionActionButton: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingLeft: 8,
   },
   emptyHint: {
     fontSize: 13,
+    fontFamily: theme.fonts.regular,
     color: palette.secondaryText,
   },
 });
