@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   KeyboardAvoidingView,
+  Linking,
   Platform,
   ScrollView,
   StyleSheet,
@@ -26,6 +27,7 @@ import { authRedirectUrl } from '@/lib/authRedirect';
 import { useToast } from '@/components/ToastProvider';
 import { radius } from '@/design/tokens';
 import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
+import { PRIVACY_POLICY_URL, SUPPORT_URL } from '@/lib/legalLinks';
 
 const palette = theme.colors;
 
@@ -596,6 +598,13 @@ export default function AuthScreen() {
           ? 'Har du inget konto? Skapa ett ovan.'
           : 'Har du redan konto? Byt till Inlogg.'}
       </Text>
+
+      <Text style={[styles.footerText, isDesktop && styles.footerTextDesktop]}>
+        {mode === 'signup' ? 'Genom att skapa konto godkänner du vår ' : 'Läs vår '}
+        <Text accessibilityRole="link" style={styles.legalLink} onPress={() => { void Linking.openURL(PRIVACY_POLICY_URL); }}>integritetspolicy</Text>
+        {' · '}
+        <Text accessibilityRole="link" style={styles.legalLink} onPress={() => { void Linking.openURL(SUPPORT_URL); }}>Support</Text>
+      </Text>
     </Card>
   );
 
@@ -1000,6 +1009,10 @@ const styles = StyleSheet.create({
   },
   primaryButtonTextDesktop: {
     fontSize: 17,
+  },
+  legalLink: {
+    textDecorationLine: 'underline',
+    color: palette.primaryText,
   },
   footerText: {
     fontSize: 12,

@@ -39,3 +39,6 @@ supabase/.temp/
 test-results/
 playwright-report/
 .gstack/
+
+# netlify
+.netlify

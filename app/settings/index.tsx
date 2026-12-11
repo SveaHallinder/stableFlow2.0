@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  Linking,
   ScrollView,
   StyleSheet,
   Text,
@@ -15,6 +16,7 @@ import { ScreenHeader } from '@/components/ScreenHeader';
 import { Card, HeaderIconButton } from '@/components/Primitives';
 import { radius } from '@/design/tokens';
 import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
+import { PRIVACY_POLICY_URL, SUPPORT_URL } from '@/lib/legalLinks';
 
 const palette = theme.colors;
 
@@ -23,7 +25,8 @@ type SettingsItem = {
   title: string;
   subtitle: string;
   icon: keyof typeof Feather.glyphMap;
-  route: string;
+  route?: string;
+  url?: string;
 };
 
 const settingsItems: SettingsItem[] = [
@@ -43,6 +46,23 @@ const settingsItems: SettingsItem[] = [
   },
 ];
 
+const infoItems: SettingsItem[] = [
+  {
+    id: 'privacy',
+    title: 'Integritetspolicy',
+    subtitle: 'Hur vi hanterar dina uppgifter',
+    icon: 'shield',
+    url: PRIVACY_POLICY_URL,
+  },
+  {
+    id: 'support',
+    title: 'Support',
+    subtitle: 'Hjälp och kontakt',
+    icon: 'help-circle',
+    url: SUPPORT_URL,
+  },
+];
+
 export default function SettingsScreen() {
   const router = useRouter();
   const handleBack = React.useCallback(() => {
@@ -50,6 +70,31 @@ export default function SettingsScreen() {
     router.replace('/profile');
   }, [router]);
   const isDesktopWeb = useIsDesktopWeb();
+
+  const renderItem = (item: SettingsItem) => (
+    <TouchableOpacity
+      key={item.id}
+      style={styles.row}
+      onPress={() => {
+        if (item.url) { void Linking.openURL(item.url); return; }
+        if (item.route) router.push(item.route as Href);
+      }}
+      activeOpacity={0.85}
+      accessibilityRole={item.url ? 'link' : 'button'}
+      accessibilityLabel={item.title}
+    >
+      <View style={styles.rowLeft}>
+        <View style={styles.iconBubble}>
+          <Feather name={item.icon} size={16} color={palette.primaryText} />
+        </View>
+        <View style={styles.rowTextBlock}>
+          <Text style={styles.rowTitle}>{item.title}</Text>
+          <Text style={styles.rowSubtitle}>{item.subtitle}</Text>
+        </View>
+      </View>
+      <Feather name={item.url ? 'external-link' : 'chevron-right'} size={16} color={palette.secondaryText} />
+    </TouchableOpacity>
+  );
 
   return (
     <LinearGradient colors={theme.gradients.background} style={styles.background}>
@@ -73,27 +118,13 @@ export default function SettingsScreen() {
             <View style={styles.sectionHeader}>
               <Text style={styles.sectionTitle}>Allmänt</Text>
             </View>
-            <View style={styles.list}>
-              {settingsItems.map((item) => (
-                <TouchableOpacity
-                  key={item.id}
-                  style={styles.row}
-                  onPress={() => router.push(item.route as Href)}
-                  activeOpacity={0.85}
-                >
-                  <View style={styles.rowLeft}>
-                    <View style={styles.iconBubble}>
-                      <Feather name={item.icon} size={16} color={palette.primaryText} />
-                    </View>
-                    <View style={styles.rowTextBlock}>
-                      <Text style={styles.rowTitle}>{item.title}</Text>
-                      <Text style={styles.rowSubtitle}>{item.subtitle}</Text>
-                    </View>
-                  </View>
-                  <Feather name="chevron-right" size={16} color={palette.secondaryText} />
-                </TouchableOpacity>
-              ))}
+            <View style={styles.list}>{settingsItems.map(renderItem)}</View>
+          </Card>
+          <Card tone="muted" style={[styles.card, styles.infoCard]}>
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitle}>Information</Text>
             </View>
+            <View style={styles.list}>{infoItems.map(renderItem)}</View>
           </Card>
         </ScrollView>
       </SafeAreaView>
@@ -130,6 +161,9 @@ const styles = StyleSheet.create({
     width: '100%',
     alignSelf: 'center',
     paddingHorizontal: 28,
+  },
+  infoCard: {
+    marginTop: 16,
   },
   card: {
     paddingHorizontal: 20,

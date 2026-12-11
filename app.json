@@ -10,11 +10,15 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.stableflow.app",
+      "buildNumber": "1",
       "infoPlist": {
         "CFBundleDisplayName": "StableFlow",
         "NSCameraUsageDescription": "Behövs för att ta bilder på hagar och stallmiljö.",
         "NSPhotoLibraryUsageDescription": "Behövs för att välja bilder till hagar.",
-        "UIBackgroundModes": ["remote-notification"]
+        "UIBackgroundModes": [
+          "remote-notification"
+        ],
+        "ITSAppUsesNonExemptEncryption": false
       }
     },
     "web": {
@@ -59,7 +63,18 @@
     },
     "android": {
       "package": "com.stableflow.app",
-      "permissions": ["RECEIVE_BOOT_COMPLETED", "VIBRATE"]
-    }
+      "versionCode": 1,
+      "permissions": [
+        "RECEIVE_BOOT_COMPLETED",
+        "VIBRATE"
+      ]
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "9b28e9a1-e09d-490b-8ca0-d25cd401a85f"
+      }
+    },
+    "owner": "svea"
   }
 }
