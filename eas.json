@@ -25,11 +25,10 @@
     "production": {
       "ios": {
         "appleId": "svea.hallinder@gmail.com",
-        "ascAppId": "",
-        "appleTeamId": ""
+        "ascAppId": "6845731199",
+        "appleTeamId": "SF538V9753"
       },
       "android": {
-        "serviceAccountKeyPath": "",
         "track": "internal"
       }
     }
