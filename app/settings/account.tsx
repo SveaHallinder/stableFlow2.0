@@ -77,19 +77,33 @@ export default function AccountSettingsScreen() {
   const canSave = Boolean(currentUser && currentUser.id === user?.id && draftUserIdRef.current === currentUser.id
     && draft.name.trim().length > 0 && isDirty && !savingProfile);
 
+  const [loggingOut, setLoggingOut] = React.useState(false);
+  const loggingOutRef = React.useRef(false);
   const handleLogout = React.useCallback(() => {
     const account = securityAccountRef.current;
-    if (!account.userId || account.userId !== user?.id) return;
+    if (loggingOutRef.current || !account.userId || account.userId !== user?.id) return;
+    loggingOutRef.current = true;
+    setLoggingOut(true);
+    const isStaleAccount = () => {
+      const currentId = securityAccountRef.current.userId;
+      // Successful sign-out clears user id; only block feedback when another account is active.
+      return Boolean(currentId && currentId !== account.userId);
+    };
     return signOut()
       .then((completed) => {
-        if (!completed || securityAccountRef.current !== account) return;
+        if (!completed || isStaleAccount()) return;
         toast.showToast('Du är utloggad.', 'success');
         router.replace('/(auth)');
       })
       .catch((error) => {
-        if (securityAccountRef.current !== account) return;
+        if (isStaleAccount()) return;
         toast.showToast(error instanceof PrimarySessionMutationUnsupportedError
           ? PRIMARY_SESSION_MUTATION_UNSUPPORTED_MESSAGE : 'Kunde inte logga ut.', 'error');
+      })
+      .finally(() => {
+        if (isStaleAccount()) return;
+        loggingOutRef.current = false;
+        setLoggingOut(false);
       });
   }, [router, signOut, toast, user?.id]);
 
@@ -111,6 +125,8 @@ export default function AccountSettingsScreen() {
     setSecurity({ userId: user?.id, newPassword: '', confirmPassword: '', newEmail: '' });
     setSavingPassword(false);
     setSavingEmail(false);
+    loggingOutRef.current = false;
+    setLoggingOut(false);
     return () => {
       if (securityAccountRef.current === account) securityAccountRef.current = { userId: undefined };
     };
@@ -663,11 +679,17 @@ export default function AccountSettingsScreen() {
               <Text style={styles.sectionTitle}>Session</Text>
             </View>
             <TouchableOpacity
-              style={styles.logoutButton}
+              style={[styles.logoutButton, loggingOut && styles.logoutButtonDisabled]}
               onPress={handleLogout}
               activeOpacity={0.85}
+              disabled={loggingOut}
+              accessibilityRole="button"
+              accessibilityLabel={loggingOut ? 'Loggar ut' : 'Logga ut'}
+              accessibilityState={{ disabled: loggingOut, busy: loggingOut }}
             >
-              <Text style={styles.logoutText}>Logga ut</Text>
+              <Text style={[styles.logoutText, loggingOut && styles.logoutTextDisabled]}>
+                {loggingOut ? 'Loggar ut...' : 'Logga ut'}
+              </Text>
             </TouchableOpacity>
             <Text style={styles.sectionHint}>Du kommer tillbaka till inloggningen.</Text>
           </Card>
@@ -869,10 +891,17 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: palette.error,
   },
+  logoutButtonDisabled: {
+    borderColor: palette.border,
+    backgroundColor: palette.border,
+  },
   logoutText: {
     fontSize: 14,
     fontWeight: '700',
     color: palette.error,
+  },
+  logoutTextDisabled: {
+    color: palette.mutedText,
   },
   dangerButton: {
     alignItems: 'center',

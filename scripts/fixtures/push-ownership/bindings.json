@@ -4,7 +4,7 @@
   "fixtureHashes": {
     "ownership-overlay.test.mjs.txt": "1d92cb310460d5d61d84926a069a32db6ed600177cde2eb45ec66fc1c3191f5b",
     "baseline-supabase.ts.txt": "eaf050a3f72a1505fbc7ad5f039a4b2f988a33833847d6273b5111fa036594af",
-    "primary-session-mutation.test.mjs.txt": "78b1dc704a9b60f1300105073ed0757ce916f951cc3b3b175335b08f580822c7"
+    "primary-session-mutation.test.mjs.txt": "8404c762a8eac3295fae9ce4c23b1af8b8125e7fcb95b64ef363aa987bfab3d4"
   },
   "sources": [
     "app/(auth)/confirm.tsx",
