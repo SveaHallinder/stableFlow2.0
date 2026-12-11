@@ -95,10 +95,14 @@ async function setup() {
 
 const loadSignOut = dependencies => loadCallback('../context/AuthContext.tsx', 'AuthProvider', 'signOut', dependencies);
 function screenFixture(signOut) {
-  const state = { messages: [], routes: [] };
-  const dependencies = { signOut, user: { id: actor }, securityAccountRef: { current: { userId: actor } },
+  const state = { messages: [], routes: [], loggingOut: false };
+  const dependencies = {
+    signOut, user: { id: actor }, securityAccountRef: { current: { userId: actor } },
+    loggingOutRef: { current: false },
+    setLoggingOut: value => { state.loggingOut = value; },
     toast: { showToast: (...args) => state.messages.push(args) }, router: { replace: route => state.routes.push(route) },
-    PrimarySessionMutationUnsupportedError: class extends Error {}, PRIMARY_SESSION_MUTATION_UNSUPPORTED_MESSAGE: 'unsupported browser' };
+    PrimarySessionMutationUnsupportedError: class extends Error {}, PRIMARY_SESSION_MUTATION_UNSUPPORTED_MESSAGE: 'unsupported browser',
+  };
   return { state, dependencies };
 }
 const loadLogout = dependencies => loadCallback('../app/settings/account.tsx', 'AccountSettingsScreen', 'handleLogout', dependencies);
@@ -275,6 +279,7 @@ test('a failed logout keeps the account screen in place and displays an error', 
   await flush();
   assert.deepEqual(fixture.state.routes, []);
   assert.deepEqual(fixture.state.messages, [['Kunde inte logga ut.', 'error']]);
+  assert.equal(fixture.state.loggingOut, false);
 });
 
 test('a confirmed logout for the displayed account returns to login with success', async () => {
@@ -283,6 +288,22 @@ test('a confirmed logout for the displayed account returns to login with success
   await flush();
   assert.deepEqual(fixture.state.routes, ['/(auth)']);
   assert.deepEqual(fixture.state.messages, [['Du är utloggad.', 'success']]);
+  assert.equal(fixture.state.loggingOut, false);
+});
+
+test('a successful logout still toasts and navigates after the session account ref clears', async () => {
+  const wait = deferred();
+  const fixture = screenFixture(async () => { await wait.promise; return true; });
+  const pending = (await loadLogout(fixture.dependencies))();
+  assert.equal(fixture.state.loggingOut, true);
+  // Mimic AuthContext clearing user id after signOut before the screen callback settles.
+  fixture.dependencies.securityAccountRef.current = { userId: undefined };
+  wait.resolve();
+  await pending;
+  await flush();
+  assert.deepEqual(fixture.state.routes, ['/(auth)']);
+  assert.deepEqual(fixture.state.messages, [['Du är utloggad.', 'success']]);
+  assert.equal(fixture.state.loggingOut, false);
 });
 
 test('a canceled logout cannot show success or navigate to login', async () => {
@@ -291,6 +312,7 @@ test('a canceled logout cannot show success or navigate to login', async () => {
   await flush();
   assert.deepEqual(fixture.state.messages, []);
   assert.deepEqual(fixture.state.routes, []);
+  assert.equal(fixture.state.loggingOut, false);
 });
 
 for (const failure of [false, true]) {

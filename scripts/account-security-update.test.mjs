@@ -108,6 +108,7 @@ async function setup() {
     savingPassword: false, savingEmail: false, security: state.security, user: session(actor).user,
     securityAccountRef: { current: { userId: actor } }, updateAccountSecurity: module.updateAccountSecurity,
     setSavingPassword: value => state.busy.push(value), setSavingEmail: value => state.busy.push(value),
+    loggingOutRef: { current: false }, setLoggingOut: () => {},
     setSecurity: update => { state.resets += 1; state.security = typeof update === 'function' ? update(state.security) : update; },
     toast: { showToast: (...args) => state.messages.push(args) },
     authRedirectUrl: path => `https://synthetic.example.test/${path}`,

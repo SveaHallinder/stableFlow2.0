@@ -13,7 +13,7 @@ const repo = fileURLToPath(new URL('..', import.meta.url));
 const fixtures = new URL('./fixtures/push-ownership/', import.meta.url);
 const digest = value => createHash('sha256').update(value).digest('hex');
 const bindingsBytes = await readFile(new URL('bindings.json', fixtures));
-assert.equal(digest(bindingsBytes), '79532f9ec0c2d673edd4effc762974d3c49f2ecb99dd3e56b104cd76e7294d3b', 'Push ownership fixture bindings changed');
+assert.equal(digest(bindingsBytes), '0c940df84cd068d178c49d189d5040f1b50eff02bd226dd3b3b2c1347f7e1328', 'Push ownership fixture bindings changed');
 const bindings = JSON.parse(bindingsBytes);
 const verified = new Map();
 for (const [name, expected] of Object.entries(bindings.fixtureHashes)) {
