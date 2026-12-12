@@ -146,7 +146,11 @@ export default function ModerationReportsScreen() {
                 ? state.users[report.reporterUserId]?.name ?? 'Okänd'
                 : 'Okänd';
               const date = new Date(report.createdAt).toLocaleDateString('sv-SE');
-              const typeLabel = report.targetType === 'post' ? 'Inlägg' : 'Kommentar';
+              const typeLabel = report.targetType === 'post'
+                ? 'Inlägg'
+                : report.targetType === 'comment'
+                  ? 'Kommentar'
+                  : 'Meddelande';
               const busy = busyId === report.id;
               return (
                 <Card key={report.id} tone="muted" style={styles.card}>

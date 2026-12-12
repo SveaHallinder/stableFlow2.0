@@ -1622,32 +1622,62 @@ create policy "messages_delete" on public.messages
     )
   );
 
--- Fas 3: content reports (UGC moderation)
+-- Fas 3: content reports (UGC moderation) + chat messages (20261212041500)
 create table if not exists public.content_reports (
   id uuid primary key default gen_random_uuid(),
   stable_id uuid references public.stables(id) on delete cascade,
   reporter_user_id uuid references public.profiles(id) on delete set null,
-  target_type text not null check (target_type in ('post', 'comment')),
+  target_type text not null check (target_type in ('post', 'comment', 'message')),
   target_id uuid not null,
+  conversation_id uuid references public.conversations(id) on delete cascade,
   reason text,
+  reason_category text check (
+    reason_category is null
+    or reason_category in ('inappropriate', 'harassment', 'spam', 'other')
+  ),
+  details text,
   created_at timestamptz default now(),
   resolved_at timestamptz,
-  resolved_by_user_id uuid references public.profiles(id) on delete set null
+  resolved_by_user_id uuid references public.profiles(id) on delete set null,
+  constraint content_reports_message_context_check check (
+    (target_type = 'message' and conversation_id is not null)
+    or (target_type in ('post', 'comment') and conversation_id is null)
+  )
 );
 alter table public.content_reports enable row level security;
+-- Temporary feed-only insert policy; message-capable policy is applied after
+-- private.can_access_chat exists (see chat message content reports section below).
 drop policy if exists "content_reports_insert" on public.content_reports;
 create policy "content_reports_insert" on public.content_reports
-  for insert with check (
-    public.is_stable_member(stable_id) and reporter_user_id = (select auth.uid())
+  for insert
+  to authenticated
+  with check (
+    reporter_user_id = (select auth.uid())
+    and target_type in ('post', 'comment')
+    and conversation_id is null
+    and public.is_stable_member(stable_id)
   );
 drop policy if exists "content_reports_select" on public.content_reports;
 create policy "content_reports_select" on public.content_reports
-  for select using (
-    reporter_user_id = (select auth.uid()) or public.can_manage_groups(stable_id)
+  for select
+  to authenticated
+  using (
+    reporter_user_id = (select auth.uid())
+    or (stable_id is not null and public.can_manage_groups(stable_id))
   );
 drop policy if exists "content_reports_update" on public.content_reports;
 create policy "content_reports_update" on public.content_reports
-  for update using (public.can_manage_groups(stable_id));
+  for update
+  to authenticated
+  using (stable_id is not null and public.can_manage_groups(stable_id))
+  with check (stable_id is not null and public.can_manage_groups(stable_id));
+drop policy if exists "content_reports_delete" on public.content_reports;
+create unique index if not exists content_reports_reporter_target_uidx
+  on public.content_reports (reporter_user_id, target_type, target_id)
+  where reporter_user_id is not null;
+create index if not exists content_reports_conversation_idx
+  on public.content_reports (conversation_id, created_at desc)
+  where conversation_id is not null;
 create index if not exists content_reports_stable_open_idx
   on public.content_reports(stable_id, created_at desc)
   where resolved_at is null;
@@ -5091,5 +5121,43 @@ exception when lock_not_available then
   raise exception using errcode='40001',message='[chat read] Chattåtkomsten ändras samtidigt. Försök igen.';
 end;
 $$;
+
+-- Chat message content reports (migration 20261212041500). Relies on private.can_access_chat.
+drop policy if exists "content_reports_insert" on public.content_reports;
+create policy "content_reports_insert" on public.content_reports
+  for insert
+  to authenticated
+  with check (
+    reporter_user_id = (select auth.uid())
+    and (
+      (
+        target_type in ('post', 'comment')
+        and conversation_id is null
+        and public.is_stable_member(stable_id)
+      )
+      or (
+        target_type = 'message'
+        and conversation_id is not null
+        and exists (
+          select 1
+          from public.messages m
+          join public.conversations c on c.id = m.conversation_id
+          where m.id = target_id
+            and m.conversation_id = conversation_id
+            and m.author_id is distinct from (select auth.uid())
+            and private.can_access_chat(m.conversation_id)
+            and (
+              stable_id is not distinct from c.stable_id
+              or (
+                c.stable_id is null
+                and stable_id is not null
+                and public.is_stable_member(stable_id)
+                and public.shares_stable_with(m.author_id)
+              )
+            )
+        )
+      )
+    )
+  );
 
 commit;

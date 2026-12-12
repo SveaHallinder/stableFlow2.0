@@ -498,15 +498,27 @@ export type PostComment = {
   createdAt: string;
 };
 
+export type ContentReportCategory = 'inappropriate' | 'harassment' | 'spam' | 'other';
+
 export type ContentReport = {
   id: string;
   stableId: string | null;
   reporterUserId: string | null;
-  targetType: 'post' | 'comment';
+  targetType: 'post' | 'comment' | 'message';
   targetId: string;
+  conversationId?: string | null;
   reason: string | null;
+  reasonCategory?: ContentReportCategory | null;
+  details?: string | null;
   createdAt: string;
   resolvedAt: string | null;
+};
+
+export type ReportMessageInput = {
+  conversationId: string;
+  messageId: string;
+  category: ContentReportCategory;
+  details?: string;
 };
 
 export type CreatePostInput = {
@@ -1303,6 +1315,7 @@ type AppDataContextValue = {
     deletePost: (postId: string) => Promise<ActionResult>;
     reportPost: (postId: string, reason?: string) => Promise<ActionResult>;
     reportComment: (postId: string, commentId: string, reason?: string) => Promise<ActionResult>;
+    reportMessage: (input: ReportMessageInput) => Promise<ActionResult>;
     fetchContentReports: (includeResolved?: boolean) => Promise<ActionResult<ContentReport[]>>;
     resolveContentReport: (reportId: string) => Promise<ActionResult>;
     blockUser: (targetUserId: string) => Promise<ActionResult>;
@@ -8909,6 +8922,66 @@ export function AppDataProvider({ children }: PropsWithChildren) {
     [],
   );
 
+  const reportMessage = React.useCallback(
+    async (input: ReportMessageInput): Promise<ActionResult> => {
+      const current = stateRef.current;
+      const userId = current.currentUserId;
+      if (!userId || userId !== current.sessionUserId) {
+        return { success: false, reason: 'Ingen aktiv användare.' };
+      }
+      const conversationId = input.conversationId?.trim();
+      const messageId = input.messageId?.trim();
+      if (!conversationId || !messageId) {
+        return { success: false, reason: 'Meddelandet kunde inte hittas.' };
+      }
+      const preview = current.messages.find((entry) => entry.id === conversationId);
+      if (!preview) {
+        return { success: false, reason: 'Konversationen kunde inte hittas.' };
+      }
+      const message = (current.conversations[conversationId] ?? []).find((entry) => entry.id === messageId);
+      if (!message) {
+        return { success: false, reason: 'Meddelandet kunde inte hittas.' };
+      }
+      if (message.authorId === userId) {
+        return { success: false, reason: 'Du kan inte rapportera ditt eget meddelande.' };
+      }
+      const category = input.category;
+      if (!['inappropriate', 'harassment', 'spam', 'other'].includes(category)) {
+        return { success: false, reason: 'Välj en giltig anledning.' };
+      }
+      const categoryLabels: Record<ContentReportCategory, string> = {
+        inappropriate: 'Olämpligt innehåll',
+        harassment: 'Trakasserier',
+        spam: 'Spam',
+        other: 'Annat',
+      };
+      const details = input.details?.trim() ? input.details.trim().slice(0, 400) : null;
+      const reason = details ? `${categoryLabels[category]} — ${details}` : categoryLabels[category];
+      const stableId = preview.stableId ?? current.currentStableId ?? null;
+      if (isQaDemoMode) return { success: true };
+      const { error } = await supabase.from('content_reports').insert({
+        id: generateId(),
+        stable_id: stableId,
+        reporter_user_id: userId,
+        target_type: 'message',
+        target_id: messageId,
+        conversation_id: conversationId,
+        reason,
+        reason_category: category,
+        details,
+      });
+      if (error) {
+        if (error.code === '23505') {
+          return { success: false, reason: 'Du har redan rapporterat det här meddelandet.' };
+        }
+        reportPersistErrorRef.current('Kunde inte skicka rapport', error);
+        return { success: false, reason: 'Kunde inte skicka rapporten. Kontrollera nätverket och försök igen.' };
+      }
+      return { success: true };
+    },
+    [],
+  );
+
   const fetchContentReports = React.useCallback(
     async (includeResolved = false): Promise<ActionResult<ContentReport[]>> => {
       const current = stateRef.current;
@@ -8919,7 +8992,7 @@ export function AppDataProvider({ children }: PropsWithChildren) {
       if (isQaDemoMode) return { success: true, data: [] };
       let query = supabase
         .from('content_reports')
-        .select('id, stable_id, reporter_user_id, target_type, target_id, reason, created_at, resolved_at')
+        .select('id, stable_id, reporter_user_id, target_type, target_id, conversation_id, reason, reason_category, details, created_at, resolved_at')
         .eq('stable_id', stableId)
         .order('created_at', { ascending: false });
       if (!includeResolved) {
@@ -8935,7 +9008,10 @@ export function AppDataProvider({ children }: PropsWithChildren) {
         reporterUserId: row.reporter_user_id ?? null,
         targetType: row.target_type,
         targetId: row.target_id,
+        conversationId: row.conversation_id ?? null,
         reason: row.reason ?? null,
+        reasonCategory: row.reason_category ?? null,
+        details: row.details ?? null,
         createdAt: row.created_at,
         resolvedAt: row.resolved_at ?? null,
       }));
@@ -10015,6 +10091,7 @@ export function AppDataProvider({ children }: PropsWithChildren) {
         deletePost,
         reportPost,
         reportComment,
+        reportMessage,
         fetchContentReports,
         resolveContentReport,
         blockUser,
@@ -10102,6 +10179,7 @@ export function AppDataProvider({ children }: PropsWithChildren) {
       deletePost,
       reportPost,
       reportComment,
+      reportMessage,
       fetchContentReports,
       resolveContentReport,
       blockUser,

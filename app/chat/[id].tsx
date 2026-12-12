@@ -30,6 +30,9 @@ import { generateId } from '@/lib/ids';
 import { chatUnreadIds, scrollReadViewport, visibleMessageIds } from '@/lib/chatReadReceipts';
 import { useAuth } from '@/context/AuthContext';
 import { MemberGroupModal } from '@/components/MemberGroupModal';
+import { ReportMessageModal } from '@/components/ReportMessageModal';
+import type { ContentReportCategory } from '@/context/AppDataContext';
+import { confirmAction } from '@/lib/confirm';
 
 const palette = theme.colors;
 
@@ -38,7 +41,7 @@ export default function ChatScreen() {
   const { state, actions, hydrating } = useAppData();
   const { user } = useAuth();
   const focused = useIsFocused();
-  const { markConversationRead, sendConversationMessage } = actions;
+  const { markConversationRead, sendConversationMessage, reportMessage } = actions;
   const { id: rawId, name } = useLocalSearchParams<{ id?: string; name?: string }>();
   const conversationId = Array.isArray(rawId) ? rawId[0] : rawId ?? '';
   const isDesktopWeb = useIsDesktopWeb();
@@ -99,6 +102,10 @@ export default function ChatScreen() {
   }, []);
   const toast = useToast();
   const scrollViewRef = React.useRef<ScrollView>(null);
+  const [reportTarget, setReportTarget] = React.useState<{ messageId: string; authorId: string } | null>(null);
+  const [reportSubmitting, setReportSubmitting] = React.useState(false);
+  const [reportError, setReportError] = React.useState<string | null>(null);
+  const reportBusyRef = React.useRef(false);
 
   const [foreground, setForeground] = React.useState(() =>
     (!AppState.currentState || AppState.currentState === 'active')
@@ -272,6 +279,48 @@ export default function ChatScreen() {
     return () => clearTimeout(timer);
   }, [messages.length]);
 
+  const openReportMessage = React.useCallback(async (messageId: string, authorId: string) => {
+    if (!messageId || !authorId || authorId === state.currentUserId || reportBusyRef.current) return;
+    const confirmed = await confirmAction({
+      title: 'Rapportera meddelande?',
+      message: 'Välj sedan en anledning. Stallansvariga får rapporten för granskning.',
+      confirmLabel: 'Fortsätt',
+      destructive: true,
+    });
+    if (!confirmed) return;
+    setReportError(null);
+    setReportTarget({ messageId, authorId });
+  }, [state.currentUserId]);
+
+  const handleSubmitReport = React.useCallback(async (input: { category: ContentReportCategory; details?: string }) => {
+    if (!reportTarget || !conversationId || reportBusyRef.current) return;
+    if (reportTarget.authorId === state.currentUserId) {
+      setReportError('Du kan inte rapportera ditt eget meddelande.');
+      return;
+    }
+    reportBusyRef.current = true;
+    setReportSubmitting(true);
+    setReportError(null);
+    try {
+      const result = await reportMessage({
+        conversationId,
+        messageId: reportTarget.messageId,
+        category: input.category,
+        details: input.details,
+      });
+      if (result.success) {
+        setReportTarget(null);
+        toast.showToast('Tack, rapporten har skickats.', 'success');
+      } else {
+        setReportError(result.reason);
+        toast.showToast(result.reason, 'error');
+      }
+    } finally {
+      reportBusyRef.current = false;
+      setReportSubmitting(false);
+    }
+  }, [conversationId, reportMessage, reportTarget, state.currentUserId, toast]);
+
   const handleSend = async () => {
     const trimmed = composerText.trim();
     if (sendScopeRef.current.epoch !== sendEpoch || !conversationId || !trimmed || sendingRef.current) {
@@ -382,6 +431,19 @@ export default function ChatScreen() {
               </View>
             </ScreenHeader>
             {groupInfoOpen && isCustomGroup ? <MemberGroupModal key={`${state.currentUserId}:${conversationId}`} conversationId={conversationId} onClose={() => setGroupInfoOpen(false)} onLeft={() => setGroupInfoOpen(false)} onLeaveGroup={handleLeaveGroup} /> : null}
+            {reportTarget ? (
+              <ReportMessageModal
+                visible
+                submitting={reportSubmitting}
+                error={reportError}
+                onClose={() => {
+                  if (reportSubmitting) return;
+                  setReportTarget(null);
+                  setReportError(null);
+                }}
+                onSubmit={handleSubmitReport}
+              />
+            ) : null}
 
             <ScrollView
               key={`${user?.id ?? ''}:${state.sessionUserId ?? ''}:${conversationId}`}
@@ -435,9 +497,31 @@ export default function ChatScreen() {
                           isMe && styles.messageBubbleMe,
                         ]}
                       >
-                        <Text style={[styles.messageText, isMe && styles.messageTextMe]}>
-                          {message.text}
-                        </Text>
+                        <TouchableOpacity
+                          activeOpacity={isMe ? 1 : 0.85}
+                          disabled={isMe}
+                          delayLongPress={350}
+                          onLongPress={isMe ? undefined : () => { void openReportMessage(message.id, message.authorId); }}
+                          accessibilityRole={isMe ? undefined : 'button'}
+                          accessibilityLabel={isMe ? undefined : 'Rapportera meddelande'}
+                          accessibilityHint={isMe ? undefined : 'Tryck länge för att rapportera meddelandet'}
+                        >
+                          <Text style={[styles.messageText, isMe && styles.messageTextMe]}>
+                            {message.text}
+                          </Text>
+                        </TouchableOpacity>
+                        {!isMe ? (
+                          <TouchableOpacity
+                            style={styles.reportButton}
+                            onPress={() => { void openReportMessage(message.id, message.authorId); }}
+                            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                            accessibilityRole="button"
+                            accessibilityLabel="Rapportera meddelande"
+                            activeOpacity={0.85}
+                          >
+                            <Ionicons name="flag-outline" size={14} color={palette.secondaryText} />
+                          </TouchableOpacity>
+                        ) : null}
                       </View>
                     </View>
 
@@ -637,6 +721,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 15,
     paddingVertical: 10,
     backgroundColor: palette.surfaceMuted,
+    gap: 6,
   },
   messageBubbleDesktop: {
     maxWidth: '60%',
@@ -654,6 +739,10 @@ const styles = StyleSheet.create({
   },
   messageTextMe: {
     color: palette.primaryText,
+  },
+  reportButton: {
+    alignSelf: 'flex-start',
+    paddingTop: 2,
   },
   statusText: {
     marginTop: 6,
