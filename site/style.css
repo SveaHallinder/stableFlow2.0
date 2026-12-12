@@ -17,5 +17,16 @@ table{border-collapse:collapse;width:100%;font-size:15px;margin:10px 0}
 th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top;background:#fff}
 th{background:#eef3fb}
 .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:14px 0}
+.cta{display:flex;flex-wrap:wrap;gap:12px;margin:22px 0 8px}
+.appstore{display:inline-flex;align-items:center;gap:10px;padding:10px 16px 10px 14px;border-radius:10px;background:#111827;color:#fff;text-decoration:none;line-height:1.15;box-shadow:0 1px 2px rgba(22,32,46,.08);transition:background .15s ease,transform .15s ease}
+.appstore:hover{background:#0b1220;color:#fff;transform:translateY(-1px)}
+.appstore:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+.appstore svg{flex:0 0 auto;display:block}
+.appstore-copy{display:flex;flex-direction:column;gap:1px}
+.appstore-eyebrow{font-size:11px;font-weight:500;letter-spacing:.01em;opacity:.88}
+.appstore-title{font-size:17px;font-weight:600;letter-spacing:-.01em}
+.footer-links{display:flex;flex-wrap:wrap;gap:8px 14px;margin:0 0 8px}
+.footer-links a{color:var(--muted);text-decoration:none}
+.footer-links a:hover{color:var(--blue)}
 footer{max-width:760px;margin:0 auto;padding:0 20px 40px;color:var(--muted);font-size:14px}
-@media(max-width:520px){h1{font-size:24px}th,td{padding:6px 7px;font-size:14px}}
+@media(max-width:520px){h1{font-size:24px}th,td{padding:6px 7px;font-size:14px}.appstore{width:100%;justify-content:center}}
