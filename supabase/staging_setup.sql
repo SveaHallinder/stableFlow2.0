@@ -12,6 +12,7 @@
 -- 9. supabase/migrations/20260613_fas2_invite_delivery.sql
 -- 10. supabase/migrations/20260613_fas0b_post_moderation.sql
 -- 11. supabase/migrations/20260613_fas3_content_reports.sql
+-- 12. supabase/migrations/20261212041500_chat_message_content_reports.sql (före v1.0.1)
 
 create extension if not exists "pgcrypto";
 create extension if not exists pg_net with schema net;
