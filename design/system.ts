@@ -1,44 +1,49 @@
-import { color, radius, shadow, space } from './tokens';
+import { color, radius, shadow, space, typeScale } from './tokens';
 
 export const systemPalette = {
   background: color.bg,
-  backgroundAlt: '#FFFFFF',
-  surface: '#FFFFFF',
-  surfaceAlt: '#F5F5F5',
-  surfaceTint: '#F5F5F5',
-  surfaceGlass: '#FAFAFA',
-  primary: color.tint,
-  accent: color.tint,
+  backgroundAlt: '#F5F7FA',
+  surface: color.card,
+  surfaceAlt: color.cardGlass,
+  surfaceTint: '#E8EDF3',
+  surfaceGlass: '#F0F3F7',
+  /** Accessible accent — safe for text and filled surfaces with inverse text */
+  primary: color.accent,
+  accent: color.accent,
+  /** Bright brand tone for icons/fills where contrast is carried by the fill */
+  accentBright: color.tint,
   warning: '#9A631A',
   error: '#BE4444',
   success: '#28724B',
-  info: '#2196F3',
+  info: color.accent,
   badge: color.tint,
   textPrimary: color.text,
-  textSecondary: '#666666',
+  textSecondary: '#5C6670',
   textMuted: color.textMuted,
-  textDisabled: '#999999',
+  textDisabled: '#8A93A0',
   textInverse: '#FFFFFF',
   icon: color.text,
   border: color.divider,
-  borderMuted: '#F5F5F5',
-  overlay: 'rgba(0, 0, 0, 0.28)',
+  borderMuted: '#E8EDF3',
+  overlay: 'rgba(15, 22, 38, 0.28)',
 };
 
 export const systemStatus = {
   feeding: '#A65E34',
-  cleaning: '#0099FF',
+  cleaning: color.accent,
   riderAway: '#9A631A',
-  farrierAway: '#FFAB00',
+  /** Accessible amber for text/labels; pair with an icon in UI */
+  farrierAway: '#A66A00',
+  farrierAwayBright: '#FFAB00',
   vetAway: '#287C79',
-  evening: '#7432FF',
+  evening: '#5B2FCC',
   neutral: '#28724B',
 };
 
 export const systemGradients = {
-  background: [color.bg, color.bg] as const,
-  action: ['#FFFFFF', '#FFFFFF'] as const,
-  weather: ['#FFFFFF', '#FFFFFF'] as const,
+  background: [color.bg, '#F5F7FA'] as const,
+  action: [color.card, color.cardGlass] as const,
+  weather: [color.card, '#EEF2F7'] as const,
 };
 
 export const systemFonts = {
@@ -51,53 +56,82 @@ export const systemFonts = {
 export const systemTypography = {
   headingXL: {
     fontFamily: systemFonts.medium,
-    fontSize: 24,
+    fontSize: typeScale.xl,
     fontWeight: '500' as const,
     lineHeight: 30,
     color: systemPalette.textPrimary,
   },
   headingLg: {
     fontFamily: systemFonts.medium,
-    fontSize: 20,
+    fontSize: typeScale.lg,
     fontWeight: '500' as const,
     lineHeight: 26,
     color: systemPalette.textPrimary,
   },
   headingMd: {
-    fontFamily: systemFonts.regular,
-    fontSize: 17,
-    fontWeight: '400' as const,
+    fontFamily: systemFonts.semibold,
+    fontSize: typeScale.md,
+    fontWeight: '600' as const,
     lineHeight: 22,
+    color: systemPalette.textPrimary,
+  },
+  /** Shared section title (replaces divergent sectionTitle / workspaceSectionTitle) */
+  sectionTitle: {
+    fontFamily: systemFonts.semibold,
+    fontSize: typeScale.md,
+    fontWeight: '600' as const,
+    lineHeight: 22,
+    letterSpacing: -0.2,
     color: systemPalette.textPrimary,
   },
   title: {
     fontFamily: systemFonts.medium,
-    fontSize: 16,
+    fontSize: typeScale.md,
     fontWeight: '600' as const,
     lineHeight: 22,
     color: systemPalette.textPrimary,
   },
   body: {
     fontFamily: systemFonts.regular,
-    fontSize: 15,
+    fontSize: typeScale.md,
     fontWeight: '400' as const,
     lineHeight: 24,
     color: systemPalette.textSecondary,
   },
+  bodySm: {
+    fontFamily: systemFonts.regular,
+    fontSize: typeScale.sm,
+    fontWeight: '400' as const,
+    lineHeight: 20,
+    color: systemPalette.textSecondary,
+  },
   caption: {
     fontFamily: systemFonts.regular,
-    fontSize: 12,
+    fontSize: typeScale.xs,
     fontWeight: '400' as const,
     lineHeight: 17,
     color: systemPalette.textMuted,
   },
   label: {
     fontFamily: systemFonts.medium,
-    fontSize: 11,
+    fontSize: typeScale.xs,
     fontWeight: '600' as const,
     letterSpacing: 0.4,
     textTransform: 'uppercase' as const,
     color: systemPalette.textSecondary,
+  },
+  hero: {
+    fontFamily: systemFonts.semibold,
+    fontSize: typeScale.hero,
+    fontWeight: '600' as const,
+    lineHeight: 38,
+    color: systemPalette.textPrimary,
+  },
+  tabLabel: {
+    fontFamily: systemFonts.regular,
+    fontSize: typeScale.xs,
+    fontWeight: '400' as const,
+    lineHeight: 16,
   },
 };
 
@@ -109,19 +143,20 @@ export const systemShadows = {
 
 export const systemSpacing = space;
 export const systemRadius = radius;
+export const systemTypeScale = typeScale;
 
 export const quickActionVariants = {
   primary: {
-    gradient: ['#FFFFFF', '#FFFFFF'] as [string, string],
-    icon: color.tint,
-    accentBorder: '#EAEAEA',
-    shadow: 'rgba(0, 153, 255, 0.04)',
+    gradient: [color.card, color.card] as [string, string],
+    icon: color.accent,
+    accentBorder: color.divider,
+    shadow: 'rgba(0, 102, 184, 0.06)',
   },
   accent: {
-    gradient: ['#F5F5F5', '#F5F5F5'] as [string, string],
-    icon: color.tint,
-    accentBorder: '#F0F0F0',
-    shadow: 'rgba(0, 0, 0, 0.04)',
+    gradient: [color.cardGlass, color.cardGlass] as [string, string],
+    icon: color.accent,
+    accentBorder: '#E0E5EC',
+    shadow: 'rgba(15, 22, 38, 0.04)',
   },
   warning: {
     gradient: ['#FAF2E5', '#FAF2E5'] as [string, string],
@@ -132,8 +167,8 @@ export const quickActionVariants = {
 };
 
 export const surfacePresets = {
-  hero: '#F5F5F5',
-  section: '#FAFAFA',
+  hero: color.cardGlass,
+  section: systemPalette.surfaceGlass,
   card: systemPalette.surface,
   subtle: systemPalette.surfaceAlt,
 };

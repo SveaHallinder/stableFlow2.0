@@ -4,7 +4,7 @@ import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import { Card, HeaderIconButton } from '@/components/Primitives';
+import { Card, HeaderIconButton, Button, Chip } from '@/components/Primitives';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { DataSyncStatus } from '@/components/DataSyncStatus';
 import { StableSwitcher } from '@/components/StableSwitcher';
@@ -25,6 +25,7 @@ import { deriveFeedFocus } from '@/lib/today';
 import { getHorseAge } from '@/lib/horseAge';
 import { getHorsePaddocks, hasUnconfirmedPaddockLinks } from '@/lib/paddockLinks';
 import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
+import { useBottomInset } from '@/hooks/useBottomInset';
 import HorseIcon from '@/assets/images/figma/profile-horse.svg';
 
 const palette = theme.colors;
@@ -54,6 +55,7 @@ export default function HorsesScreen() {
   const router = useRouter();
   const { state, derived } = useAppData();
   const isDesktopWeb = useIsDesktopWeb();
+  const bottomInset = useBottomInset();
   const todayIso = toISODate(new Date());
   const [filter, setFilter] = React.useState<HorseListFilter>('all');
   const [search, setSearch] = React.useState('');
@@ -111,10 +113,7 @@ export default function HorsesScreen() {
         {!isDesktopWeb ? <StableSwitcher showAccess /> : null}
         <ScrollView
           style={styles.scroll}
-          contentContainerStyle={[
-            styles.scrollContent,
-            isDesktopWeb && styles.scrollContentDesktop,
-          ]}
+          contentContainerStyle={[styles.scrollContent, isDesktopWeb && styles.scrollContentDesktop, { paddingBottom: bottomInset }]}
           showsVerticalScrollIndicator={false}
         >
           <DataSyncStatus />
@@ -145,15 +144,15 @@ export default function HorsesScreen() {
               ) : null}
             </View>
             {canEditHorses ? (
-              <TouchableOpacity
-                accessibilityRole="button"
+              <Button
                 accessibilityLabel="Hantera hästar"
-                style={[styles.manageButton, stableHorses.length > 0 && styles.manageButtonPrimary]}
+                variant={stableHorses.length > 0 ? 'primary' : 'secondary'}
                 onPress={() => router.push('/stables?section=horses')}
+                style={styles.manageButton}
               >
                 <Ionicons name="create-outline" size={16} color={palette.primaryText} />
                 <Text style={[styles.secondaryButtonText, stableHorses.length > 0 && styles.primaryButtonText]}>Hantera hästar</Text>
-              </TouchableOpacity>
+              </Button>
             ) : null}
             {!canEditHorses ? (
               <View style={styles.notice}>
@@ -189,19 +188,13 @@ export default function HorsesScreen() {
               {filterOptions.map((option) => {
                 const active = option.id === filter;
                 return (
-                  <TouchableOpacity
+                  <Chip
                     key={option.id}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: active }}
+                    label={option.label}
+                    active={active}
                     {...(Platform.OS === 'web' ? { 'aria-pressed': active } : {})}
-                    style={[styles.filterChip, active && styles.filterChipActive]}
                     onPress={() => setFilter(option.id)}
-                    activeOpacity={0.85}
-                  >
-                    <Text style={[styles.filterChipText, active && styles.filterChipTextActive]}>
-                      {option.label}
-                    </Text>
-                  </TouchableOpacity>
+                  />
                 );
               })}
             </View>
@@ -295,10 +288,10 @@ export default function HorsesScreen() {
                   <Text style={styles.secondaryButtonText}>Visa alla hästar</Text>
                 </TouchableOpacity>
               ) : canEditHorses ? (
-                <TouchableOpacity accessibilityRole="button" accessibilityLabel="Lägg till häst" style={[styles.primaryButton, styles.emptyAction]} onPress={() => router.push('/stables?section=horses')}>
+                <Button accessibilityLabel="Lägg till häst" style={[styles.primaryButton, styles.emptyAction]} onPress={() => router.push('/stables?section=horses')}>
                   <Ionicons name="add" size={16} color={palette.primaryText} />
                   <Text style={styles.primaryButtonText}>Lägg till häst</Text>
-                </TouchableOpacity>
+                </Button>
               ) : null}
             </Card>
           )}
@@ -333,9 +326,9 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: 21,
+    paddingHorizontal: 16,
     paddingTop: 24,
-    paddingBottom: 120,
+    paddingBottom: 0,
     gap: 20,
   },
   scrollContentDesktop: {
@@ -437,7 +430,7 @@ const styles = StyleSheet.create({
   },
   filterChip: {
     flex: 1,
-    minHeight: 44,
+    minHeight: 48,
     justifyContent: 'center',
     paddingHorizontal: 14,
     paddingVertical: 8,
@@ -559,7 +552,7 @@ const styles = StyleSheet.create({
   },
   manageButton: {
     alignSelf: 'flex-start',
-    minHeight: 44,
+    minHeight: 48,
     paddingHorizontal: 14,
     borderRadius: radius.full,
     flexDirection: 'row',
@@ -607,7 +600,7 @@ const styles = StyleSheet.create({
   },
   primaryButton: {
     flex: 1,
-    minHeight: 44,
+    minHeight: 48,
     borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',

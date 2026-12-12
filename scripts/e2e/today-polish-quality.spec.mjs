@@ -149,7 +149,7 @@ for (const width of [320, 390]) {
     const controls = choices.map(label => dialog.getByText(label, { exact: true }).locator('..'));
     for (let index = 0; index < choices.length; index++) {
       await controls[index].click();
-      await expect(dialog.getByText(choices[index], { exact: true })).toHaveCSS('color', 'rgb(0, 153, 255)');
+      await expect(dialog.getByText(choices[index], { exact: true })).toHaveCSS('color', 'rgb(0, 102, 184)');
       for (let option = 0; option < choices.length; option++) {
         expect.soft(await controls[option].getAttribute('role')).toBe('button');
         expect.soft(await controls[option].getAttribute('aria-pressed')).toBe(String(option === index));
@@ -159,7 +159,7 @@ for (const width of [320, 390]) {
         background: getComputedStyle(element).backgroundColor,
         border: getComputedStyle(element).borderColor,
       }));
-      expect.soft(selectedColors).toEqual({ background: 'rgb(245, 245, 245)', border: 'rgb(0, 153, 255)' });
+      expect.soft(selectedColors).toEqual({ background: 'rgb(232, 237, 243)', border: 'rgb(0, 102, 184)' });
       await saveUiReceipt(page, testInfo, `event-${choices[index].toLowerCase()}`, controls);
     }
     const submit = dialog.getByText('Skicka', { exact: true }).locator('..');

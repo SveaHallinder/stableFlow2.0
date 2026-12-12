@@ -7,7 +7,9 @@ import {
   systemRadius,
   systemShadows,
   systemFonts,
+  systemTypeScale,
 } from '../design/system';
+import { color } from '../design/tokens';
 
 export const theme = {
   colors: {
@@ -23,7 +25,8 @@ export const theme = {
     disabledText: systemPalette.textDisabled,
     inverseText: systemPalette.textInverse,
     accent: systemPalette.accent,
-    accentSoft: '#F5F5F5',
+    accentBright: systemPalette.accentBright,
+    accentSoft: systemPalette.surfaceTint,
     primary: systemPalette.primary,
     info: systemPalette.info,
     warning: systemPalette.warning,
@@ -32,7 +35,7 @@ export const theme = {
     badge: systemPalette.badge,
     border: systemPalette.border,
     borderMuted: systemPalette.borderMuted,
-    divider: systemPalette.borderMuted,
+    divider: systemPalette.border,
     overlay: systemPalette.overlay,
     icon: systemPalette.icon,
   },
@@ -40,9 +43,9 @@ export const theme = {
     ...systemStatus,
   },
   tints: {
-    accent: '#F5F5F5',
-    primary: '#F5F5F5',
-    info: '#F5F5F5',
+    accent: systemPalette.surfaceTint,
+    primary: systemPalette.surfaceTint,
+    info: '#E8F1FA',
     warning: '#FAF2E5',
     error: '#FBEDED',
     success: '#EDF5EE',
@@ -54,6 +57,7 @@ export const theme = {
   },
   spacing: systemSpacing,
   typography: systemTypography,
+  typeScale: systemTypeScale,
   fonts: systemFonts,
   radii: systemRadius,
   borderRadius: systemRadius,
@@ -61,5 +65,9 @@ export const theme = {
     cardSoft: systemShadows.cardSoft,
     card: systemShadows.card,
     cardStrong: systemShadows.cardStrong,
+  },
+  brand: {
+    tint: color.tint,
+    accent: color.accent,
   },
 };

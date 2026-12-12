@@ -18,7 +18,7 @@ import { Feather, Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { theme } from '@/components/theme';
-import { Card, Pill } from '@/components/Primitives';
+import { Card, Pill, Button } from '@/components/Primitives';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { DataSyncStatus } from '@/components/DataSyncStatus';
 import { StableSwitcher } from '@/components/StableSwitcher';
@@ -56,6 +56,7 @@ import { RecurringSeriesModal } from '@/components/RecurringSeriesModal';
 import { isValidTime } from '@/lib/dateValidation';
 import { useToast } from '@/components/ToastProvider';
 import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
+import { useBottomInset } from '@/hooks/useBottomInset';
 import { DateTimeField } from '@/components/DateTimeField';
 import { useAuth } from '@/context/AuthContext';
 import FeedingWarning from '@/assets/images/figma/feeding-warning.svg';
@@ -306,6 +307,7 @@ export default function CalendarScreen() {
     returnTo?: string | string[];
   }>();
   const isDesktopWeb = useIsDesktopWeb();
+  const bottomInset = useBottomInset();
   const { permissions } = derived;
   const canManageOnboarding = permissions.canManageOnboarding;
   const canManageAssignments = permissions.canManageAssignments;
@@ -1472,7 +1474,7 @@ export default function CalendarScreen() {
         ) : null}
         <ScrollView
           style={styles.scroll}
-          contentContainerStyle={[styles.content, isDesktopWeb && styles.contentDesktop]}
+          contentContainerStyle={[styles.content, isDesktopWeb && styles.contentDesktop, { paddingBottom: bottomInset }]}
           showsVerticalScrollIndicator={false}
         >
           <DataSyncStatus />
@@ -1859,10 +1861,7 @@ export default function CalendarScreen() {
               <View style={styles.sectionHeaderRow}>
                 <Text style={styles.sectionTitle}>Ridlogg</Text>
                 {canManageRideLogs ? (
-                  <TouchableOpacity style={styles.sectionActionButton} onPress={openRideLogModal}>
-                    <Feather name="plus" size={14} color={palette.primaryText} />
-                    <Text style={styles.sectionActionText}>Registrera</Text>
-                  </TouchableOpacity>
+                  <Button variant="text" onPress={openRideLogModal} style={styles.sectionActionButton}><Feather name="plus" size={14} color={palette.primaryText} /><Text style={styles.sectionActionText}>Registrera</Text></Button>
                 ) : null}
               </View>
               {activeRideTypes.length === 0 ? (
@@ -2067,10 +2066,7 @@ export default function CalendarScreen() {
               <View style={styles.sectionHeaderRow}>
                 <Text style={styles.sectionTitle}>Ridhus-bokningar</Text>
                 {canManageArenaBookings ? (
-                  <TouchableOpacity style={styles.sectionActionButton} onPress={openArenaModal}>
-                    <Feather name="plus" size={14} color={palette.primaryText} />
-                    <Text style={styles.sectionActionText}>Ny bokning</Text>
-                  </TouchableOpacity>
+                  <Button variant="text" onPress={openArenaModal} style={styles.sectionActionButton}><Feather name="plus" size={14} color={palette.primaryText} /><Text style={styles.sectionActionText}>Ny bokning</Text></Button>
                 ) : null}
               </View>
               {arenaBookingsByDate.length > 0 ? (
@@ -2134,10 +2130,7 @@ export default function CalendarScreen() {
               <View style={styles.sectionHeaderRow}>
                 <Text style={styles.sectionTitle}>Ridhusstatus</Text>
                 {canManageArenaStatus ? (
-                  <TouchableOpacity style={styles.sectionActionButton} onPress={() => openArenaStatusModal('Harvat')}>
-                    <Feather name="plus" size={14} color={palette.primaryText} />
-                    <Text style={styles.sectionActionText}>Markera</Text>
-                  </TouchableOpacity>
+                  <Button variant="text" onPress={() => openArenaStatusModal('Harvat')} style={styles.sectionActionButton}><Feather name="plus" size={14} color={palette.primaryText} /><Text style={styles.sectionActionText}>Markera</Text></Button>
                 ) : null}
               </View>
               {latestArenaStatus ? (
@@ -2219,10 +2212,7 @@ export default function CalendarScreen() {
               <View style={styles.sectionHeaderRow}>
                 <Text style={styles.sectionTitle}>Dagshändelser</Text>
                 {canManageDayEvents ? (
-                  <TouchableOpacity style={styles.sectionActionButton} onPress={openDayEventModal}>
-                    <Feather name="plus" size={14} color={palette.primaryText} />
-                    <Text style={styles.sectionActionText}>Lägg till</Text>
-                  </TouchableOpacity>
+                  <Button variant="text" onPress={openDayEventModal} style={styles.sectionActionButton}><Feather name="plus" size={14} color={palette.primaryText} /><Text style={styles.sectionActionText}>Lägg till</Text></Button>
                 ) : null}
               </View>
               {sortedDayEvents.length > 0 ? (
@@ -3767,8 +3757,8 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
-    paddingHorizontal: 20,
-    paddingBottom: 120,
+    paddingHorizontal: 16,
+    paddingBottom: 0,
     gap: 20,
     paddingTop: 10,
   },
@@ -4578,12 +4568,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 12,
   },
-  sectionTitle: {
-    fontFamily: theme.fonts.regular,
-    fontSize: 17,
-    fontWeight: '400',
-    color: palette.primaryText,
-  },
+  sectionTitle: { fontFamily: theme.fonts.semibold, fontSize: 16, lineHeight: 22, letterSpacing: -0.2, color: palette.primaryText, fontWeight: '600' },
   sectionMeta: {
     fontFamily: theme.fonts.regular,
     fontSize: 12,
@@ -4595,7 +4580,7 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingHorizontal: 14,
     paddingVertical: 8,
-    minHeight: 44,
+    minHeight: 48,
     borderRadius: 33,
     backgroundColor: palette.surface,
     borderWidth: 1,

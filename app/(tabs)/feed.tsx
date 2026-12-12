@@ -12,18 +12,19 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Asset } from 'expo-asset';
 import * as ImagePicker from 'expo-image-picker';
 import { PostCard, PostData } from '@/components/Post';
 import { theme } from '@/components/theme';
 import { ScreenHeader } from '@/components/ScreenHeader';
-import { Card, Pill } from '@/components/Primitives';
+import { Card, Pill, Button } from '@/components/Primitives';
 import { Avatar } from '@/components/Avatar';
 import { StableSwitcher } from '@/components/StableSwitcher';
 import { space } from '@/design/tokens';
 import { useIsDesktopWeb, webStickyStyle } from '@/hooks/useIsDesktopWeb';
+import { useBottomInset } from '@/hooks/useBottomInset';
 import { useAppData } from '@/context/AppDataContext';
 import { useToast } from '@/components/ToastProvider';
 import { confirmAction } from '@/lib/confirm';
@@ -46,7 +47,7 @@ const IMAGE_ASPECT: [number, number] = [1, 1];
 export default function FeedScreen() {
   const isDesktopWeb = useIsDesktopWeb();
   const stickyPanelStyle = isDesktopWeb ? webStickyStyle : undefined;
-  const insets = useSafeAreaInsets();
+  const contentPaddingBottom = useBottomInset();
   const toast = useToast();
   const scrollRef = React.useRef<ScrollView>(null);
   const composerInputRef = React.useRef<TextInput>(null);
@@ -844,17 +845,14 @@ export default function FeedScreen() {
       {publishError ? <Text accessibilityRole="alert" style={{ color: palette.error }}>{publishError}</Text> : null}
       <View style={styles.composerFooter}>
         <Text style={styles.composerHint}>Synlig för valda grupper</Text>
-        <TouchableOpacity
-          style={[styles.publishButton, !canPublish && styles.publishButtonDisabled]}
-          onPress={handlePublish}
-          activeOpacity={0.85}
+        <Button
+          label={publishing ? 'Publicerar…' : 'Publicera'}
+          loading={publishing}
           disabled={!canPublish}
-          accessibilityRole="button"
+          onPress={handlePublish}
           accessibilityLabel="Publicera inlägg"
-          accessibilityState={{ disabled: !canPublish }}
-        >
-          <Text style={styles.publishButtonText}>{publishing ? 'Publicerar…' : 'Publicera'}</Text>
-        </TouchableOpacity>
+          style={styles.publishButton}
+        />
       </View>
     </Card>
   ) : null;
@@ -1024,7 +1022,6 @@ export default function FeedScreen() {
     </View>
   );
 
-  const contentPaddingBottom = isDesktopWeb ? 50 : 120 + insets.bottom;
 
   const renderCustomGroupFilters = (variant: 'panel' | 'inline') => {
     if (!customGroups.length) {
@@ -1238,8 +1235,8 @@ const styles = StyleSheet.create({
     backgroundColor: palette.background,
   },
   content: {
-    paddingHorizontal: 22,
-    paddingBottom: 50,
+    paddingHorizontal: 16,
+    paddingBottom: 0,
     gap: 20,
     paddingTop: 10,
   },
@@ -1650,7 +1647,7 @@ const styles = StyleSheet.create({
     backgroundColor: palette.surface,
     borderWidth: 1,
     borderColor: palette.border,
-    minHeight: 44,
+    minHeight: 48,
     justifyContent: 'center',
   },
   publishButtonDisabled: {
@@ -1767,7 +1764,7 @@ const styles = StyleSheet.create({
   emptyAction: {
     flexGrow: 1,
     minWidth: 140,
-    minHeight: 44,
+    minHeight: 48,
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: 999,

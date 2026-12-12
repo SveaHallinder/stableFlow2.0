@@ -26,7 +26,7 @@ import SpeechBubbleIcon from '@/assets/images/figma/comment.svg';
 import UserGroupsIcon from '@/assets/images/figma/group.svg';
 import SearchIcon from '@/assets/images/figma/search.svg';
 import { theme } from '@/components/theme';
-import { Card, HeaderIconButton } from '@/components/Primitives';
+import { Card, HeaderIconButton, Button } from '@/components/Primitives';
 import { Avatar } from '@/components/Avatar';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { DataSyncStatus } from '@/components/DataSyncStatus';
@@ -43,6 +43,7 @@ import { deriveFeedFocus, deriveTodayOverview, getCurrentFeedSlot } from '@/lib/
 import { getPaddockHorses, hasUnconfirmedPaddockLinks } from '@/lib/paddockLinks';
 import { formatShortDate, formatTimeAgo } from '@/lib/time';
 import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
+import { useBottomInset } from '@/hooks/useBottomInset';
 import { useAssignmentActions } from '@/hooks/useAssignmentActions';
 import { useWeather } from '@/hooks/useWeather';
 
@@ -95,6 +96,7 @@ export default function OverviewScreen() {
   } = state;
   const toast = useToast();
   const isDesktopWeb = useIsDesktopWeb();
+  const bottomInset = useBottomInset();
   const { tour } = useLocalSearchParams<{ tour?: string }>();
   const activeAssignments = React.useMemo(
     () => assignments.filter((assignment) => assignment.stableId === currentStableId),
@@ -1243,14 +1245,14 @@ export default function OverviewScreen() {
                 </Text>
               </TouchableOpacity>
             ) : null}
-            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Öppna mitt pass" onPress={() => handleOpenAssignment(myNextAssignment.id)} style={styles.workspaceButton} activeOpacity={0.8}>
+            <Button accessibilityLabel="Öppna mitt pass" onPress={() => handleOpenAssignment(myNextAssignment.id)} style={styles.workspaceButton}>
               <Feather name="arrow-right" size={17} color={palette.primaryText} /><Text style={styles.workspaceButtonText}>Visa detaljer</Text>
-            </TouchableOpacity>
+            </Button>
           </View>
         </> : <>
           <Text style={styles.workspacePassTitle}>Inget pass tilldelat just nu.</Text>
           <Text style={styles.workspacePassNote}>Dina kommande pass visas här. Du kan också se vad som är ledigt i schemat.</Text>
-          <TouchableOpacity accessibilityRole="button" onPress={() => router.push('/calendar?view=open')} style={styles.workspaceButton}><Text style={styles.workspaceButtonText}>Se lediga pass</Text><Feather name="arrow-right" size={17} color={palette.primaryText} /></TouchableOpacity>
+          <Button accessibilityRole="button" onPress={() => router.push('/calendar?view=open')} style={styles.workspaceButton}><Text style={styles.workspaceButtonText}>Se lediga pass</Text><Feather name="arrow-right" size={17} color={palette.primaryText} /></Button>
         </>}
       </Card>
     </View>
@@ -1344,10 +1346,7 @@ export default function OverviewScreen() {
         <View style={[styles.syncStatus, isDesktopWeb && styles.pageHeaderDesktop]}><DataSyncStatus /></View>
         <ScrollView
           style={styles.scroll}
-          contentContainerStyle={[
-            styles.scrollContent,
-            isDesktopWeb && styles.scrollContentDesktop,
-          ]}
+          contentContainerStyle={[styles.scrollContent, isDesktopWeb && styles.scrollContentDesktop, { paddingBottom: bottomInset }]}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
@@ -1821,7 +1820,7 @@ const styles = StyleSheet.create({
   workspaceSubtitle: { fontFamily: theme.fonts.regular, fontSize: 12, lineHeight: 19, color: palette.secondaryText },
   workspaceSection: { gap: 18 },
   workspaceSectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
-  workspaceSectionTitle: { fontFamily: theme.fonts.semibold, fontSize: 18, lineHeight: 25, letterSpacing: -0.4, color: palette.primaryText },
+  workspaceSectionTitle: { fontFamily: theme.fonts.semibold, fontSize: 16, lineHeight: 22, letterSpacing: -0.2, color: palette.primaryText },
   workspaceTextAction: { minHeight: 44, justifyContent: 'center' },
   workspaceLink: { fontFamily: theme.fonts.medium, fontSize: 12, color: palette.primary },
   workspaceNextPass: { padding: 22, gap: 21 },
@@ -1846,9 +1845,9 @@ const styles = StyleSheet.create({
     gap: 9,
   },
   workspacePrimaryButtonText: { fontFamily: theme.fonts.semibold, fontSize: 15, color: palette.primaryText },
-  workspaceButton: { alignSelf: 'flex-start', minHeight: 46, paddingHorizontal: 16, paddingVertical: 12, borderRadius: 12, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surface, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9 },
+  workspaceButton: { alignSelf: 'flex-start', minHeight: 48, paddingHorizontal: 16, paddingVertical: 12, borderRadius: 12, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surface, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   workspaceButtonText: { fontFamily: theme.fonts.semibold, fontSize: 13, color: palette.primaryText },
-  workspaceAgenda: { paddingHorizontal: 20, paddingVertical: 5 },
+  workspaceAgenda: { paddingHorizontal: 16, paddingVertical: 4 },
   workspaceAgendaRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 14, gap: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: palette.border },
   workspaceAgendaMain: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10 },
   workspaceTime: { width: 38, fontFamily: theme.fonts.regular, fontSize: 11, color: palette.secondaryText },
@@ -1899,7 +1898,7 @@ const styles = StyleSheet.create({
   previewHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 4 },
   previewTitle: { fontFamily: theme.fonts.regular, fontSize: 17, lineHeight: 22, color: palette.primaryText },
   previewBody: { fontFamily: theme.fonts.regular, fontSize: 12, lineHeight: 16, color: palette.primaryText },
-  quickPreview: { flex: 1, minWidth: 0, minHeight: 100, padding: 10, borderRadius: 12, backgroundColor: '#0099FF', justifyContent: 'space-between' },
+  quickPreview: { flex: 1, minWidth: 0, minHeight: 100, padding: 10, borderRadius: 12, backgroundColor: palette.accentBright, justifyContent: 'space-between' },
   quickPreviewTitle: { fontFamily: theme.fonts.regular, fontSize: 15, lineHeight: 20, color: '#FFFFFF' },
   quickPreviewActions: { flexDirection: 'row', gap: 8 },
   quickPreviewButton: { flex: 1, minWidth: 0, minHeight: 44, justifyContent: 'center' },
@@ -1908,7 +1907,7 @@ const styles = StyleSheet.create({
   feedingCard: { padding: 14, borderRadius: 12, borderColor: '#F5F5F5', backgroundColor: '#FFFFFF', gap: 10 },
   feedingRow: { backgroundColor: 'transparent', paddingHorizontal: 0, paddingVertical: 4, borderRadius: 0 },
   sectionMore: { minHeight: 44, paddingLeft: 12, justifyContent: 'center' },
-  syncStatus: { paddingHorizontal: 20 },
+  syncStatus: { paddingHorizontal: 16 },
   weatherTile: { width: 114, minHeight: 126, borderRadius: 16, borderWidth: 1, borderColor: palette.border, paddingHorizontal: 12, paddingVertical: 12, justifyContent: 'space-between', gap: 9 },
   weatherTileDesktop: { width: 220, paddingHorizontal: 16, paddingVertical: 14 },
   weatherTileLocation: { fontFamily: theme.fonts.medium, fontSize: 12, lineHeight: 15, color: palette.primaryText, maxWidth: 80 },
@@ -1930,9 +1929,9 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
     paddingTop: 8,
-    paddingBottom: 120,
+    paddingBottom: 0,
     gap: 20,
   },
   scrollContentDesktop: {
@@ -3132,7 +3131,7 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontFamily: theme.fonts.regular,
-    fontSize: 17,
+    fontSize: 16,
     fontWeight: '400',
     color: palette.primaryText,
     letterSpacing: 0,
