@@ -134,14 +134,18 @@ select pg_temp.report_assert('stable manager can resolve report', (
 ));
 
 select set_config('request.jwt.claim.sub', pg_temp.report_id('peer')::text, true);
-select pg_temp.report_denied(
-  'reporter cannot update others resolution fields',
-  $$update public.content_reports set resolved_at = now() where id = pg_temp.report_id('ok-direct')$$
-);
-select pg_temp.report_denied(
-  'reporter cannot delete own report',
-  $$delete from public.content_reports where id = pg_temp.report_id('ok-direct')$$
-);
+-- RLS hides unauthorized UPDATE/DELETE as zero-row success (no 42501).
+update public.content_reports
+  set resolved_at = now(), resolved_by_user_id = pg_temp.report_id('peer')
+  where id = pg_temp.report_id('ok-direct');
+select pg_temp.report_assert('reporter cannot resolve own report via update', (
+  select resolved_at is null and resolved_by_user_id is null
+  from public.content_reports where id = pg_temp.report_id('ok-direct')
+));
+delete from public.content_reports where id = pg_temp.report_id('ok-direct');
+select pg_temp.report_assert('reporter cannot delete own report', (
+  select count(*) = 1 from public.content_reports where id = pg_temp.report_id('ok-direct')
+));
 
 reset role;
 select count(*) || ' chat content report checks passed' from pg_temp.report_test_results;
