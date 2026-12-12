@@ -132,7 +132,7 @@ for (const width of [320, 390]) {
     await expect(label).toHaveCSS('color', 'rgb(255, 255, 255)');
     const other = page.getByRole('button', { name: 'Morgon, Tis', exact: true });
     await expect(other).toHaveAttribute('aria-pressed', 'false');
-    await expect(other.getByText('Tis', { exact: true })).toHaveCSS('color', 'rgb(102, 102, 102)');
+    await expect(other.getByText('Tis', { exact: true })).toHaveCSS('color', 'rgb(92, 102, 112)');
     await day.scrollIntoViewIfNeeded();
     const bounds = await day.boundingBox();
     expect(bounds.height).toBeGreaterThanOrEqual(44);

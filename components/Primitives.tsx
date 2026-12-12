@@ -210,6 +210,8 @@ export const Chip = ({
     accessibilityRole="button"
     accessibilityLabel={label}
     accessibilityState={{ selected: active, disabled: props.disabled }}
+    // Web e2e and switchers assert aria-pressed for toggle chips.
+    {...(Platform.OS === 'web' ? { 'aria-pressed': active } : {})}
     activeOpacity={0.85}
     style={[chipStyles.base, active && chipStyles.active, style]}
     {...props}
@@ -282,31 +284,39 @@ const sectionHeaderStyles = StyleSheet.create({
   },
 });
 
-type ListRowProps = PropsWithChildren<
-  ViewProps & {
-    onPress?: () => void;
-    disabled?: boolean;
-    style?: StyleProp<ViewStyle>;
-  }
->;
+type ListRowProps = PropsWithChildren<{
+  onPress?: () => void;
+  disabled?: boolean;
+  style?: StyleProp<ViewStyle>;
+  testID?: string;
+  accessibilityLabel?: string;
+}>;
 
-export const ListRow = ({ children, onPress, disabled, style, ...props }: ListRowProps) => {
+export const ListRow = ({
+  children,
+  onPress,
+  disabled,
+  style,
+  testID,
+  accessibilityLabel,
+}: ListRowProps) => {
   if (onPress) {
     return (
       <TouchableOpacity
         accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel}
+        testID={testID}
         disabled={disabled}
         onPress={onPress}
         activeOpacity={0.85}
         style={[listRowStyles.row, style]}
-        {...props}
       >
         {children}
       </TouchableOpacity>
     );
   }
   return (
-    <View style={[listRowStyles.row, style]} {...props}>
+    <View style={[listRowStyles.row, style]} testID={testID} accessibilityLabel={accessibilityLabel}>
       {children}
     </View>
   );
