@@ -9,6 +9,7 @@ import { useAppData } from '@/context/AppDataContext';
 import { Avatar } from '@/components/Avatar';
 import { radius } from '@/design/tokens';
 import { roleLabels } from '@/lib/roleLabels';
+import { requestTodayHome } from '@/lib/todayNavigation';
 
 const palette = theme.colors;
 
@@ -35,7 +36,8 @@ const navGroups: NavGroup[] = [
   { items: [
     { label: 'Mitt stall', route: '/admin', icon: 'stable', adminOnly: true },
     { label: 'Medlemmar', route: '/members', icon: 'members' },
-    { label: 'Meny', route: '/menu', icon: 'menu' },
+    { label: 'Kontakter', route: '/contacts', icon: 'contacts' },
+    { label: 'Hagar', route: '/paddocks', icon: 'paddocks' },
   ] },
 ];
 
@@ -72,6 +74,17 @@ export function DesktopNav({ style, variant = 'inline', showHeader = true }: Des
   const metaLabel = accessLabel ? `${roleLabel} · ${accessLabel}` : roleLabel;
   const showSidebarHeader = isSidebar && showHeader;
 
+  const goTo = (route: string) => {
+    // Idag must clear nested `(today)` screens (horse/paddock) instead of
+    // pushing another `/` entry that restores the stale stack on web.
+    if (route === '/') {
+      if (requestTodayHome()) return;
+      router.replace('/');
+      return;
+    }
+    router.push(route as Href);
+  };
+
   // Flatten for inline variant
   const allItems = [...navGroups.flatMap((group) => group.items), { label: 'Min profil', route: '/profile', icon: 'profile' as const, adminOnly: false }];
 
@@ -89,7 +102,7 @@ export function DesktopNav({ style, variant = 'inline', showHeader = true }: Des
                 accessibilityLabel={item.label}
                 accessibilityState={{ selected: isActive }}
                 {...(Platform.OS === 'web' ? { 'aria-current': isActive ? 'page' : undefined } : {})}
-                onPress={() => router.push(item.route as Href)}
+                onPress={() => goTo(item.route)}
                 activeOpacity={0.85}
                 style={[styles.item, isActive && styles.itemActive]}
               >
@@ -166,7 +179,7 @@ export function DesktopNav({ style, variant = 'inline', showHeader = true }: Des
                     accessibilityLabel={item.label}
                     accessibilityState={{ selected: isActive }}
                     {...(Platform.OS === 'web' ? { 'aria-current': isActive ? 'page' : undefined } : {})}
-                    onPress={() => router.push(item.route as Href)}
+                    onPress={() => goTo(item.route)}
                     activeOpacity={0.7}
                     style={[
                       styles.navItem,

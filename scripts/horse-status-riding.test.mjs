@@ -9,7 +9,7 @@ async function readProjectFile(path) {
 }
 
 test('Phase 4 — horse profile renders interactive daily status editor', async () => {
-  const horseProfile = await readProjectFile('app/horses/[id].tsx');
+  const horseProfile = await readProjectFile('app/(tabs)/(today)/horses/[id].tsx');
 
   assert.match(horseProfile, /function DailyStatusEditor/);
   // In/ute toggles + checkbox-toggles use updateHorseDayStatus
@@ -86,7 +86,7 @@ test('Phase 4 — planned_rides migration + schema mirror RLS shape', async () =
 });
 
 test('Phase 4 — horse profile exposes planned-rides editor and history block', async () => {
-  const horseProfile = await readProjectFile('app/horses/[id].tsx');
+  const horseProfile = await readProjectFile('app/(tabs)/(today)/horses/[id].tsx');
 
   assert.match(horseProfile, /function PlannedRidesEditor/);
   assert.match(horseProfile, /Planera ridpass/);

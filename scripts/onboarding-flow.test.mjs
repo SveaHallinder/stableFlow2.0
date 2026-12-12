@@ -44,7 +44,7 @@ test('workspace owner access is independent of device platform and rejects staff
   }
 });
 test('finishing onboarding always opens Idag', () => {
-  assert.equal(flow.ONBOARDING_FINISH_ROUTE, '/(tabs)');
+  assert.equal(flow.ONBOARDING_FINISH_ROUTE, '/');
 });
 
 async function loadCallback(file, component, name, dependencies) {

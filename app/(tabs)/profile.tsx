@@ -67,7 +67,7 @@ export default function ProfileScreen() {
   const router = useRouter();
   const handleBack = React.useCallback(() => {
     if (router.canGoBack()) { router.back(); return; }
-    router.replace('/menu');
+    router.replace('/');
   }, [router]);
   const { section } = useLocalSearchParams<{ section?: string | string[] }>();
   const { state, derived, actions, refreshing } = useAppData();

@@ -93,7 +93,7 @@ export default function AccountSettingsScreen() {
       .then((completed) => {
         if (!completed || isStaleAccount()) return;
         toast.showToast('Du är utloggad.', 'success');
-        router.replace('/(auth)');
+        router.replace('/login');
       })
       .catch((error) => {
         if (isStaleAccount()) return;
@@ -428,7 +428,7 @@ export default function AccountSettingsScreen() {
       }
       setNeedsSessionCleanup(false);
       toast.showToast('Ditt konto har raderats.', 'success');
-      router.replace('/(auth)');
+      router.replace('/login');
     } catch (error) {
       console.warn('[account delete] Avslutet kunde inte bekräftas', {
         stage: deletedAccountRef.current ? 'local session cleanup' : 'deletion verification',

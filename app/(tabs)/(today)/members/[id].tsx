@@ -15,7 +15,6 @@ import { theme } from '@/components/theme';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { Card, HeaderIconButton, Pill } from '@/components/Primitives';
 import { Avatar } from '@/components/Avatar';
-import { DesktopNav } from '@/components/DesktopNav';
 import { useAppData } from '@/context/AppDataContext';
 import { useToast } from '@/components/ToastProvider';
 import { radius, space } from '@/design/tokens';
@@ -265,19 +264,6 @@ export default function MemberProfileScreen() {
     }
   }, [actions, canManageMembers, handleBack, isSelf, member, stableId, toast, runMemberChange]);
 
-  const wrapDesktop = (content: React.ReactNode) => {
-    if (!isDesktopWeb) {
-      return content;
-    }
-    return (
-      <View style={styles.desktopShell}>
-        <View style={styles.desktopSidebar}>
-          <DesktopNav variant="sidebar" />
-        </View>
-        <View style={styles.desktopMain}>{content}</View>
-      </View>
-    );
-  };
 
   if (!member) {
     return (
@@ -546,8 +532,7 @@ export default function MemberProfileScreen() {
   return (
     <LinearGradient colors={theme.gradients.background} style={styles.background}>
       <SafeAreaView style={styles.safeArea}>
-        {wrapDesktop(
-          <>
+        <>
             <ScreenHeader
               title={member.name}
               subtitle={stable?.name ?? 'Stall'}
@@ -596,8 +581,7 @@ export default function MemberProfileScreen() {
                 </>
               )}
             </ScrollView>
-          </>,
-        )}
+          </>
       </SafeAreaView>
     </LinearGradient>
   );

@@ -7,8 +7,52 @@ import { DesktopNav } from '@/components/DesktopNav';
 import { AppIcon } from '@/components/AppIcon';
 import { useAuth } from '@/context/AuthContext';
 import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
+import { registerTodayHomeReset } from '@/lib/todayNavigation';
 
 const palette = theme.colors;
+
+type TabRoute = {
+  name?: string;
+  params?: unknown;
+  state?: { key?: string; index?: number; routes?: { name?: string }[] };
+};
+
+type TabNavigation = {
+  getState: () => { index: number; routes: TabRoute[] };
+  dispatch: (action: unknown) => void;
+};
+
+function todayStackNeedsReset(navigation: TabNavigation) {
+  const state = navigation.getState();
+  const todayIndex = state.routes.findIndex((route) => route.name === '(today)');
+  const todayRoute = todayIndex >= 0 ? state.routes[todayIndex] : undefined;
+  const nestedIndex = todayRoute?.state?.index ?? 0;
+  if (nestedIndex > 0) return true;
+  // Lazy tab state can omit nested index while the browser URL is still a
+  // today-stack screen (horse/paddock/etc.).
+  if (typeof window !== 'undefined') {
+    const path = window.location.pathname;
+    if (/^\/(horses\/|paddocks|members\/|contacts|search)/.test(path)) return true;
+    if (path === '/members' || path === '/contacts' || path === '/paddocks' || path === '/search') return true;
+  }
+  return false;
+}
+
+function resetTodayStack(navigation: TabNavigation) {
+  const state = navigation.getState();
+  const todayIndex = state.routes.findIndex((route) => route.name === '(today)');
+  navigation.dispatch({
+    type: 'RESET',
+    payload: {
+      index: todayIndex >= 0 ? todayIndex : 0,
+      routes: state.routes.map((route) =>
+        route.name === '(today)'
+          ? { name: '(today)', state: { routes: [{ name: 'index' }], index: 0 } }
+          : { name: route.name, params: route.params, state: route.state },
+      ),
+    },
+  });
+}
 
 export default function TabLayout() {
   const { session, loading } = useAuth();
@@ -40,7 +84,31 @@ export default function TabLayout() {
           <Text style={[styles.tabBarLabel, { color, fontFamily: focused ? theme.fonts.semibold : theme.fonts.regular }]}>{children}</Text>
         ),
       }}>
-      <Tabs.Screen name="index" options={{ title: 'Idag', tabBarAccessibilityLabel: 'Idag', tabBarIcon: ({ focused, color }) => <AppIcon name="home" focused={focused} color={color} /> }} />
+      <Tabs.Screen
+        name="(today)"
+        listeners={({ navigation }) => {
+          registerTodayHomeReset(() => resetTodayStack(navigation as TabNavigation));
+          return {
+            tabPress: (event) => {
+              const nav = navigation as TabNavigation;
+              const state = nav.getState();
+              const todayIndex = state.routes.findIndex((route) => route.name === '(today)');
+              const alreadyOnTodayHome = state.index === todayIndex && !todayStackNeedsReset(nav);
+              // Skip when Idag home is already focused — a RESET here re-fires
+              // tabPress on web and loops ("Maximum update depth exceeded").
+              if (alreadyOnTodayHome) return;
+              event.preventDefault();
+              resetTodayStack(nav);
+            },
+          };
+        }}
+        options={{
+          title: 'Idag',
+          tabBarAccessibilityLabel: 'Idag',
+          popToTopOnBlur: true,
+          tabBarIcon: ({ focused, color }) => <AppIcon name="home" focused={focused} color={color} />,
+        }}
+      />
       <Tabs.Screen name="stable-horses" options={{ title: 'Hästar', tabBarAccessibilityLabel: 'Hästar', tabBarIcon: ({ focused, color }) => <AppIcon name="horse" focused={focused} color={color} /> }} />
       <Tabs.Screen name="calendar" options={{ title: 'Schema', tabBarAccessibilityLabel: 'Schema', tabBarIcon: ({ focused, color }) => <AppIcon name="calendar" focused={focused} color={color} /> }} />
       <Tabs.Screen name="feed" options={{ title: 'Flöde', tabBarAccessibilityLabel: 'Flöde', tabBarIcon: ({ focused, color }) => <AppIcon name="feed" focused={focused} color={color} /> }} />

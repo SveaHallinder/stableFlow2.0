@@ -13,7 +13,6 @@ import { Feather } from '@expo/vector-icons';
 import { theme } from '@/components/theme';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { Card, HeaderIconButton, SearchBar } from '@/components/Primitives';
-import { DesktopNav } from '@/components/DesktopNav';
 import { useAppData } from '@/context/AppDataContext';
 import { radius } from '@/design/tokens';
 import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
@@ -928,26 +927,26 @@ export default function SearchScreen() {
 
   const handleOpenStable = React.useCallback(
     (stable: StableResult) => {
-      openStableRoute(stable.id, '/menu');
+      openStableRoute(stable.id, '/');
     },
     [openStableRoute],
   );
 
   const handleOpenStables = React.useCallback(() => {
-    openRouteWithFallback('/menu');
+    openRouteWithFallback('/');
   }, [openRouteWithFallback]);
 
   const handleOpenFarm = React.useCallback(
     (farm: FarmResult) => {
       const stableForFarm = stablesInScope.find((stable) => stable.farmId === farm.id && stable.id === fallbackStableId)
         ?? stablesInScope.find((stable) => stable.farmId === farm.id);
-      if (stableForFarm) openStableRoute(stableForFarm.id, '/menu');
+      if (stableForFarm) openStableRoute(stableForFarm.id, '/');
     },
     [fallbackStableId, openStableRoute, stablesInScope],
   );
 
   const handleOpenFarms = React.useCallback(() => {
-    openRouteWithFallback('/menu');
+    openRouteWithFallback('/');
   }, [openRouteWithFallback]);
 
   const handleOpenRideType = React.useCallback(
@@ -1055,25 +1054,11 @@ export default function SearchScreen() {
     openRouteWithFallback('/messages');
   }, [openRouteWithFallback]);
 
-  const wrapDesktop = (content: React.ReactNode) => {
-    if (!isDesktopWeb) {
-      return content;
-    }
-    return (
-      <View style={styles.desktopShell}>
-        <View style={styles.desktopSidebar}>
-          <DesktopNav variant="sidebar" />
-        </View>
-        <View style={styles.desktopMain}>{content}</View>
-      </View>
-    );
-  };
 
   return (
     <LinearGradient colors={theme.gradients.background} style={styles.background}>
       <SafeAreaView style={styles.safeArea}>
-        {wrapDesktop(
-          <>
+        <>
             <ScreenHeader
               title="Sök"
               showLogo={false}
@@ -1474,7 +1459,6 @@ export default function SearchScreen() {
               )}
             </ScrollView>
           </>
-        )}
       </SafeAreaView>
     </LinearGradient>
   );
@@ -1484,7 +1468,7 @@ const styles = StyleSheet.create({
   background: { flex: 1 },
   safeArea: { flex: 1, backgroundColor: palette.background },
   scroll: { flex: 1 },
-  content: { paddingHorizontal: 20, paddingBottom: 32, gap: 16 },
+  content: { paddingHorizontal: 20, paddingBottom: 120, gap: 16 },
   contentDesktop: { paddingHorizontal: 0, maxWidth: 1400, width: '100%', alignSelf: 'center' },
   searchBar: { marginTop: 4 },
   hintCard: { padding: 16, gap: 8 },

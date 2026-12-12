@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import ts from 'typescript';
 
-const source = await readFile(new URL('../app/members/[id].tsx', import.meta.url), 'utf8');
+const source = await readFile(new URL('../app/(tabs)/(today)/members/[id].tsx', import.meta.url), 'utf8');
 const ast = ts.createSourceFile('member.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 const screen = ast.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === 'MemberProfileScreen');
 async function load(name, dependencies) {

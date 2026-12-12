@@ -8,6 +8,7 @@ import { HeaderActionButton, HeaderIconButton } from '@/components/Primitives';
 import { Avatar } from '@/components/Avatar';
 import { systemFonts, systemPalette } from '@/design/system';
 import { useAppData } from '@/context/AppDataContext';
+import { useMoreMenuOptional } from '@/components/MoreMenu';
 import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
 
 type ScreenHeaderProps = {
@@ -31,20 +32,27 @@ const primaryPaths = new Set(['/', '/stable-horses', '/calendar', '/feed', '/mes
 
 function AccountShortcut() {
   const router = useRouter();
+  const moreMenu = useMoreMenuOptional();
   const { state } = useAppData();
   const user = state.users[state.currentUserId];
   return (
     <TouchableOpacity
       accessibilityRole="button"
-      accessibilityLabel="Öppna meny"
-      onPress={() => router.push('/menu')}
+      accessibilityLabel="Öppna mer"
+      onPress={() => {
+        if (moreMenu) {
+          moreMenu.open();
+          return;
+        }
+        router.push('/menu');
+      }}
       style={styles.accountButton}
       activeOpacity={0.8}
     >
       {user?.avatar ? <Avatar source={user.avatar} style={styles.avatar} /> : (
         <Text style={styles.initials}>{user?.name?.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toLocaleUpperCase('sv-SE') || '·'}</Text>
       )}
-      <Text style={styles.accountLabel}>Meny</Text>
+      <Text style={styles.accountLabel}>Mer</Text>
     </TouchableOpacity>
   );
 }
@@ -61,7 +69,8 @@ export const ScreenHeader = ({
   const { width } = useWindowDimensions();
   const isNarrow = width < 360;
   const fromOnboarding = Array.isArray(params.fromOnboarding) ? params.fromOnboarding[0] : params.fromOnboarding;
-  const showAccount = primaryPaths.has(pathname) && fromOnboarding !== '1';
+  // Mer is mobile-only; desktop already exposes secondary destinations in DesktopNav.
+  const showAccount = !isDesktopWeb && primaryPaths.has(pathname) && fromOnboarding !== '1';
   const resolvedLeft = left !== undefined ? left : showLogo && !isDesktopWeb ? (
     <View style={styles.logo}><Logo width={28} height={31} /></View>
   ) : null;

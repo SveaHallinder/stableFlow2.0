@@ -71,7 +71,7 @@ test('calendar accepts section, date and explicit view together without forcing 
 });
 
 test('a prefilled global search remains editable and can be cleared', async () => {
-  const factory = await effects('../app/search/index.tsx', 'SearchScreen', body => body.includes('setQuery'), ['initialQuery', 'query', 'setQuery']);
+  const factory = await effects('../app/(tabs)/(today)/search/index.tsx', 'SearchScreen', body => body.includes('setQuery'), ['initialQuery', 'query', 'setQuery']);
   const run = effectRunner(factory);
   let query = 'Cinder';
   const flush = initialQuery => {
@@ -84,7 +84,7 @@ test('a prefilled global search remains editable and can be cleared', async () =
 });
 
 async function searchCallback(name, dependencies) {
-  const { ast, screen } = await screenSource('../app/search/index.tsx', 'SearchScreen');
+  const { ast, screen } = await screenSource('../app/(tabs)/(today)/search/index.tsx', 'SearchScreen');
   const declaration = screen.body.statements.filter(ts.isVariableStatement).flatMap(node => [...node.declarationList.declarations])
     .find(node => node.name.getText(ast) === name);
   return (await load(`export default ({ ${Object.keys(dependencies).join(',')} }) => (${declaration.initializer.arguments[0].getText(ast)});`)).default(dependencies);
@@ -115,7 +115,7 @@ test('stable and farm search open a member-readable menu in the matching stable'
   (await searchCallback('handleOpenFarm', deps))({ id: 'farm' });
   (await searchCallback('handleOpenStables', deps))();
   (await searchCallback('handleOpenFarms', deps))();
-  assert.deepEqual(routes, [['stable-a', '/menu'], ['stable-b', '/menu'], ['/menu'], ['/menu']]);
+  assert.deepEqual(routes, [['stable-a', '/'], ['stable-b', '/'], ['/'], ['/']]);
 });
 
 test('ride type search opens the readable riding calendar with stable scope', async () => {

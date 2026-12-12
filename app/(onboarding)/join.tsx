@@ -162,7 +162,7 @@ export default function JoinStableScreen() {
     }
     toast.showToast('Du är nu medlem i stallet.', 'success');
     setSubmitting(false);
-    router.replace('/(tabs)');
+    router.replace('/');
   }, [actions, code, router, toast]);
 
   const handleAcceptInvites = React.useCallback(async () => {
@@ -194,7 +194,7 @@ export default function JoinStableScreen() {
     const countLabel = acceptedCount === 1 ? 'inbjudan' : 'inbjudningar';
     toast.showToast(`Accepterade ${acceptedCount} ${countLabel}.`, 'success');
     setAcceptingInvites(false);
-    router.replace('/(tabs)');
+    router.replace('/');
   }, [actions, loadInvites, pendingInvites.length, resolveJoinedStableId, router, state.stables, toast]);
 
   const isBusy = submitting || acceptingInvites || refreshing;

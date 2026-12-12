@@ -41,7 +41,7 @@ async function loadCallback(file, name, dependencies) {
   assert.ok(callback, `${name} must exist so users can finish authentication in the app`);
   const helpers = ast.statements.filter(node => ts.isFunctionDeclaration(node) && !node.modifiers?.some(modifier => modifier.kind === ts.SyntaxKind.ExportKeyword))
     .map(node => node.getText(ast)).join('\n');
-  const primaryBindings = file === '../app/(auth)/index.tsx' || file === '../app/(auth)/confirm.tsx'
+  const primaryBindings = file === '../app/(auth)/login.tsx' || file === '../app/(auth)/confirm.tsx'
     ? await loadPrimaryMutationFixtureBindings() : {};
   return compileFactory(`${helpers}\nreturn (${callback.getText(ast)});`, { ...primaryBindings, ...dependencies });
 }
@@ -99,7 +99,7 @@ for (const signupIntent of ['create', 'join']) {
         code: emailLimit ? 'over_email_send_rate_limit' : 'over_request_rate_limit',
         message: 'Private provider detail recipient@example.test SyntheticTest123!',
       } });
-      const submit = await loadCallback('../app/(auth)/index.tsx', 'handleSubmit', fixture.deps);
+      const submit = await loadCallback('../app/(auth)/login.tsx', 'handleSubmit', fixture.deps);
       await submit();
       assert.deepEqual(fixture.messages.at(-1), { message: emailLimit
         ? 'För många bekräftelsemejl har skickats. Vänta en stund innan du försöker skapa konto igen.'
@@ -116,7 +116,7 @@ for (const signupIntent of ['create', 'join']) {
 
 test('signup leaves invite acceptance to hydration when hydration already consumed the email invite', async () => {
   const { calls, deps } = authFixture();
-  const submit = await loadCallback('../app/(auth)/index.tsx', 'handleSubmit', deps);
+  const submit = await loadCallback('../app/(auth)/login.tsx', 'handleSubmit', deps);
   await submit();
   assert.equal(calls.some(([name]) => name === 'signout'), false, 'a correctly accepted account must remain signed in');
   assert.deepEqual(calls.filter(([name]) => name === 'rpc'), [['rpc', 'validate_invite']]);
@@ -124,7 +124,7 @@ test('signup leaves invite acceptance to hydration when hydration already consum
 
 test('join signup durably binds the pending code to the email before an immediate auth event', async () => {
   const { calls, deps } = authFixture();
-  const submit = await loadCallback('../app/(auth)/index.tsx', 'handleSubmit', deps);
+  const submit = await loadCallback('../app/(auth)/login.tsx', 'handleSubmit', deps);
   await submit();
   const savedIndex = calls.findIndex(([name]) => name === 'saveCode');
   assert.ok(savedIndex >= 0 && savedIndex < calls.findIndex(([name]) => name === 'signup'));
@@ -133,7 +133,7 @@ test('join signup durably binds the pending code to the email before an immediat
 
 test('join signup does not create an account if the pending code cannot be stored', async () => {
   const { calls, deps, messages, busy } = authFixture({ savePendingJoinCode: async () => false });
-  const submit = await loadCallback('../app/(auth)/index.tsx', 'handleSubmit', deps);
+  const submit = await loadCallback('../app/(auth)/login.tsx', 'handleSubmit', deps);
   await submit();
   assert.equal(calls.some(([name]) => name === 'signup'), false);
   assert.equal(messages.at(-1)?.type, 'error');
@@ -141,7 +141,7 @@ test('join signup does not create an account if the pending code cannot be store
 });
 
 test('an email recipient can submit join signup without a separate code', async () => {
-  const canSubmit = await loadCallback('../app/(auth)/index.tsx', 'canSubmit', {
+  const canSubmit = await loadCallback('../app/(auth)/login.tsx', 'canSubmit', {
     mode: 'signup', signupIntent: 'join', name: 'QA Invite', email: 'recipient@example.test',
     password: 'SyntheticTest123!', stableName: '', inviteCode: '',
   });
@@ -152,7 +152,7 @@ test('login with an unconfirmed email explains the confirmation step instead of 
   const { calls, deps, messages } = authFixture({ mode: 'login', supabase: {
     auth: { signInWithPassword: async () => ({ error: { code: 'email_not_confirmed', message: 'Email not confirmed' } }) },
   } });
-  const submit = await loadCallback('../app/(auth)/index.tsx', 'handleSubmit', deps);
+  const submit = await loadCallback('../app/(auth)/login.tsx', 'handleSubmit', deps);
   await submit();
   assert.deepEqual(calls.find(([name]) => name === 'confirm'), ['confirm', 'recipient@example.test']);
   assert.match(messages.at(-1)?.message, /[Bb]ekräfta/);
@@ -162,7 +162,7 @@ test('login server outages retain the form and are not described as wrong creden
   const { deps, messages, busy } = authFixture({ mode: 'login', supabase: {
     auth: { signInWithPassword: async () => ({ error: { status: 503, message: 'Service temporarily unavailable' } }) },
   } });
-  const submit = await loadCallback('../app/(auth)/index.tsx', 'handleSubmit', deps);
+  const submit = await loadCallback('../app/(auth)/login.tsx', 'handleSubmit', deps);
   await submit();
   assert.match(messages.at(-1)?.message, /servern|anslutning/);
   assert.equal(busy.at(-1), false);
@@ -186,7 +186,7 @@ test('login recovers when the installed Auth SDK rejects a session-storage write
   await sdk.auth.getSession();
   const { deps, messages, busy, calls } = authFixture({ mode: 'login', supabase: sdk,
     console: { warn: (...args) => logs.push(args) } });
-  await (await loadCallback('../app/(auth)/index.tsx', 'handleSubmit', deps))();
+  await (await loadCallback('../app/(auth)/login.tsx', 'handleSubmit', deps))();
   assert.equal(busy.at(-1), false, 'A storage exception must release the login button.');
   assert.equal(messages.at(-1)?.type, 'error');
   assert.match(messages.at(-1)?.message, /försök igen/i);
@@ -203,7 +203,7 @@ for (const stage of ['invite lookup', 'owner signup', 'join signup']) {
       stableName: 'Offline stable', console: { warn: (...args) => logs.push(args) } });
     if (stage === 'invite lookup') fixture.deps.supabase.rpc = async () => { throw new Error('Synthetic private lookup error'); };
     else fixture.deps.supabase.auth.signUp = async () => { throw new Error('Synthetic private signup error'); };
-    await (await loadCallback('../app/(auth)/index.tsx', 'handleSubmit', fixture.deps))();
+    await (await loadCallback('../app/(auth)/login.tsx', 'handleSubmit', fixture.deps))();
     assert.equal(fixture.busy.at(-1), false);
     assert.equal(fixture.messages.at(-1)?.type, 'error');
     assert.ok(!fixture.messages.some(message => message.type === 'success'));
@@ -227,7 +227,7 @@ test('confirmation resend recovers from an exception and keeps the same recipien
       if (++attempts === 1) throw new Error('Synthetic private resend failure');
       return { error: null };
     } } }, toast: { showToast: (...args) => messages.push(args) }, console: { warn: (...args) => logs.push(args) } };
-  const resend = await loadCallback('../app/(auth)/index.tsx', 'handleResendConfirmation', deps);
+  const resend = await loadCallback('../app/(auth)/login.tsx', 'handleResendConfirmation', deps);
   await resend();
   assert.equal(busy.at(-1), false);
   assert.equal(messages.at(-1)?.[1], 'error');
@@ -275,7 +275,7 @@ test('the email code confirms the signup through the installed SDK before enteri
   });
   await sdk.auth.getSession();
   const fixture = emailCodeFixture({ supabase: sdk });
-  await (await loadCallback('../app/(auth)/index.tsx', 'handleVerifyConfirmation', fixture.deps))();
+  await (await loadCallback('../app/(auth)/login.tsx', 'handleVerifyConfirmation', fixture.deps))();
   assert.equal(requests.length, 1);
   assert.match(requests[0].url, /\/auth\/v1\/verify$/);
   const { email, token, type } = requests[0].body;
@@ -289,7 +289,7 @@ for (const overrides of [{ confirmationCode: '12' }, { confirmationCode: 'abcdef
   { pendingConfirmEmail: null }, { verifyingCode: true }, { resending: true }]) {
   test(`email verification does not call Auth for ${JSON.stringify(overrides)}`, async () => {
     const fixture = emailCodeFixture(overrides);
-    await (await loadCallback('../app/(auth)/index.tsx', 'handleVerifyConfirmation', fixture.deps))();
+    await (await loadCallback('../app/(auth)/login.tsx', 'handleVerifyConfirmation', fixture.deps))();
     assert.equal(fixture.calls.some(([name]) => name === 'verify' || name === 'navigate'), false);
   });
 }
@@ -299,7 +299,7 @@ for (const error of [{ code: 'otp_expired', status: 403 }, { code: 'over_request
     const fixture = emailCodeFixture({ supabase: { auth: { verifyOtp: async () => ({ data: {}, error: {
       ...error, message: 'Private recipient@example.test 123456 token-detail',
     } }) } } });
-    await (await loadCallback('../app/(auth)/index.tsx', 'handleVerifyConfirmation', fixture.deps))();
+    await (await loadCallback('../app/(auth)/login.tsx', 'handleVerifyConfirmation', fixture.deps))();
     assert.equal(fixture.calls.length, 0);
     assert.equal(fixture.messages.at(-1)?.type, 'error');
     assert.match(fixture.messages.at(-1)?.message, error.status === 429 ? /för många försök/i : /ogiltig|gått ut/i);
@@ -311,7 +311,7 @@ for (const error of [{ code: 'otp_expired', status: 403 }, { code: 'over_request
 
 test('email code verification cannot succeed without a returned session', async () => {
   const fixture = emailCodeFixture({ supabase: { auth: { verifyOtp: async () => ({ data: { user: {} }, error: null }) } } });
-  await (await loadCallback('../app/(auth)/index.tsx', 'handleVerifyConfirmation', fixture.deps))();
+  await (await loadCallback('../app/(auth)/login.tsx', 'handleVerifyConfirmation', fixture.deps))();
   assert.equal(fixture.calls.length, 0);
   assert.equal(fixture.messages.at(-1)?.type, 'error');
   assert.equal(fixture.busy.at(-1), false);
@@ -321,7 +321,7 @@ test('an email code storage failure releases the button without disclosing the c
   const fixture = emailCodeFixture({ supabase: { auth: { verifyOtp: async () => {
     throw new Error('Private recipient@example.test 123456 token-detail');
   } } } });
-  await (await loadCallback('../app/(auth)/index.tsx', 'handleVerifyConfirmation', fixture.deps))();
+  await (await loadCallback('../app/(auth)/login.tsx', 'handleVerifyConfirmation', fixture.deps))();
   assert.equal(fixture.calls.length, 0);
   assert.equal(fixture.messages.at(-1)?.type, 'error');
   assert.equal(fixture.busy.at(-1), false);

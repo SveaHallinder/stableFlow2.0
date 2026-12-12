@@ -138,7 +138,7 @@ test('printing labels raw legacy text and unresolved IDs without asserting an em
 });
 
 function search(rows, query) {
-  return loadMemo('app/search/index.tsx', 'paddockResults', {
+  return loadMemo('app/(tabs)/(today)/search/index.tsx', 'paddockResults', {
     ...helpers, state: { paddocks: rows, horses, paddockLinksReady: true }, hasQuery: true,
     memberStableIds: new Set(['stable']), hasStableAccess: stableId => stableId === 'stable',
     stableNameById: { stable: 'Stallet' }, normalizedQuery: query.toLowerCase(), MAX_RESULTS: 5,
@@ -160,13 +160,13 @@ test('actual search callback labels legacy matches with an unconfirmed count', a
 });
 
 test('Today quick action counts a horse once across several paddocks', async () => {
-  const summary = await loadMemo('app/(tabs)/index.tsx', 'paddockSummary', {
+  const summary = await loadMemo('app/(tabs)/(today)/index.tsx', 'paddockSummary', {
     ...helpers, state: { horses, paddockLinksReady: true },
     activePaddocks: [paddock({ horseIds: [horse.id, twin.id], horseNames: [horse.name, twin.name] }), paddock({ id: 'winter' })],
   });
   assert.equal(summary.horseCount, 2);
   assert.equal(summary.linksUnconfirmed, false);
-  const unknown = await loadMemo('app/(tabs)/index.tsx', 'paddockSummary', {
+  const unknown = await loadMemo('app/(tabs)/(today)/index.tsx', 'paddockSummary', {
     ...helpers, state: { horses, paddockLinksReady: false }, activePaddocks: [],
   });
   assert.equal(unknown.linksUnconfirmed, true);

@@ -1,6 +1,6 @@
 import React from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -46,11 +46,25 @@ export default function HorseProfileScreen() {
   const { state, derived, actions } = useAppData();
   const { user: authUser } = useAuth();
   const toast = useToast();
-  const { id: rawId } = useLocalSearchParams<{ id?: string }>();
+  const { id: rawId, from: rawFrom } = useLocalSearchParams<{ id?: string; from?: string }>();
   const horseId = Array.isArray(rawId) ? rawId[0] : rawId;
+  const openedFrom = Array.isArray(rawFrom) ? rawFrom[0] : rawFrom;
   const horse = horseId ? state.horses.find((item) => item.id === horseId) : undefined;
   const horseAge = horse ? getHorseAge(horse) : undefined;
   const [section, setSection] = React.useState<'overview' | 'feed' | 'riding' | 'care'>('overview');
+  const sectionBlurredRef = React.useRef(false);
+  // Tab stacks keep this screen mounted; reopen from the horse list should land on overview.
+  useFocusEffect(
+    React.useCallback(() => {
+      if (sectionBlurredRef.current) {
+        setSection('overview');
+        sectionBlurredRef.current = false;
+      }
+      return () => {
+        sectionBlurredRef.current = true;
+      };
+    }, [horseId]),
+  );
   const sectionProps = (id: typeof section) => ({
     testID: `horse-section-${id}`,
     style: section === id ? styles.profilePanel : styles.hiddenPanel,
@@ -99,12 +113,17 @@ export default function HorseProfileScreen() {
   const canCheckFeed = derived.permissions.canUpdateHorseStatus || isOwner;
 
   const handleBack = React.useCallback(() => {
+    // Cross-tab opens (Schema → horse) do not share the Idag stack history.
+    if (openedFrom === 'calendar') {
+      router.replace('/calendar');
+      return;
+    }
     if (router.canGoBack()) {
       router.back();
       return;
     }
     router.replace('/stable-horses');
-  }, [router]);
+  }, [openedFrom, router]);
 
   if (!horse || wrongStable) {
     return (
@@ -159,7 +178,7 @@ export default function HorseProfileScreen() {
             </HeaderIconButton>
           }
           primaryAction={
-            <HeaderIconButton accessibilityLabel="Öppna hästlistan" onPress={() => router.push('/stable-horses')}>
+            <HeaderIconButton accessibilityLabel="Öppna hästlistan" onPress={() => router.replace('/stable-horses')}>
               <Ionicons name="list-outline" size={18} color={palette.primaryText} />
             </HeaderIconButton>
           }

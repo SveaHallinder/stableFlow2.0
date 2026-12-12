@@ -2,13 +2,13 @@
   "authorSourceFreezeSHA256": "d824d40cced6bd6ce692b0bd328c38867edc056a0b7d6ca02582875d86243966",
   "baselineMainHead": "ef793f472f6be14d7909219216a5f9bc3c7e4e00",
   "fixtureHashes": {
-    "ownership-overlay.test.mjs.txt": "1d92cb310460d5d61d84926a069a32db6ed600177cde2eb45ec66fc1c3191f5b",
+    "ownership-overlay.test.mjs.txt": "97b412f771c1b2b7f5153cdf5c96bc85d29754b9170b19b20220b52853401c5c",
     "baseline-supabase.ts.txt": "eaf050a3f72a1505fbc7ad5f039a4b2f988a33833847d6273b5111fa036594af",
-    "primary-session-mutation.test.mjs.txt": "8404c762a8eac3295fae9ce4c23b1af8b8125e7fcb95b64ef363aa987bfab3d4"
+    "primary-session-mutation.test.mjs.txt": "f1e6ea511f3f867059bd75b86fe4f077b5ec72b0ee00ab784b9bfda83a7c7b5b"
   },
   "sources": [
     "app/(auth)/confirm.tsx",
-    "app/(auth)/index.tsx",
+    "app/(auth)/login.tsx",
     "app/settings/account.tsx",
     "app/settings/notifications.tsx",
     "context/AuthContext.tsx",

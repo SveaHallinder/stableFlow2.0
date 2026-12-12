@@ -158,7 +158,7 @@ test('mobile recovery survives consumed SDK hash, browser refocus and incomplete
 
   // The reset exemption must not keep an ordinary auth route open for an
   // already signed-in account after recovery has finished.
-  await page.goto('/(auth)');
+  await page.goto('/login');
   await expect(page.getByText('Välkommen till ditt stall', { exact: true })).toBeVisible();
   await expect(page).toHaveURL(/\/setup$/);
   await expect(page.getByPlaceholder('namn@exempel.se')).toHaveCount(0);

@@ -24,7 +24,7 @@ const authKey='sb-ownership-overlay-fixture-auth-token';
 const confirmText=await read('app/(auth)/confirm.tsx'),confirmTree=ts.createSourceFile('confirm.tsx',confirmText,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);let confirmCallback;
 function findConfirm(n){if(ts.isVariableDeclaration(n)&&n.name.getText(confirmTree)==='applyUrl')confirmCallback=n.initializer.arguments[0].getText(confirmTree);ts.forEachChild(n,findConfirm);}findConfirm(confirmTree);
 const parseConfirm=confirmTree.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name?.text==='parseParamsFromUrl').getText(confirmTree);
-const loginText=await read('app/(auth)/index.tsx'),loginTree=ts.createSourceFile('login.tsx',loginText,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);let actualLogin;
+const loginText=await read('app/(auth)/login.tsx'),loginTree=ts.createSourceFile('login.tsx',loginText,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);let actualLogin;
 function findLogin(n){if(ts.isAwaitExpression(n)&&n.expression.getText(loginTree).includes('supabase.auth.signInWithPassword'))actualLogin=n.expression.getText(loginTree);ts.forEachChild(n,findLogin);}findLogin(loginTree);
 const uuid=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0'),A=uuid(1),B=uuid(2),C=uuid(3),T='synthetic-private-current-token',OTHER='synthetic-private-other-token',PRIVATE='synthetic-private-message-author-pass-alert',BASE='https://ownership-overlay-fixture.invalid';
 const encode=x=>Buffer.from(JSON.stringify(x)).toString('base64url'),access=user=>[encode({alg:'HS256',typ:'JWT'}),encode({sub:user,role:'authenticated',aud:'authenticated',iat:Math.floor(Date.now()/1000),exp:Math.floor(Date.now()/1000)+3600}),Buffer.from('synthetic-signature').toString('base64url')].join('.');

@@ -4,6 +4,7 @@ import React from 'react';
 import { ActivityIndicator, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { AppDataProvider, useAppData } from '@/context/AppDataContext';
 import { ToastProvider } from '@/components/ToastProvider';
+import { MoreMenuProvider } from '@/components/MoreMenu';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { usePushNotifications } from '@/hooks/usePushNotifications';
 import { useFonts } from 'expo-font';
@@ -34,14 +35,16 @@ export default function RootLayout() {
           <AuthGate>
             <NotificationBootstrap />
             <AppDataProvider>
-              <OnboardingGate>
-                <Stack screenOptions={{ headerShown: false }}>
-                  <Stack.Screen name="(auth)" options={{ headerShown: false }} />
-                  <Stack.Screen name="(onboarding)" options={{ headerShown: false }} />
-                  <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-                  <Stack.Screen name="+not-found" />
-                </Stack>
-              </OnboardingGate>
+              <MoreMenuProvider>
+                <OnboardingGate>
+                  <Stack screenOptions={{ headerShown: false }}>
+                    <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+                    <Stack.Screen name="(auth)" options={{ headerShown: false }} />
+                    <Stack.Screen name="(onboarding)" options={{ headerShown: false }} />
+                    <Stack.Screen name="+not-found" />
+                  </Stack>
+                </OnboardingGate>
+              </MoreMenuProvider>
             </AppDataProvider>
           </AuthGate>
         </AuthProvider>
@@ -139,11 +142,11 @@ function AuthGate({ children }: { children: React.ReactNode }) {
     const inAuthGroup = rootSegment === '(auth)';
     const isNotFound = rootSegment === '+not-found';
     if (!session && !inAuthGroup) {
-      router.replace('/(auth)');
+      router.replace('/login');
       return;
     }
     if (session && (inAuthGroup || isNotFound) && !isResetRoute) {
-      router.replace('/(tabs)');
+      router.replace('/');
     }
   }, [loading, initializationError, router, segments, session, isResetRoute]);
 
@@ -227,7 +230,7 @@ function OnboardingGate({ children }: { children: React.ReactNode }) {
     }
 
     if (inOnboarding && !derived.canManageOnboardingAny && !isJoinRoute) {
-      router.replace('/(tabs)');
+      router.replace('/');
     }
   }, [
     loading,

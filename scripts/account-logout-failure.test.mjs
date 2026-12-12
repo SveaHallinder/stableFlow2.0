@@ -286,7 +286,7 @@ test('a confirmed logout for the displayed account returns to login with success
   const fixture = screenFixture(async () => true);
   await (await loadLogout(fixture.dependencies))();
   await flush();
-  assert.deepEqual(fixture.state.routes, ['/(auth)']);
+  assert.deepEqual(fixture.state.routes, ['/login']);
   assert.deepEqual(fixture.state.messages, [['Du är utloggad.', 'success']]);
   assert.equal(fixture.state.loggingOut, false);
 });
@@ -301,7 +301,7 @@ test('a successful logout still toasts and navigates after the session account r
   wait.resolve();
   await pending;
   await flush();
-  assert.deepEqual(fixture.state.routes, ['/(auth)']);
+  assert.deepEqual(fixture.state.routes, ['/login']);
   assert.deepEqual(fixture.state.messages, [['Du är utloggad.', 'success']]);
   assert.equal(fixture.state.loggingOut, false);
 });

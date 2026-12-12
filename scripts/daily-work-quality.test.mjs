@@ -34,7 +34,7 @@ async function loadScreenCallback(path, name, scope) {
 test('Idag selects the next assignment from the current stable', async () => {
   const local = { id: 'local', stableId: 'local', assigneeId: 'user', status: 'assigned', date: '2026-10-06', time: '12:00' };
   const foreign = { ...local, id: 'foreign', stableId: 'foreign', time: '07:00' };
-  const select = await loadScreenCallback('app/(tabs)/index.tsx', 'myAssignedUpcoming', {
+  const select = await loadScreenCallback('app/(tabs)/(today)/index.tsx', 'myAssignedUpcoming', {
     assignments: [foreign, local], activeAssignments: [local], currentUserId: 'user', todayIso: '2026-10-06',
   });
   assert.deepEqual(select(), [local]);
@@ -43,7 +43,7 @@ test('Idag selects the next assignment from the current stable', async () => {
 test('Today counts only unread chats in the selected stable, excluding empty or read conversations', async () => {
   const unread = { id: 'unread', stableId: 'local', unreadCount: 2 };
   const direct = { id: 'direct', unreadCount: 1 };
-  const select = await loadScreenCallback('app/(tabs)/index.tsx', 'activeMessages', {
+  const select = await loadScreenCallback('app/(tabs)/(today)/index.tsx', 'activeMessages', {
     currentStableId: 'local', messageItems: [unread, direct,
       { id: 'empty', stableId: 'local', unreadCount: 0 },
       { id: 'legacy', stableId: 'local' },
@@ -106,27 +106,25 @@ test('calendar passes no action handlers to guests without parent callbacks', as
   assert.equal(buttons.length, 0);
 });
 
-test('Today opens the selected pass and refuses assignments from another stable', async () => {
-  const routes = [];
-  const open = await loadScreenCallback('app/(tabs)/index.tsx', 'handleOpenAssignment', {
+test('Today opens the selected pass in a detail sheet and refuses assignments from another stable', async () => {
+  const detailIds = [];
+  const open = await loadScreenCallback('app/(tabs)/(today)/index.tsx', 'handleOpenAssignment', {
     activeAssignments: [{ id: 'own-pass', stableId: 'stable', assigneeId: 'user', date: '2026-10-24' }],
-    currentUserId: 'user', router: { push: route => routes.push(route) },
+    setDetailAssignmentId: (id) => detailIds.push(id),
   });
   open('foreign-pass');
-  assert.equal(routes.length, 0);
+  assert.equal(detailIds.length, 0);
   open('own-pass');
-  assert.deepEqual(routes[0], { pathname: '/calendar', params: {
-    assignmentId: 'own-pass', date: '2026-10-24', section: 'pass', view: 'mine',
-  } });
+  assert.deepEqual(detailIds, ['own-pass']);
 });
 
 test('Today agenda orders late-added morning passes before lunch without changing source order', async () => {
   const lunch = { id: 'lunch', time: '12:00' };
   const morning = { id: 'morning', time: '07:00' };
   const todayDayGroup = { assignments: [lunch, morning] };
-  const select = await loadScreenCallback('app/(tabs)/index.tsx', 'todayAgendaAssignments', { todayDayGroup });
+  const select = await loadScreenCallback('app/(tabs)/(today)/index.tsx', 'todayAgendaAssignments', { todayDayGroup });
   assert.deepEqual(select(), [morning, lunch]);
   assert.deepEqual(todayDayGroup.assignments, [lunch, morning]);
-  const empty = await loadScreenCallback('app/(tabs)/index.tsx', 'todayAgendaAssignments', { todayDayGroup: undefined });
+  const empty = await loadScreenCallback('app/(tabs)/(today)/index.tsx', 'todayAgendaAssignments', { todayDayGroup: undefined });
   assert.deepEqual(empty(), []);
 });

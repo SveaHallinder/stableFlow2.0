@@ -51,12 +51,12 @@ async function backPress(file, dependencies) {
 test('members Back falls back to a route the current user can open', async () => {
   for (const owner of [false, true]) {
     const routes = [];
-    const callback = await loadCallback('app/members/index.tsx', 'handleExit', {
+    const callback = await loadCallback('app/(tabs)/(today)/members/index.tsx', 'handleExit', {
       router: { canGoBack: () => false, replace: route => routes.push(route) }, Platform: { OS: 'web' },
       derived: { canManageOnboardingAny: owner },
     });
     callback();
-    assert.deepEqual(routes, ['/menu']);
+    assert.deepEqual(routes, ['/']);
   }
 });
 for (const file of ['app/settings/index.tsx', 'app/settings/account.tsx', 'app/settings/notifications.tsx']) {
@@ -85,7 +85,7 @@ test('ordinary members can accept another invitation without gaining owner onboa
 test('member Ring opens the system dialer and reports an unavailable number or failed opening', async () => {
   for (const [phoneUrl, reject] of [['tel:+46701234567', false], [undefined, false], ['tel:+46701234567', true]]) {
     const opened = [], notices = [];
-    const callback = await loadCallback('app/members/[id].tsx', 'handleCall', {
+    const callback = await loadCallback('app/(tabs)/(today)/members/[id].tsx', 'handleCall', {
       phoneUrl, Linking: { openURL: async url => { opened.push(url); if (reject) throw new Error('dialer missing'); } },
       toast: { showToast: (...args) => notices.push(args) }, console: { warn() {} },
     });
@@ -97,7 +97,7 @@ test('member Ring opens the system dialer and reports an unavailable number or f
 });
 
 test('generic member role changes clear the stale custom role in both list and profile', async () => {
-  for (const [file, name, args] of [['app/members/index.tsx', 'handleRoleCycle', ['member', 'stable', 'staff']], ['app/members/[id].tsx', 'handleRoleCycle', []]]) {
+  for (const [file, name, args] of [['app/(tabs)/(today)/members/index.tsx', 'handleRoleCycle', ['member', 'stable', 'staff']], ['app/(tabs)/(today)/members/[id].tsx', 'handleRoleCycle', []]]) {
     const changes = [];
     const callback = await loadCallback(file, name, {
       roleOrder: ['admin', 'staff', 'rider'], member: { id: 'member' }, membership: { role: 'staff', customRole: 'Anställd' }, stableId: 'stable', canManageMembers: true, canManageMembersStable: () => true,
@@ -142,7 +142,7 @@ test('Min profil exposes Back, members and joining another stable before the leg
   assert.equal(header.props.subtitle, currentUser.name);
   assert.ok(header.props.left, 'Profile must expose a visible Back control');
   header.props.left.props.onPress();
-  assert.deepEqual(routes, ['/menu']);
+  assert.deepEqual(routes, ['/']);
   const members = nodes.find(node => node.props?.accessibilityLabel === 'Öppna medlemmar');
   const join = nodes.find(node => node.props?.accessibilityLabel === 'Gå med i annat stall');
   assert.ok(members);
@@ -182,36 +182,36 @@ async function renderMemberScreen(file, { owner, phone, desktop = false, self = 
 }
 
 test('own member profile does not offer an unusable self chat, while another member does', async () => {
-  const own = await renderMemberScreen('app/members/[id].tsx', { owner: true, self: true });
+  const own = await renderMemberScreen('app/(tabs)/(today)/members/[id].tsx', { owner: true, self: true });
   assert.equal(own.nodes.some(node => node.props?.accessibilityLabel === 'Chatta med Du'), false);
-  const other = await renderMemberScreen('app/members/[id].tsx', { owner: true });
+  const other = await renderMemberScreen('app/(tabs)/(today)/members/[id].tsx', { owner: true });
   assert.ok(other.nodes.some(node => node.props?.accessibilityLabel === 'Chatta med Lisa'));
 });
 
 test('actual member phone action sanitizes the available number and disables unavailable contact data', async () => {
-  const available = await renderMemberScreen('app/members/[id].tsx', { owner: true, phone: '+46 (70) 123-45-67' });
+  const available = await renderMemberScreen('app/(tabs)/(today)/members/[id].tsx', { owner: true, phone: '+46 (70) 123-45-67' });
   const call = available.nodes.find(node => node.props?.accessibilityLabel === 'Ring Lisa');
   assert.ok(call);
   assert.equal(call.props.disabled, false);
   assert.equal(call.children[1].props.style.color, '#111111', 'Dialer label remains readable on its white button');
   await call.props.onPress();
   assert.deepEqual(available.events, ['tel:+46701234567']);
-  const unavailable = await renderMemberScreen('app/members/[id].tsx', { owner: false });
+  const unavailable = await renderMemberScreen('app/(tabs)/(today)/members/[id].tsx', { owner: false });
   assert.equal(unavailable.nodes.find(node => node.props?.accessibilityLabel === 'Telefonnummer inte tillgängligt').props.disabled, true);
 });
 
 test('actual members header exposes the complete invite flow only to an owner', async () => {
-  const owner = await renderMemberScreen('app/members/index.tsx', { owner: true });
+  const owner = await renderMemberScreen('app/(tabs)/(today)/members/index.tsx', { owner: true });
   const header = owner.nodes.find(node => node.type === 'ScreenHeader');
   assert.equal(header.props.primaryAction.props.accessibilityLabel, 'Bjud in medlem');
   header.props.primaryAction.props.onPress();
   assert.deepEqual(JSON.parse(JSON.stringify(owner.events)), [{ pathname: '/(onboarding)/invite-members', params: { returnTo: '/members' } }]);
-  const member = await renderMemberScreen('app/members/index.tsx', { owner: false });
+  const member = await renderMemberScreen('app/(tabs)/(today)/members/index.tsx', { owner: false });
   assert.equal(member.nodes.find(node => node.type === 'ScreenHeader').props.primaryAction, null);
 });
 
 test('ordinary mobile members reach search and profiles before opening extra filters, then can reset an active filter', async () => {
-  const screen = await renderMemberScreen('app/members/index.tsx', { owner: false });
+  const screen = await renderMemberScreen('app/(tabs)/(today)/members/index.tsx', { owner: false });
   let nodes = screen.nodes;
   const find = label => nodes.find(node => node.props?.accessibilityLabel === label);
   const hasText = text => nodes.some(node => node.type === 'Text' && node.children.includes(text));
@@ -251,7 +251,7 @@ test('ordinary mobile members reach search and profiles before opening extra fil
 });
 
 test('desktop keeps its expanded filter aside and profile buttons do not wrap owner action buttons', async () => {
-  const { nodes } = await renderMemberScreen('app/members/index.tsx', { owner: true, desktop: true });
+  const { nodes } = await renderMemberScreen('app/(tabs)/(today)/members/index.tsx', { owner: true, desktop: true });
   assert.ok(nodes.some(node => node.type === 'Text' && node.children.includes('Roll')));
   assert.ok(nodes.some(node => node.type === 'Text' && node.children.includes('Häst')));
   assert.equal(nodes.filter(node => node.type === 'TextInput').length, 1);

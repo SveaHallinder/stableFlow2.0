@@ -339,7 +339,7 @@ export default function ResetPasswordScreen() {
     codeAttemptRef.current += 1;
     linkVersionRef.current += 1;
     if (codeVersionRef.current !== null) clearRecoveryCodeSession(codeVersionRef.current);
-    router.replace('/(auth)');
+    router.replace('/login');
   }, [codeRenderAttempt, displayedCodeVersion, router, settingSession]);
 
   const handleUpdatePassword = React.useCallback(async () => {
@@ -408,7 +408,7 @@ export default function ResetPasswordScreen() {
       setPassword('');
       setConfirmPassword('');
       toast.showToast('Lösenordet är uppdaterat.', 'success');
-      router.replace(primarySession?.user.id === verifiedSession.user.id ? '/(tabs)' : '/(auth)');
+      router.replace(primarySession?.user.id === verifiedSession.user.id ? '/' : '/login');
     } catch (error) {
       if (!isCurrent() || (verifiedCodeVersionRef.current !== null && verifiedOriginRef.current === 'code'
         && getRecoveryCodeState().version !== verifiedCodeVersionRef.current)) return;

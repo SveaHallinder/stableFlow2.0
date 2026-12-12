@@ -158,7 +158,7 @@ for (const width of [320, 390]) {
       expect(box.x).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width).toBeLessThanOrEqual(width + 1);
     }
-    const menu = page.getByRole('button', { name: 'Öppna meny', exact: true });
+    const menu = page.getByRole('button', { name: 'Öppna mer', exact: true });
     await expect(menu).toBeVisible();
     const menuBox = await menu.boundingBox();
     expect(menuBox.width).toBeGreaterThanOrEqual(44);
@@ -183,7 +183,7 @@ for (const width of [320, 390]) {
     await page.screenshot({ path: testInfo.outputPath(`figma-chat-${width}.png`) });
 
     await page.getByRole('button', { name: 'Tillbaka', exact: true }).click();
-    await page.getByRole('button', { name: 'Öppna meny', exact: true }).click();
+    await page.getByRole('button', { name: 'Öppna mer', exact: true }).click();
     await page.getByRole('button', { name: 'Min profil', exact: true }).click();
     await expect(page).toHaveURL(/\/profile(?:\?|$)/);
     await expect(page.getByText('QA Admin', { exact: true }).filter({ visible: true }).first()).toBeVisible();

@@ -14,7 +14,6 @@ import { Feather } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { theme } from '@/components/theme';
 import { ScreenHeader } from '@/components/ScreenHeader';
-import { DesktopNav } from '@/components/DesktopNav';
 import { StableSwitcher } from '@/components/StableSwitcher';
 import { Card, HeaderIconButton, Pill } from '@/components/Primitives';
 import { useAppData } from '@/context/AppDataContext';
@@ -61,7 +60,7 @@ export default function MembersScreen() {
       router.back();
       return;
     }
-    router.replace('/menu');
+    router.replace('/');
   }, [router]);
 
   const currentUser = state.users[state.currentUserId];
@@ -274,24 +273,9 @@ export default function MembersScreen() {
     [actions, router, state.currentStableId],
   );
 
-  const wrapDesktop = (content: React.ReactNode) => {
-    if (!isDesktopWeb) {
-      return content;
-    }
-    return (
-      <View style={styles.desktopShell}>
-        <View style={styles.desktopSidebar}>
-          <DesktopNav variant="sidebar" />
-        </View>
-        <View style={styles.desktopMain}>{content}</View>
-      </View>
-    );
-  };
-
   return (
     <LinearGradient colors={theme.gradients.background} style={styles.background}>
       <SafeAreaView style={styles.safeArea}>
-        {wrapDesktop(
           <>
             <ScreenHeader
               style={[styles.pageHeader, isDesktopWeb && styles.pageHeaderDesktop]}
@@ -642,8 +626,7 @@ export default function MembersScreen() {
                 </View>
               </View>
             </ScrollView>
-          </>,
-        )}
+          </>
       </SafeAreaView>
     </LinearGradient>
   );
@@ -657,7 +640,7 @@ const styles = StyleSheet.create({
   scroll: { flex: 1 },
   content: {
     paddingHorizontal: space.lg,
-    paddingBottom: 50,
+    paddingBottom: 120,
     gap: space.xl,
     paddingTop: 16,
   },

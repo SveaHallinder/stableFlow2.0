@@ -29,7 +29,7 @@ test('ISSUE-102: authRedirectUrl is platform-aware and screens use it (no stable
   assert.match(helper, /import \{ createURL \} from 'expo-linking'/);
   assert.match(helper, /return createURL\(path\)/); // Expo Go and installed builds
 
-  for (const f of ['app/(auth)/index.tsx', 'app/(auth)/forgot-password.tsx', 'app/settings/account.tsx']) {
+  for (const f of ['app/(auth)/login.tsx', 'app/(auth)/forgot-password.tsx', 'app/settings/account.tsx']) {
     const src = await readProjectFile(f);
     assert.match(src, /authRedirectUrl\(/, `${f} should call authRedirectUrl`);
     assert.doesNotMatch(src, /['"`]stableflow:\/\//, `${f} must not hardcode the native scheme`);
@@ -42,7 +42,7 @@ test('ISSUE-103: confirmAction falls back to window.confirm; no Alert.alert rema
   assert.match(helper, /Platform\.OS === 'web'/);
   assert.match(helper, /globalThis\.confirm/);
 
-  for (const f of ['app/(tabs)/feed.tsx', 'app/paddocks/index.tsx', 'app/members/index.tsx']) {
+  for (const f of ['app/(tabs)/feed.tsx', 'app/(tabs)/(today)/paddocks/index.tsx', 'app/(tabs)/(today)/members/index.tsx']) {
     const src = await readProjectFile(f);
     assert.match(src, /confirmAction\(/, `${f} should use confirmAction`);
     assert.doesNotMatch(src, /Alert\.alert/, `${f} must not use Alert.alert (no-op on web)`);

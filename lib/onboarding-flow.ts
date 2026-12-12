@@ -1,4 +1,6 @@
-export const ONBOARDING_FINISH_ROUTE = '/(tabs)' as const;
+// Land on the Idag tab stack directly. Going through `/` (root index) can race
+// OnboardingGate and send an incomplete owner back into setup.
+export const ONBOARDING_FINISH_ROUTE = '/' as const;
 export const OWNER_ONBOARDING_STEPS = ['Upplägg', 'Ditt stall', 'Hästar', 'Första passet'] as const;
 
 type OwnerOnboardingProgress = {

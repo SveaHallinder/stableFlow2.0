@@ -222,7 +222,7 @@ test('account deletion waits for acknowledgement before reporting success and le
   finish({ data: { deleted: true, user_id: dependencies.user.id }, error: null });
   await operation;
   assert.deepEqual(state.toasts, [['Ditt konto har raderats.', 'success']]);
-  assert.deepEqual(state.calls, [['invoke', 'delete-account', options], ['finishAccountDeletion', dependencies.user.id], ['replace', '/(auth)']]);
+  assert.deepEqual(state.calls, [['invoke', 'delete-account', options], ['finishAccountDeletion', dependencies.user.id], ['replace', '/login']]);
   assert.equal(state.deleting, false);
   assert.equal(state.confirmingDelete, false);
 });
