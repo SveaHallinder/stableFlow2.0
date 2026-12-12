@@ -7,6 +7,7 @@ import Logo from '@/assets/images/figma/logo.svg';
 import { HeaderActionButton, HeaderIconButton } from '@/components/Primitives';
 import { Avatar } from '@/components/Avatar';
 import { systemFonts, systemPalette } from '@/design/system';
+import { space, typeScale } from '@/design/tokens';
 import { useAppData } from '@/context/AppDataContext';
 import { useMoreMenuOptional } from '@/components/MoreMenu';
 import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
@@ -102,20 +103,61 @@ export const ScreenHeader = ({
 export default ScreenHeader;
 
 const styles = StyleSheet.create({
-  header: { minHeight: 76, paddingVertical: 14, paddingHorizontal: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  leading: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  header: {
+    minHeight: 76,
+    paddingVertical: space.default,
+    paddingHorizontal: space.screenMargin,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space.tight,
+  },
+  leading: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: space.tight },
   logo: { width: 28, height: 31, alignItems: 'center', justifyContent: 'center' },
-  titleStack: { flex: 1, minWidth: 0, gap: 4 },
-  title: { fontFamily: systemFonts.semibold, fontSize: 24, lineHeight: 31, letterSpacing: -0.7, color: systemPalette.textPrimary },
-  subtitle: { fontFamily: systemFonts.regular, fontSize: 13, lineHeight: 20, color: systemPalette.textSecondary },
-  desktopHeader: { minHeight: 94, paddingVertical: 22, paddingHorizontal: 4 },
+  titleStack: { flex: 1, minWidth: 0, gap: space.micro },
+  title: {
+    fontFamily: systemFonts.semibold,
+    fontSize: typeScale.xl,
+    lineHeight: 30,
+    letterSpacing: -0.7,
+    color: systemPalette.textPrimary,
+  },
+  subtitle: {
+    fontFamily: systemFonts.regular,
+    fontSize: typeScale.sm,
+    lineHeight: 20,
+    color: systemPalette.textSecondary,
+  },
+  desktopHeader: { minHeight: 94, paddingVertical: space.section, paddingHorizontal: space.micro },
   titleDesktop: { fontSize: 30, lineHeight: 38, letterSpacing: -0.9 },
-  headerNarrow: { paddingHorizontal: 16, gap: 8 },
+  headerNarrow: { paddingHorizontal: space.screenMargin, gap: space.tight },
   leadingNarrow: { gap: 6 },
   titleNarrow: { fontSize: 22, lineHeight: 28 },
-  actions: { flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: 5 },
-  accountButton: { minWidth: 44, minHeight: 50, alignItems: 'center', justifyContent: 'center', gap: 3 },
+  actions: { flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: space.tight },
+  accountButton: {
+    minWidth: space.touchTarget,
+    minHeight: space.touchTarget,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space.micro,
+  },
   avatar: { width: 28, height: 28, borderRadius: 14 },
-  initials: { width: 28, height: 28, lineHeight: 28, textAlign: 'center', borderRadius: 14, overflow: 'hidden', backgroundColor: systemPalette.surfaceAlt, color: systemPalette.textPrimary, fontFamily: systemFonts.medium, fontSize: 10 },
-  accountLabel: { fontFamily: systemFonts.medium, fontSize: 11, lineHeight: 15, color: systemPalette.textPrimary },
+  initials: {
+    width: 28,
+    height: 28,
+    lineHeight: 28,
+    textAlign: 'center',
+    borderRadius: 14,
+    overflow: 'hidden',
+    backgroundColor: systemPalette.surfaceAlt,
+    color: systemPalette.textPrimary,
+    fontFamily: systemFonts.medium,
+    fontSize: typeScale.xs,
+  },
+  accountLabel: {
+    fontFamily: systemFonts.medium,
+    fontSize: typeScale.xs,
+    lineHeight: 16,
+    color: systemPalette.textPrimary,
+  },
 });

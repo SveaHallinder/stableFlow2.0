@@ -14,13 +14,14 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { theme } from '@/components/theme';
 import { ScreenHeader } from '@/components/ScreenHeader';
-import { Card, HeaderActionButton } from '@/components/Primitives';
+import { Card, HeaderActionButton, Button, Chip } from '@/components/Primitives';
 import { Avatar } from '@/components/Avatar';
 import { StableSwitcher } from '@/components/StableSwitcher';
 import { radius, space } from '@/design/tokens';
 import { systemPalette } from '@/design/system';
 import { useAppData } from '@/context/AppDataContext';
 import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
+import { useBottomInset } from '@/hooks/useBottomInset';
 import type { MessagePreview } from '@/context/AppDataContext';
 import { MemberGroupCreateForm } from '@/components/MemberGroupModal';
 
@@ -112,6 +113,7 @@ export default function MessagesScreen() {
     [blockedUserIds, conversations, currentUserId],
   );
   const isDesktopWeb = useIsDesktopWeb();
+  const bottomInset = useBottomInset();
   const canManageOnboarding = derived.permissions.canManageOnboarding;
   const canOpenAdmin = canManageOnboarding;
   const [filter, setFilter] = React.useState<MessageFilter>('all');
@@ -295,7 +297,7 @@ export default function MessagesScreen() {
       {refreshError && <Text accessibilityRole="alert" style={styles.emptyText}>{refreshError} Oläststatus kan inte bekräftas just nu.</Text>}
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={[styles.content, isDesktopWeb && styles.contentDesktop]}
+        contentContainerStyle={[styles.content, isDesktopWeb && styles.contentDesktop, { paddingBottom: bottomInset }]}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
@@ -322,9 +324,13 @@ export default function MessagesScreen() {
             </View>
             <View style={styles.panelChips}>
               {([{ value: 'private', label: 'Privat chatt' }, { value: 'custom', label: 'Egen grupp' }] as const).map(option => (
-                <TouchableOpacity key={option.value} accessibilityRole="button" accessibilityLabel={option.label} accessibilityState={{ selected: newChatMode === option.value, disabled: creatingUserId !== null || creatingGroup }} disabled={creatingUserId !== null || creatingGroup} onPress={() => { if (!creatingRef.current && !creatingGroupRef.current) setNewChatMode(option.value); }} style={[styles.panelChip, newChatMode === option.value && styles.panelChipActive]}>
-                  <Text style={styles.panelChipText}>{option.label}</Text>
-                </TouchableOpacity>
+                <Chip
+                  key={option.value}
+                  label={option.label}
+                  active={newChatMode === option.value}
+                  disabled={creatingUserId !== null || creatingGroup}
+                  onPress={() => { if (!creatingRef.current && !creatingGroupRef.current) setNewChatMode(option.value); }}
+                />
               ))}
             </View>
             <View style={newChatMode !== 'private' && styles.hiddenChooser}>
@@ -356,26 +362,24 @@ export default function MessagesScreen() {
           <Card style={styles.newChatCard}>
             <Text style={styles.emptyTitle}>Stallchatten kunde inte laddas</Text>
             <Text style={styles.emptyText}>Stallchatten samlar alla medlemmar i det här stallet. Uppdatera chattlistan för att hämta den.</Text>
-            <TouchableOpacity accessibilityRole="button" disabled={refreshing} onPress={() => { void actions.refreshData(); }} style={[styles.emptyAction, styles.emptyActionPrimary]}>
-              <Text style={styles.emptyActionPrimaryText}>{refreshing ? 'Uppdaterar…' : 'Uppdatera chattar'}</Text>
-            </TouchableOpacity>
+            <Button
+              label={refreshing ? 'Uppdaterar…' : 'Uppdatera chattar'}
+              loading={refreshing}
+              disabled={refreshing}
+              onPress={() => { void actions.refreshData(); }}
+            />
           </Card>
         ) : null}
         <View style={styles.panelChips}>
           {FILTER_OPTIONS.map((option) => {
             const active = filter === option.value;
             return (
-              <TouchableOpacity
+              <Chip
                 key={option.value}
-                accessibilityRole="button"
-                accessibilityLabel={option.label}
-                accessibilityState={{ selected: active }}
-                style={[styles.panelChip, active && styles.panelChipActive]}
+                label={option.label}
+                active={active}
                 onPress={() => setFilter(option.value)}
-                activeOpacity={0.85}
-              >
-                <Text style={[styles.panelChipText, active && styles.panelChipTextActive]}>{option.label}</Text>
-              </TouchableOpacity>
+              />
             );
           })}
         </View>
@@ -389,7 +393,7 @@ const styles = StyleSheet.create({
   hiddenChooser: { display: 'none' },
   introduction: { gap: 7 },
   introductionTitle: { fontFamily: theme.fonts.semibold, fontSize: 17, lineHeight: 24, color: palette.primaryText },
-  newChatCard: { padding: 18, gap: 14 },
+  newChatCard: { gap: 16 },
   chooserHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
   closeChooser: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   memberSearch: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 46, paddingHorizontal: 12, borderWidth: 1, borderColor: palette.border, borderRadius: 12 },
@@ -414,8 +418,8 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
-    paddingHorizontal: 22,
-    paddingBottom: 120,
+    paddingHorizontal: 16,
+    paddingBottom: 0,
     paddingTop: 10,
     gap: 24,
   },
@@ -515,7 +519,7 @@ const styles = StyleSheet.create({
   emptyAction: {
     flexGrow: 1,
     minWidth: 140,
-    minHeight: 44,
+    minHeight: 48,
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: radius.full,
@@ -550,7 +554,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   panelChip: {
-    minHeight: 44,
+    minHeight: 48,
     justifyContent: 'center',
     paddingHorizontal: 12,
     paddingVertical: 6,

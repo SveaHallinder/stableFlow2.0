@@ -24,12 +24,12 @@ export default function RootLayout() {
   }, [fontError]);
 
   if (!fontsLoaded && !fontError) {
-    return <View style={loadingStyles.container}><ActivityIndicator color="#0099FF" /></View>;
+    return <View style={loadingStyles.container}><ActivityIndicator color={systemPalette.accentBright} /></View>;
   }
 
   return (
     <ErrorBoundary>
-      <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
+      <StatusBar barStyle="dark-content" backgroundColor={systemPalette.background} />
       <ToastProvider>
         <AuthProvider>
           <AuthGate>

@@ -12,6 +12,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { theme } from '@/components/theme';
+import { Card } from '@/components/Primitives';
 import { Avatar } from '@/components/Avatar';
 import { color, space, radius } from '@/design/tokens';
 import type { ActionResult, PostComment } from '@/context/AppDataContext';
@@ -114,7 +115,7 @@ export const PostCard = React.memo(function PostCard({
   };
 
   return (
-    <View style={styles.card}>
+    <Card elevated style={styles.card}>
       <View style={styles.header}>
         <View style={styles.avatarWrapper}>
           <Avatar source={data.avatar} style={styles.avatar} />
@@ -247,18 +248,14 @@ export const PostCard = React.memo(function PostCard({
         </View>
         </View>
       ) : null}
-    </View>
+    </Card>
   );
 });
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: palette.surface,
-    borderWidth: 1,
-    borderColor: palette.border,
-    borderRadius: 22,
-    padding: 18,
-    gap: 15,
+    gap: space.default,
+    borderRadius: radius.lg,
   },
   header: {
     flexDirection: 'row',
@@ -280,7 +277,7 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   author: {
-    fontSize: 15,
+    fontSize: 16,
     fontFamily: theme.fonts.semibold,
     fontWeight: '600',
     color: color.text,
@@ -292,13 +289,13 @@ const styles = StyleSheet.create({
     fontWeight: '400',
   },
   moreButton: {
-    width: 44,
-    height: 44,
+    width: space.touchTarget,
+    height: space.touchTarget,
     alignItems: 'center',
     justifyContent: 'center',
   },
   content: {
-    fontSize: 15,
+    fontSize: 16,
     fontFamily: theme.fonts.regular,
     color: color.text,
     lineHeight: 23,
@@ -314,7 +311,7 @@ const styles = StyleSheet.create({
   groupRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: space.xs,
+    gap: space.micro,
   },
   groupChip: {
     paddingHorizontal: 10,
@@ -323,7 +320,7 @@ const styles = StyleSheet.create({
     backgroundColor: palette.surfaceMuted,
   },
   groupChipText: {
-    fontSize: 11,
+    fontSize: 12,
     fontFamily: theme.fonts.regular,
     fontWeight: '400',
     color: palette.secondaryText,
@@ -364,23 +361,23 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    minWidth: 44,
-    minHeight: 44,
+    minWidth: space.touchTarget,
+    minHeight: space.touchTarget,
   },
   actionButtonActive: {
     opacity: 1,
   },
   actionText: {
-    fontSize: 15,
+    fontSize: 16,
     fontFamily: theme.fonts.regular,
     color: color.text,
     fontWeight: '400',
   },
   actionTextActive: {
-    color: palette.primary,
+    color: palette.accent,
   },
   commentComposer: {
-    marginTop: space.sm,
+    marginTop: space.tight,
     flexDirection: 'row',
     gap: 8,
     alignItems: 'center',
@@ -395,7 +392,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     fontSize: 16,
     fontFamily: theme.fonts.regular,
-    minHeight: 44,
+    minHeight: space.touchTarget,
     color: palette.primaryText,
   },
   commentSendButton: {
@@ -405,7 +402,7 @@ const styles = StyleSheet.create({
     backgroundColor: palette.surface,
     borderWidth: 1,
     borderColor: palette.border,
-    minHeight: 44,
+    minHeight: space.touchTarget,
     justifyContent: 'center',
   },
   commentSendButtonDisabled: {

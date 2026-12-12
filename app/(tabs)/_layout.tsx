@@ -7,6 +7,8 @@ import { DesktopNav } from '@/components/DesktopNav';
 import { AppIcon } from '@/components/AppIcon';
 import { useAuth } from '@/context/AuthContext';
 import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
+import { TAB_BAR_HEIGHT } from '@/hooks/useBottomInset';
+import { space, typeScale } from '@/design/tokens';
 import { registerTodayHomeReset } from '@/lib/todayNavigation';
 
 const palette = theme.colors;
@@ -74,7 +76,7 @@ export default function TabLayout() {
         headerShown: false,
         tabBarStyle: hideTabs || isDesktopWeb
           ? styles.tabBarHidden
-          : [styles.tabBar, { height: 64 + insets.bottom, paddingBottom: Math.max(8, insets.bottom) }],
+          : [styles.tabBar, { height: TAB_BAR_HEIGHT + insets.bottom, paddingBottom: Math.max(space.tight, insets.bottom) }],
         tabBarActiveTintColor: palette.primaryText,
         tabBarInactiveTintColor: palette.secondaryText,
         tabBarActiveBackgroundColor: 'transparent',
@@ -134,11 +136,11 @@ const styles = StyleSheet.create({
     paddingTop: 9, paddingHorizontal: 8, elevation: 0,
   },
   tabBarItem: { minHeight: 48, minWidth: 44, paddingVertical: 2, justifyContent: 'center' },
-  tabBarLabel: { fontFamily: theme.fonts.regular, fontSize: 10, marginTop: 4 },
+  tabBarLabel: { fontFamily: theme.fonts.regular, fontSize: typeScale.xs, marginTop: space.micro },
   tabBarHidden: { display: 'none' },
   desktopShell: { flex: 1, flexDirection: 'row', backgroundColor: palette.background },
   desktopSidebar: {
-    width: 238, paddingHorizontal: 20, paddingTop: 28, paddingBottom: 24,
+    width: 238, paddingHorizontal: space.screenMargin, paddingTop: 28, paddingBottom: 24,
     borderRightWidth: 1, borderRightColor: palette.border, backgroundColor: palette.surface,
   },
   desktopMain: { flex: 1, minWidth: 0, backgroundColor: palette.background },

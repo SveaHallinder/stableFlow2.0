@@ -1,9 +1,10 @@
 import React from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { theme } from '@/components/theme';
+import { Chip } from '@/components/Primitives';
 import { useAppData } from '@/context/AppDataContext';
-import { radius } from '@/design/tokens';
+import { radius, space, typeScale } from '@/design/tokens';
 import { roleLabels } from '@/lib/roleLabels';
 
 const palette = theme.colors;
@@ -54,21 +55,18 @@ export function StableSwitcher({
           {stablesToShow.map((stable) => {
             const active = stable.id === currentStableId;
             return (
-              <TouchableOpacity
+              <Chip
                 key={stable.id}
-                style={[styles.chip, active && styles.chipActive]}
+                label={stable.name}
+                active={active}
                 disabled={disabled}
-                onPress={() => { if (!disabled) actions.setCurrentStable(stable.id); }}
-                activeOpacity={0.85}
-                accessibilityRole="button"
+                onPress={() => {
+                  if (!disabled) actions.setCurrentStable(stable.id);
+                }}
                 accessibilityLabel={`Byt till ${stable.name}`}
-                accessibilityState={{ selected: active, disabled }}
-                aria-pressed={active}
-              >
-                <Text style={[styles.chipText, active && styles.chipTextActive]}>
-                  {stable.name}
-                </Text>
-              </TouchableOpacity>
+                style={styles.chip}
+                textStyle={active ? [styles.chipText, styles.chipTextActive] : styles.chipText}
+              />
             );
           })}
         </ScrollView>
@@ -87,10 +85,10 @@ export function StableSwitcher({
 
 const styles = StyleSheet.create({
   wrap: {
-    paddingHorizontal: 20,
+    paddingHorizontal: space.screenMargin,
     paddingTop: 0,
     paddingBottom: 0,
-    gap: 4,
+    gap: space.micro,
   },
   wrapInline: {
     paddingHorizontal: 0,
@@ -100,37 +98,31 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 8,
+    gap: space.tight,
   },
   label: {
     fontFamily: theme.fonts.regular,
-    fontSize: 12,
+    fontSize: typeScale.xs,
     fontWeight: '400',
     color: palette.secondaryText,
   },
   chipRow: {
     flexDirection: 'row',
-    gap: 8,
-    paddingRight: 8,
+    gap: space.tight,
+    paddingRight: space.tight,
   },
   chipScroll: {
     flex: 1,
     minWidth: 0,
   },
   chip: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    minHeight: 44,
-    justifyContent: 'center',
-    borderRadius: radius.full,
     backgroundColor: 'transparent',
-  },
-  chipActive: {
-    backgroundColor: 'transparent',
+    borderWidth: 0,
+    paddingHorizontal: space.tight,
   },
   chipText: {
     fontFamily: theme.fonts.regular,
-    fontSize: 12,
+    fontSize: typeScale.xs,
     fontWeight: '400',
     color: palette.primaryText,
   },
@@ -140,12 +132,12 @@ const styles = StyleSheet.create({
   },
   location: {
     fontFamily: theme.fonts.regular,
-    fontSize: 12,
+    fontSize: typeScale.xs,
     color: palette.secondaryText,
   },
   accessPill: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingHorizontal: space.tight,
+    paddingVertical: space.micro,
     borderRadius: radius.full,
     backgroundColor: palette.surfaceTint,
     borderWidth: StyleSheet.hairlineWidth,
@@ -153,7 +145,7 @@ const styles = StyleSheet.create({
   },
   accessPillText: {
     fontFamily: theme.fonts.regular,
-    fontSize: 11,
+    fontSize: typeScale.xs,
     fontWeight: '400',
     color: palette.secondaryText,
   },
