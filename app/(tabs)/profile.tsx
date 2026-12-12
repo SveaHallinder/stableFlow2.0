@@ -485,20 +485,20 @@ export default function ProfileScreen() {
                 {awaySection}
               </View>
             <View style={styles.desktopMain}>
+              {hasStable ? upcomingSection : null}
               {noStableSection}
               {adminSection}
               {defaultPassSection}
-              {hasStable ? upcomingSection : null}
             </View>
           </View>
         ) : (
           <>
             {heroSection}
+            {hasStable ? upcomingSection : null}
             {membersSection}
             {noStableSection}
             {adminSection}
             {defaultPassSection}
-            {hasStable ? upcomingSection : null}
             {settingsSection}
             {awaySection}
             </>

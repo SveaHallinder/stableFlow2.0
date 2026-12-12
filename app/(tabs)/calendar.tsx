@@ -1660,19 +1660,21 @@ export default function CalendarScreen() {
                 <Ionicons name="chevron-back-outline" size={20} color={palette.primaryText} />
               </TouchableOpacity>
               <View style={styles.weekTitleBlock}>
-                <Text style={styles.weekTitle}>
-                  {weekNumber ? `Vecka ${weekNumber}` : 'Veckoschema'}
-                </Text>
+                <View style={styles.weekTitleRow}>
+                  <Text style={styles.weekTitle}>
+                    {weekNumber ? `Vecka ${weekNumber}` : 'Veckoschema'}
+                  </Text>
+                  <TouchableOpacity
+                    style={styles.weekFastaLink}
+                    onPress={() => router.push('/season-schedule')}
+                    accessibilityRole="button"
+                    accessibilityLabel="Fasta pass"
+                    activeOpacity={0.85}
+                  >
+                    <Text style={styles.weekFastaLinkText}>Fasta pass</Text>
+                  </TouchableOpacity>
+                </View>
                 {weekRangeLabel ? <Text style={styles.weekSubtitle}>{weekRangeLabel}</Text> : null}
-                <TouchableOpacity
-                  style={styles.weekFastaLink}
-                  onPress={() => router.push('/season-schedule')}
-                  accessibilityRole="button"
-                  accessibilityLabel="Fasta pass"
-                  activeOpacity={0.85}
-                >
-                  <Text style={styles.weekFastaLinkText}>Fasta pass</Text>
-                </TouchableOpacity>
               </View>
               <TouchableOpacity
                 style={[styles.weekButton, !canGoNextWeek && styles.weekButtonDisabled]}
@@ -3717,7 +3719,14 @@ const styles = StyleSheet.create({
   dateDotScheduledActive: { backgroundColor: '#FFFFFF' },
   textControl: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 7, alignSelf: 'flex-start', paddingHorizontal: 4 },
   textControlLabel: { fontFamily: theme.fonts.medium, fontSize: 12, color: palette.secondaryText },
-  weekFastaLink: { minHeight: 32, justifyContent: 'center', alignSelf: 'center', paddingHorizontal: 2 },
+  weekTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    flexWrap: 'wrap',
+  },
+  weekFastaLink: { minHeight: 28, justifyContent: 'center', paddingHorizontal: 2 },
   weekFastaLinkText: { fontFamily: theme.fonts.medium, fontSize: 12, color: palette.primary },
   passToolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   passViewGroup: { flexDirection: 'row', padding: 4, borderRadius: 14, backgroundColor: color.cardGlass, gap: 3 },
