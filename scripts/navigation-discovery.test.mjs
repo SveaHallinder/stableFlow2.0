@@ -55,6 +55,8 @@ function renderModule(path, {
     },
     '@expo/vector-icons': { Ionicons: 'Ionicons' },
     '@/hooks/useIsDesktopWeb': { useIsDesktopWeb: () => false },
+    '@/hooks/useBottomInset': { useBottomInset: () => 120, TAB_BAR_HEIGHT: 64 },
+    '@/design/tokens': { space: { screenMargin: 16, tight: 8, default: 16, section: 24, micro: 4, touchTarget: 48 }, typeScale: { xs: 12, sm: 14, md: 16, lg: 20, xl: 24 }, layout: { tabBarHeight: 64 }, color: {}, radius: {} },
     '@/context/AppDataContext': {
       useAppData: () => ({
         state: {
@@ -71,7 +73,7 @@ function renderModule(path, {
     },
     '@/components/theme': { theme: { colors: { background: '#fff', surface: '#fff', surfaceTint: '#f5f5f5', border: '#ddd', primaryText: '#111', secondaryText: '#666', primary: '#09f' }, fonts: { regular: 'Inter', semibold: 'Inter-SemiBold' } } },
     '@/design/system': { systemFonts: { regular: 'Inter', medium: 'Inter-Medium', semibold: 'Inter-SemiBold' }, systemPalette: { textPrimary: '#111', textSecondary: '#666', surfaceAlt: '#eee' } },
-    '@/components/Primitives': { Card: 'Card', HeaderIconButton: 'HeaderIconButton', HeaderActionButton: 'HeaderActionButton' },
+    '@/components/Primitives': { Card: 'Card', HeaderIconButton: 'HeaderIconButton', HeaderActionButton: 'HeaderActionButton', Button: 'Button', Chip: 'Chip', SectionHeader: 'SectionHeader', ListRow: 'ListRow' },
     '@/components/Avatar': { Avatar: 'Avatar' },
     '@/components/AppIcon': { AppIcon: 'AppIcon' },
     '@/components/DesktopNav': { DesktopNav: 'DesktopNav' },

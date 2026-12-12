@@ -36,13 +36,20 @@ function fixture({ owner = true, viewer = 'me', participants = ['me', 'a', 'b'],
     if (name === 'expo-router') return { useRouter: () => ({ push: route => routes.push(route), replace: route => routes.push(route), canGoBack: () => false }), useLocalSearchParams: () => ({ id: 'group' }) };
     if (name === 'expo-router/react-navigation') return { useIsFocused: () => true };
     if (name === '@/hooks/useIsDesktopWeb') return { useIsDesktopWeb: () => false };
+    if (name === '@/hooks/useBottomInset') return { useBottomInset: () => 120, TAB_BAR_HEIGHT: 64 };
     if (name === '@/components/ToastProvider') return { useToast: () => ({ showToast() {} }) };
     if (name === '@/lib/chatReadReceipts') return readHelpers.exports;
     if (name === '@/components/theme') return { theme: { colors: {}, fonts: {}, gradients: { background: [] } } };
     if (name === '@/design/system') return { systemPalette: {} };
-    if (name === '@/design/tokens') return { radius: {}, space: {} };
+    if (name === '@/design/tokens') return { radius: {}, space: { screenMargin: 16, cardPadding: 16, touchTarget: 48, tight: 8, default: 16, section: 24, micro: 4, xs: 4, sm: 8, md: 16, lg: 24, xl: 32 }, typeScale: { xs: 12, sm: 14, md: 16, lg: 20, xl: 24, hero: 32 }, layout: { tabBarHeight: 64 }, color: {} };
     if (name === '@/lib/ids') return { generateId: () => `request-${++nextId}` };
     if (name === '@/lib/confirm') return { confirmAction: async prompt => { prompts.push(prompt); return confirmations.length ? confirmations.shift() : true; } };
+    if (name === '@/components/Primitives') return {
+      Card: (props) => ({ type: 'Card', props }),
+      HeaderActionButton: (props) => ({ type: 'HeaderActionButton', props }),
+      Button: (props) => ({ type: 'Button', props: { accessibilityLabel: props.label, ...props } }),
+      Chip: (props) => ({ type: 'Chip', props: { accessibilityLabel: props.label, accessibilityState: { selected: props.active, disabled: props.disabled }, ...props } }),
+    };
     return new Proxy({}, { get: (_, key) => key });
   };
   const module = { exports: {} };
@@ -53,7 +60,7 @@ function fixture({ owner = true, viewer = 'me', participants = ['me', 'a', 'b'],
   return { state, controls, calls, created, left, prompts, routes, render, response(value) { response = value; } };
 }
 function all(node) { if (Array.isArray(node)) return node.flatMap(all); if (!node || typeof node !== 'object') return []; return [node, ...all(node.props?.children), ...all(node.props?.primaryAction)]; }
-function find(tree, label) { return all(tree).find(node => node.props?.accessibilityLabel === label); }
+function find(tree, label) { return all(tree).find(node => node.props?.accessibilityLabel === label || node.props?.label === label); }
 function validGroup(f) { let tree = f.render(); find(tree, 'Gruppnamn').props.onChangeText('Fodergänget'); tree = f.render(); find(tree, 'Välj Anna').props.onPress(); tree = f.render(); find(tree, 'Välj Bo').props.onPress(); return f.render(); }
 
 test('create group uses accepted same-stable checkboxes, includes creator and enforces two other participants', () => {

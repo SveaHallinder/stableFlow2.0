@@ -31,9 +31,16 @@ function fixture() {
     if (name === 'expo-router') return { useRouter: () => ({ push: route => routes.push(route) }) };
     if (name === '@/context/AppDataContext') return { useAppData: () => ({ state, actions, derived: { permissions: {} } }) };
     if (name === '@/components/theme') return { theme: { colors: {}, fonts: {} } };
-    if (name === '@/design/tokens') return { radius: {}, space: {} };
+    if (name === '@/design/tokens') return { radius: {}, space: { screenMargin: 16, cardPadding: 16, touchTarget: 48, tight: 8, default: 16, section: 24, micro: 4, xs: 4, sm: 8, md: 16, lg: 24, xl: 32 }, typeScale: { xs: 12, sm: 14, md: 16, lg: 20, xl: 24, hero: 32 }, layout: { tabBarHeight: 64 }, color: {} };
     if (name === '@/design/system') return { systemPalette: {} };
     if (name === '@/hooks/useIsDesktopWeb') return { useIsDesktopWeb: () => false };
+    if (name === '@/hooks/useBottomInset') return { useBottomInset: () => 120, TAB_BAR_HEIGHT: 64 };
+    if (name === '@/components/Primitives') return {
+      Card: (props) => ({ type: 'Card', props }),
+      HeaderActionButton: (props) => ({ type: 'HeaderActionButton', props }),
+      Button: (props) => ({ type: 'Button', props: { accessibilityLabel: props.label, ...props } }),
+      Chip: (props) => ({ type: 'Chip', props: { accessibilityLabel: props.label, accessibilityState: { selected: props.active, disabled: props.disabled }, ...props } }),
+    };
     return new Proxy({}, { get: (_, key) => key });
   };
   const module = { exports: {} };
@@ -47,7 +54,7 @@ function all(node) {
   if (!node || typeof node !== 'object') return [];
   return [node, ...all(node.props?.children), ...all(node.props?.primaryAction)];
 }
-function find(tree, label) { return all(tree).find(node => node.props?.accessibilityLabel === label); }
+function find(tree, label) { return all(tree).find(node => node.props?.accessibilityLabel === label || node.props?.label === label); }
 function open(f) {
   const action = all(f.render()).find(node => node.props?.label === 'Ny chatt');
   assert.ok(action, 'new chat must have a visible text entry');

@@ -93,7 +93,7 @@ const errorStyles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     padding: 32,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: systemPalette.background,
   },
   title: {
     fontSize: 20,
@@ -183,7 +183,7 @@ const loadingStyles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: systemPalette.background,
     gap: 12,
   },
   text: {
