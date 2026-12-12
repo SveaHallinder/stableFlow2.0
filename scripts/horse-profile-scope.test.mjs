@@ -54,7 +54,7 @@ function screenHarness(horseStableCanEdit, hasHorseStableAccess = true) {
     return new Proxy({}, { get: (_, key) => key });
   };
   const module = { exports: {} };
-  const source = readFileSync(new URL('../app/horses/[id].tsx', import.meta.url), 'utf8');
+  const source = readFileSync(new URL('../app/(tabs)/index/horses/[id].tsx', import.meta.url), 'utf8');
   vm.runInNewContext(ts.transpileModule(source, {
     compilerOptions: { jsx: ts.JsxEmit.React, module: ts.ModuleKind.CommonJS, esModuleInterop: true },
   }).outputText, { module, exports: module.exports, require });

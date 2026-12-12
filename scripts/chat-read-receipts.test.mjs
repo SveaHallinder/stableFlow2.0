@@ -187,7 +187,7 @@ test('unloaded singular empty state remains outside the scroll history, without 
  const f=await componentFixture();const scroll=f.scroll();const text=node=>typeof node==='object'&&node?node.children.map(text).join(' '):String(node??'');assert.doesNotMatch(text(scroll),/utanför den historik/);assert.match(f.text,/1 oläst meddelande finns utanför den historik/);assert.equal(f.requests.length,0);f.dispose();
 });
 test('actual message-list click navigates without any local mark/reset',async()=>{
- const source=await readFile(join(chosen,'app/(tabs)/messages.tsx'),'utf8'),a=ts.createSourceFile('Messages.tsx',source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX),screen=a.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name?.text==='MessagesScreen');
+ const source=await readFile(join(chosen,'app/(tabs)/messages/index.tsx'),'utf8'),a=ts.createSourceFile('Messages.tsx',source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX),screen=a.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name?.text==='MessagesScreen');
  const declaration=screen.body.statements.filter(ts.isVariableStatement).flatMap(n=>[...n.declarationList.declarations]).find(n=>n.name.getText(a)==='handleOpenConversation');const marks=[],navigations=[];
  const open=(await compile(`export default ({actions,router})=>(${declaration.initializer.getText(a)});`)).default({actions:{markConversationRead:chat=>marks.push(chat)},router:{push:value=>navigations.push(value)}});open({id:CHAT,title:'Peer'});assert.equal(marks.length,0);assert.equal(navigations[0].params.id,CHAT);
 });

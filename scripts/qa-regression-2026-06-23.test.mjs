@@ -17,7 +17,7 @@ async function readProjectFile(path) {
 // hook on web/iOS, including timeouts, invalid data and stale requests.
 
 test('ISSUE-001: WeatherPanel ends loading on error and shows only confirmed weather', async () => {
-  const screen = await readProjectFile('app/(tabs)/index.tsx');
+  const screen = await readProjectFile('app/(tabs)/index/index.tsx');
   const parsed = ts.createSourceFile('index.tsx', screen, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   const panel = parsed.statements.find((node) => ts.isFunctionDeclaration(node) && node.name?.text === 'WeatherPanel');
   assert.ok(panel, 'The actual WeatherPanel component must exist');

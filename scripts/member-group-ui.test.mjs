@@ -46,7 +46,7 @@ function fixture({ owner = true, viewer = 'me', participants = ['me', 'a', 'b'],
     return new Proxy({}, { get: (_, key) => key });
   };
   const module = { exports: {} };
-  const file = screen === 'messages' ? 'app/(tabs)/messages.tsx' : screen === 'chat' ? 'app/chat/[id].tsx' : 'components/MemberGroupModal.tsx';
+  const file = screen === 'messages' ? 'app/(tabs)/messages/index.tsx' : screen === 'chat' ? 'app/chat/[id].tsx' : 'components/MemberGroupModal.tsx';
   const source = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
   vm.runInNewContext(ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.React, module: ts.ModuleKind.CommonJS, esModuleInterop: true } }).outputText, { module, exports: module.exports, require, console });
   const render = (name = screen === 'group' ? 'MemberGroupCreateForm' : 'default') => { cursor = 0; return module.exports[name]({ conversationId: 'group', onCreated: item => created.push(item), onLeft: () => left.push(true), onClose() {} }); };

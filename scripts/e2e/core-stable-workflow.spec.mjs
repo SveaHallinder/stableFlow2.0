@@ -238,7 +238,7 @@ test('Owner plans a ride → linked rider completes it → visible linked horse 
 test('Desktop contact → horse care → calendar → completed profile and calendar history', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1280, height: 1000 });
   await boot(page);
-  await button(page, 'Öppna meny').click();
+  await button(page, 'Öppna mer').click();
   await button(page, 'Kontakter').click();
   await button(page, 'Lägg till kontakt').click();
   await visibleText(page, 'Veterinär').first().click();

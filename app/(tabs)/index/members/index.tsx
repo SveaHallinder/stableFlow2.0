@@ -61,7 +61,7 @@ export default function MembersScreen() {
       router.back();
       return;
     }
-    router.replace('/menu');
+    router.replace('/');
   }, [router]);
 
   const currentUser = state.users[state.currentUserId];
@@ -657,7 +657,7 @@ const styles = StyleSheet.create({
   scroll: { flex: 1 },
   content: {
     paddingHorizontal: space.lg,
-    paddingBottom: 50,
+    paddingBottom: 120,
     gap: space.xl,
     paddingTop: 16,
   },

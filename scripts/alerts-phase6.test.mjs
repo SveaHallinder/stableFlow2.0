@@ -40,7 +40,7 @@ test('phase 6 app state exposes create and resolve alert actions', async () => {
 });
 
 test('phase 6 UI separates important alerts from feed posts', async () => {
-  const todayScreen = await readProjectFile('app/(tabs)/index.tsx');
+  const todayScreen = await readProjectFile('app/(tabs)/index/index.tsx');
   const feedScreen = await readProjectFile('app/(tabs)/feed.tsx');
 
   assert.match(todayScreen, /activeStableAlerts/i);

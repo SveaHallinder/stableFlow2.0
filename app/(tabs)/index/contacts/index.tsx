@@ -404,7 +404,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: 20,
     paddingTop: 16,
-    paddingBottom: 50,
+    paddingBottom: 120,
     gap: 14,
   },
   scrollContentDesktop: {

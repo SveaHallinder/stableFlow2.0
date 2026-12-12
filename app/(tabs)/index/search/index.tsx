@@ -928,26 +928,26 @@ export default function SearchScreen() {
 
   const handleOpenStable = React.useCallback(
     (stable: StableResult) => {
-      openStableRoute(stable.id, '/menu');
+      openStableRoute(stable.id, '/');
     },
     [openStableRoute],
   );
 
   const handleOpenStables = React.useCallback(() => {
-    openRouteWithFallback('/menu');
+    openRouteWithFallback('/');
   }, [openRouteWithFallback]);
 
   const handleOpenFarm = React.useCallback(
     (farm: FarmResult) => {
       const stableForFarm = stablesInScope.find((stable) => stable.farmId === farm.id && stable.id === fallbackStableId)
         ?? stablesInScope.find((stable) => stable.farmId === farm.id);
-      if (stableForFarm) openStableRoute(stableForFarm.id, '/menu');
+      if (stableForFarm) openStableRoute(stableForFarm.id, '/');
     },
     [fallbackStableId, openStableRoute, stablesInScope],
   );
 
   const handleOpenFarms = React.useCallback(() => {
-    openRouteWithFallback('/menu');
+    openRouteWithFallback('/');
   }, [openRouteWithFallback]);
 
   const handleOpenRideType = React.useCallback(
@@ -1484,7 +1484,7 @@ const styles = StyleSheet.create({
   background: { flex: 1 },
   safeArea: { flex: 1, backgroundColor: palette.background },
   scroll: { flex: 1 },
-  content: { paddingHorizontal: 20, paddingBottom: 32, gap: 16 },
+  content: { paddingHorizontal: 20, paddingBottom: 120, gap: 16 },
   contentDesktop: { paddingHorizontal: 0, maxWidth: 1400, width: '100%', alignSelf: 'center' },
   searchBar: { marginTop: 4 },
   hintCard: { padding: 16, gap: 8 },

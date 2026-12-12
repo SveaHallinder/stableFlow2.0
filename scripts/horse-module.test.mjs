@@ -18,7 +18,7 @@ async function pathExists(path) {
 }
 
 test('horse module exposes list filters and profile navigation', async () => {
-  const listSql = await readProjectFile('app/(tabs)/stable-horses.tsx');
+  const listSql = await readProjectFile('app/(tabs)/stable-horses/index.tsx');
 
   assert.ok(listSql.includes('type HorseListFilter'));
   assert.match(listSql, /label: 'Alla'/);
@@ -28,9 +28,9 @@ test('horse module exposes list filters and profile navigation', async () => {
 });
 
 test('horse profile route shows the required Phase 2 sections', async () => {
-  assert.equal(await pathExists('app/horses/[id].tsx'), true);
+  assert.equal(await pathExists('app/(tabs)/index/horses/[id].tsx'), true);
 
-  const profileRoute = await readProjectFile('app/horses/[id].tsx');
+  const profileRoute = await readProjectFile('app/(tabs)/index/horses/[id].tsx');
 
   assert.ok(profileRoute.includes('Dagens status'));
   assert.ok(profileRoute.includes('Foderplan'));

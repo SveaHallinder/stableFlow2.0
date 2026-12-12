@@ -37,7 +37,7 @@ function fixture() {
     return new Proxy({}, { get: (_, key) => key });
   };
   const module = { exports: {} };
-  const source = readFileSync(new URL('../app/(tabs)/messages.tsx', import.meta.url), 'utf8');
+  const source = readFileSync(new URL('../app/(tabs)/messages/index.tsx', import.meta.url), 'utf8');
   vm.runInNewContext(ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.React, module: ts.ModuleKind.CommonJS, esModuleInterop: true } }).outputText, { module, exports: module.exports, require, console });
   const render = () => { cursor = 0; return module.exports.default(); };
   return { state, routes, calls, render, response(value) { response = value; } };

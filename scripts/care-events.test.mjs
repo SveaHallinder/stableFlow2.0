@@ -83,8 +83,8 @@ test('Phase 5 — Migration + schema mirror care_events_contacts', async () => {
 });
 
 test('Phase 5 — Horse profile, contacts page and Vård filter wired', async () => {
-  const horseProfile = await readProjectFile('app/horses/[id].tsx');
-  const contactsPage = await readProjectFile('app/contacts/index.tsx');
+  const horseProfile = await readProjectFile('app/(tabs)/index/horses/[id].tsx');
+  const contactsPage = await readProjectFile('app/(tabs)/index/contacts/index.tsx');
   const calendar = await readProjectFile('app/(tabs)/calendar.tsx');
   const adminPage = await readProjectFile('app/admin/index.tsx');
 

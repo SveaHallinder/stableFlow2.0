@@ -43,6 +43,7 @@ import { deriveFeedFocus, deriveTodayOverview, getCurrentFeedSlot } from '@/lib/
 import { getPaddockHorses, hasUnconfirmedPaddockLinks } from '@/lib/paddockLinks';
 import { formatShortDate, formatTimeAgo } from '@/lib/time';
 import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
+import { useAssignmentActions } from '@/hooks/useAssignmentActions';
 import { useWeather } from '@/hooks/useWeather';
 
 const palette = theme.colors;
@@ -118,6 +119,8 @@ export default function OverviewScreen() {
   const [eventKind, setEventKind] = React.useState<'event' | 'important' | 'urgent'>('event');
   const [tourVisible, setTourVisible] = React.useState(tour === 'intro');
   const [tourStep, setTourStep] = React.useState(0);
+  const [detailAssignmentId, setDetailAssignmentId] = React.useState<string | undefined>();
+  const assignmentActions = useAssignmentActions();
 
   React.useEffect(() => {
     if (eventsModalVisible) {
@@ -136,6 +139,8 @@ export default function OverviewScreen() {
 
   const { permissions } = derived;
   const canManageDayEvents = permissions.canManageDayEvents;
+  const canClaimAssignments = permissions.canClaimAssignments;
+  const canCompleteAssignments = permissions.canCompleteAssignments;
   const canResolveStableAlerts =
     permissions.canManageAssignments ||
     permissions.canManageDayEvents ||
@@ -535,11 +540,21 @@ export default function OverviewScreen() {
   const handleOpenAssignment = React.useCallback((assignmentId: string) => {
     const assignment = activeAssignments.find((item) => item.id === assignmentId);
     if (!assignment) return;
-    router.push({ pathname: '/calendar', params: {
-      assignmentId: assignment.id, date: assignment.date, section: 'pass',
-      view: assignment.assigneeId === currentUserId ? 'mine' : 'all',
-    } });
-  }, [activeAssignments, currentUserId, router]);
+    setDetailAssignmentId(assignment.id);
+  }, [activeAssignments]);
+
+  const handleCompleteAssignment = React.useCallback((assignmentId: string) => {
+    void assignmentActions.completeAssignment(assignmentId);
+  }, [assignmentActions]);
+
+  const handleClaimAssignment = React.useCallback((assignmentId: string) => {
+    void assignmentActions.claimAssignment(assignmentId);
+  }, [assignmentActions]);
+
+  const detailAssignment = React.useMemo(
+    () => (detailAssignmentId ? activeAssignments.find((item) => item.id === detailAssignmentId) : undefined),
+    [activeAssignments, detailAssignmentId],
+  );
 
 
   const handleSubmitEvent = React.useCallback(async () => {
@@ -1197,22 +1212,39 @@ export default function OverviewScreen() {
       </View>
       <Card style={styles.workspaceNextPass}>
         {myNextAssignment ? <>
-          <View style={styles.workspaceSectionHeader}>
-            <Text style={styles.workspaceDate}>{myNextAssignment.date === todayIso ? 'Idag' : formatShortDate(myNextAssignment.date)} · {myNextAssignmentTimeLabel}</Text>
-            <Text style={styles.workspacePersonalLabel}>Ditt pass</Text>
-          </View>
-          <View style={styles.workspacePassHeading}>
-            <View style={styles.workspaceTypeIcon}><AppIcon name="calendar" size={23} /></View>
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={styles.workspacePassTitle}>{myNextAssignment.label}</Text>
-              <Text style={styles.workspaceSubtitle}>{stableName}</Text>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Visa detaljer för ${myNextAssignment.label}`} onPress={() => handleOpenAssignment(myNextAssignment.id)} activeOpacity={0.85}>
+            <View style={styles.workspaceSectionHeader}>
+              <Text style={styles.workspaceDate}>{myNextAssignment.date === todayIso ? 'Idag' : formatShortDate(myNextAssignment.date)} · {myNextAssignmentTimeLabel}</Text>
+              <Text style={styles.workspacePersonalLabel}>Ditt pass</Text>
             </View>
-          </View>
-          {derived.cleanAssignmentNote(myNextAssignment.note) ? <Text style={styles.workspacePassNote}>{derived.cleanAssignmentNote(myNextAssignment.note)}</Text> : null}
+            <View style={styles.workspacePassHeading}>
+              <View style={styles.workspaceTypeIcon}><AppIcon name="calendar" size={23} /></View>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={styles.workspacePassTitle}>{myNextAssignment.label}</Text>
+                <Text style={styles.workspaceSubtitle}>{stableName}</Text>
+              </View>
+            </View>
+            {derived.cleanAssignmentNote(myNextAssignment.note) ? <Text style={styles.workspacePassNote}>{derived.cleanAssignmentNote(myNextAssignment.note)}</Text> : null}
+          </TouchableOpacity>
           <View style={styles.workspacePassFooter}>
-            <Text style={styles.workspaceSubtitle}>Detaljer, instruktioner och klarmarkering.</Text>
+            {canCompleteAssignments ? (
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel={`Markera ${myNextAssignment.label} klart`}
+                accessibilityState={{ busy: assignmentActions.isSaving(myNextAssignment.id) }}
+                disabled={assignmentActions.isSaving(myNextAssignment.id)}
+                onPress={() => handleCompleteAssignment(myNextAssignment.id)}
+                style={styles.workspacePrimaryButton}
+                activeOpacity={0.85}
+              >
+                <Feather name="check" size={17} color={palette.primaryText} />
+                <Text style={styles.workspacePrimaryButtonText}>
+                  {assignmentActions.isSaving(myNextAssignment.id) ? 'Sparar…' : 'Klart'}
+                </Text>
+              </TouchableOpacity>
+            ) : null}
             <TouchableOpacity accessibilityRole="button" accessibilityLabel="Öppna mitt pass" onPress={() => handleOpenAssignment(myNextAssignment.id)} style={styles.workspaceButton} activeOpacity={0.8}>
-              <Feather name="arrow-right" size={17} color={palette.primaryText} /><Text style={styles.workspaceButtonText}>Öppna mitt pass</Text>
+              <Feather name="arrow-right" size={17} color={palette.primaryText} /><Text style={styles.workspaceButtonText}>Visa detaljer</Text>
             </TouchableOpacity>
           </View>
         </> : <>
@@ -1230,17 +1262,59 @@ export default function OverviewScreen() {
         <TouchableOpacity accessibilityRole="button" onPress={handleOpenCalendar} style={styles.workspaceTextAction}><Text style={styles.workspaceLink}>Hela schemat</Text></TouchableOpacity>
       </View>
       <Card style={styles.workspaceAgenda}>
-        {todayAgendaAssignments.map((assignment) => (
-          <TouchableOpacity key={assignment.id} accessibilityRole="button" accessibilityLabel={`Öppna ${assignment.label} ${assignment.time}`} onPress={() => handleOpenAssignment(assignment.id)} style={styles.workspaceAgendaRow} activeOpacity={0.8}>
-            <Text style={styles.workspaceTime}>{assignment.time}</Text>
-            <View style={styles.workspaceAgendaIcon}><Feather name={assignment.status === 'completed' ? 'check' : 'clock'} size={17} color={palette.primaryText} /></View>
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={styles.workspaceAgendaTitle}>{assignment.label}</Text>
-              <Text style={styles.workspaceSubtitle}>{assignment.status === 'completed' ? 'Klart · ' : ''}{assignment.assigneeId ? state.users[assignment.assigneeId]?.name ?? 'Tilldelad medlem' : 'Ledigt · Ansvarig behövs'}</Text>
+        {todayAgendaAssignments.map((assignment) => {
+          const isMine = assignment.assigneeId === currentUserId && assignment.status === 'assigned';
+          const isOpen = assignment.status === 'open';
+          const isSaving = assignmentActions.isSaving(assignment.id);
+          const isClaiming = assignmentActions.isClaiming(assignment.id);
+          return (
+            <View key={assignment.id} style={styles.workspaceAgendaRow}>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel={`Öppna ${assignment.label} ${assignment.time}`}
+                onPress={() => handleOpenAssignment(assignment.id)}
+                style={styles.workspaceAgendaMain}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.workspaceTime}>{assignment.time}</Text>
+                <View style={styles.workspaceAgendaIcon}><Feather name={assignment.status === 'completed' ? 'check' : 'clock'} size={17} color={palette.primaryText} /></View>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={styles.workspaceAgendaTitle}>{assignment.label}</Text>
+                  <Text style={styles.workspaceSubtitle}>{assignment.status === 'completed' ? 'Klart · ' : ''}{assignment.assigneeId ? state.users[assignment.assigneeId]?.name ?? 'Tilldelad medlem' : 'Ledigt · Ansvarig behövs'}</Text>
+                </View>
+              </TouchableOpacity>
+              {isMine && canCompleteAssignments ? (
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel={`Markera ${assignment.label} klart`}
+                  accessibilityState={{ busy: isSaving }}
+                  disabled={isSaving}
+                  onPress={() => handleCompleteAssignment(assignment.id)}
+                  style={styles.workspaceInlineAction}
+                  activeOpacity={0.85}
+                >
+                  <Feather name="check" size={14} color={palette.primaryText} />
+                  <Text style={styles.workspaceInlineActionText}>{isSaving ? '…' : 'Klart'}</Text>
+                </TouchableOpacity>
+              ) : isOpen && canClaimAssignments ? (
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel={`Ta ${assignment.label}`}
+                  accessibilityState={{ busy: isClaiming }}
+                  disabled={isClaiming}
+                  onPress={() => handleClaimAssignment(assignment.id)}
+                  style={styles.workspaceInlineAction}
+                  activeOpacity={0.85}
+                >
+                  <Feather name="plus" size={14} color={palette.primaryText} />
+                  <Text style={styles.workspaceInlineActionText}>{isClaiming ? '…' : 'Ta pass'}</Text>
+                </TouchableOpacity>
+              ) : (
+                <Feather name="chevron-right" size={17} color={palette.secondaryText} />
+              )}
             </View>
-            <Feather name="chevron-right" size={17} color={palette.secondaryText} />
-          </TouchableOpacity>
-        ))}
+          );
+        })}
         {!todayAgendaAssignments.length ? <View style={styles.workspaceEmpty}><Text style={styles.workspaceAgendaTitle}>Inga stallpass idag</Text><Text style={styles.workspaceSubtitle}>Kommande pass och stallets övriga aktiviteter finns i schemat.</Text></View> : null}
       </Card>
     </View>
@@ -1303,6 +1377,64 @@ export default function OverviewScreen() {
           </View>
       </ScrollView>
     </SafeAreaView>
+      <QuickActionSheet
+        visible={Boolean(detailAssignment)}
+        title={detailAssignment?.label ?? 'Pass'}
+        description={detailAssignment ? `${detailAssignment.date === todayIso ? 'Idag' : formatShortDate(detailAssignment.date)} · ${detailAssignment.time}` : undefined}
+        onClose={() => setDetailAssignmentId(undefined)}
+        primaryLabel={
+          detailAssignment?.status === 'assigned' && detailAssignment.assigneeId === currentUserId && canCompleteAssignments
+            ? (assignmentActions.isSaving(detailAssignment.id) ? 'Sparar…' : 'Klart')
+            : detailAssignment?.status === 'open' && canClaimAssignments
+              ? (assignmentActions.isClaiming(detailAssignment.id) ? 'Tar pass…' : 'Ta pass')
+              : undefined
+        }
+        primaryDisabled={
+          detailAssignment
+            ? assignmentActions.isSaving(detailAssignment.id) || assignmentActions.isClaiming(detailAssignment.id)
+            : true
+        }
+        onPrimary={
+          detailAssignment?.status === 'assigned' && detailAssignment.assigneeId === currentUserId && canCompleteAssignments
+            ? () => { void assignmentActions.completeAssignment(detailAssignment.id).then((result) => { if (result.success) setDetailAssignmentId(undefined); }); }
+            : detailAssignment?.status === 'open' && canClaimAssignments
+              ? () => { void assignmentActions.claimAssignment(detailAssignment.id).then((result) => { if (result.success) setDetailAssignmentId(undefined); }); }
+              : undefined
+        }
+        secondaryLabel="Öppna i schema"
+        onSecondary={() => {
+          if (!detailAssignment) return;
+          const id = detailAssignment.id;
+          setDetailAssignmentId(undefined);
+          router.push({
+            pathname: '/calendar',
+            params: {
+              assignmentId: id,
+              date: detailAssignment.date,
+              section: 'pass',
+              view: detailAssignment.assigneeId === currentUserId ? 'mine' : 'all',
+            },
+          });
+        }}
+      >
+        {detailAssignment ? (
+          <View style={styles.assignmentDetailBody}>
+            <Text style={styles.workspaceSubtitle}>
+              {detailAssignment.status === 'completed'
+                ? 'Klart'
+                : detailAssignment.assigneeId
+                  ? `Ansvarig: ${state.users[detailAssignment.assigneeId]?.name ?? 'Medlem'}`
+                  : 'Ledigt pass'}
+            </Text>
+            {derived.cleanAssignmentNote(detailAssignment.note) ? (
+              <Text style={styles.workspacePassNote}>{derived.cleanAssignmentNote(detailAssignment.note)}</Text>
+            ) : (
+              <Text style={styles.workspaceSubtitle}>Inga särskilda instruktioner.</Text>
+            )}
+          </View>
+        ) : null}
+      </QuickActionSheet>
+
       <QuickActionSheet
         visible={eventsModalVisible}
         title="Händelser"
@@ -1698,14 +1830,44 @@ const styles = StyleSheet.create({
   workspaceTypeIcon: { width: 44, height: 44, borderRadius: 13, backgroundColor: palette.surfaceTint, alignItems: 'center', justifyContent: 'center' },
   workspacePassTitle: { fontFamily: theme.fonts.semibold, fontSize: 22, lineHeight: 29, letterSpacing: -0.6, color: palette.primaryText },
   workspacePassNote: { fontFamily: theme.fonts.regular, fontSize: 14, lineHeight: 23, color: palette.secondaryText },
-  workspacePassFooter: { gap: 14, paddingTop: 16, borderTopWidth: 1, borderTopColor: palette.border },
+  workspacePassFooter: { gap: 12, paddingTop: 16, borderTopWidth: 1, borderTopColor: palette.border },
+  workspacePrimaryButton: {
+    alignSelf: 'stretch',
+    minHeight: 48,
+    paddingHorizontal: 16,
+    paddingVertical: 13,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: palette.primaryText,
+    backgroundColor: palette.surfaceTint,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 9,
+  },
+  workspacePrimaryButtonText: { fontFamily: theme.fonts.semibold, fontSize: 15, color: palette.primaryText },
   workspaceButton: { alignSelf: 'flex-start', minHeight: 46, paddingHorizontal: 16, paddingVertical: 12, borderRadius: 12, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surface, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9 },
   workspaceButtonText: { fontFamily: theme.fonts.semibold, fontSize: 13, color: palette.primaryText },
   workspaceAgenda: { paddingHorizontal: 20, paddingVertical: 5 },
-  workspaceAgendaRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 17, gap: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: palette.border },
+  workspaceAgendaRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 14, gap: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: palette.border },
+  workspaceAgendaMain: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10 },
   workspaceTime: { width: 38, fontFamily: theme.fonts.regular, fontSize: 11, color: palette.secondaryText },
   workspaceAgendaIcon: { width: 30, height: 30, borderRadius: 10, backgroundColor: palette.surfaceTint, alignItems: 'center', justifyContent: 'center' },
   workspaceAgendaTitle: { fontFamily: theme.fonts.semibold, fontSize: 13, lineHeight: 20, color: palette.primaryText },
+  workspaceInlineAction: {
+    minHeight: 40,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: palette.border,
+    backgroundColor: palette.surfaceTint,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  workspaceInlineActionText: { fontFamily: theme.fonts.semibold, fontSize: 12, color: palette.primaryText },
+  assignmentDetailBody: { gap: 12 },
   workspaceEmpty: { paddingVertical: 23, gap: 5 },
   workspaceStaffing: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, backgroundColor: palette.surfaceTint, borderRadius: 14, borderWidth: 1, borderColor: palette.border },
   workspaceDisclosure: { minHeight: 52, paddingHorizontal: 15, flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderColor: palette.border, borderRadius: 13 },

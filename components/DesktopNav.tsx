@@ -35,7 +35,8 @@ const navGroups: NavGroup[] = [
   { items: [
     { label: 'Mitt stall', route: '/admin', icon: 'stable', adminOnly: true },
     { label: 'Medlemmar', route: '/members', icon: 'members' },
-    { label: 'Meny', route: '/menu', icon: 'menu' },
+    { label: 'Kontakter', route: '/contacts', icon: 'contacts' },
+    { label: 'Hagar', route: '/paddocks', icon: 'paddocks' },
   ] },
 ];
 

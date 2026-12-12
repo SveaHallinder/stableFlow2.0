@@ -5,7 +5,7 @@ import test from 'node:test';
 import { URL } from 'node:url';
 import ts from 'typescript';
 
-const source = await readFile(new URL('../app/(tabs)/messages.tsx', import.meta.url), 'utf8');
+const source = await readFile(new URL('../app/(tabs)/messages/index.tsx', import.meta.url), 'utf8');
 const ast = ts.createSourceFile('messages.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 const screen = ast.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === 'MessagesScreen');
 
