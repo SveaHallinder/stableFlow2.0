@@ -14,6 +14,7 @@ import { useRouter, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppIcon } from '@/components/AppIcon';
 import { Avatar } from '@/components/Avatar';
+import { useFeedbackOptional } from '@/components/FeedbackModal';
 import { theme } from '@/components/theme';
 import { useAppData } from '@/context/AppDataContext';
 
@@ -22,7 +23,8 @@ const palette = theme.colors;
 type MoreItem = {
   title: string;
   description: string;
-  route: Href;
+  route?: Href;
+  action?: 'feedback';
   icon: keyof typeof Ionicons.glyphMap;
   horse?: boolean;
 };
@@ -37,6 +39,7 @@ const accountItems: MoreItem[] = [
   { title: 'Mina fasta pass', description: 'Dina återkommande veckodagar', route: '/season-schedule', icon: 'repeat-outline' },
   { title: 'Kontoinställningar', description: 'Redigera profil, lösenord och logga ut', route: '/settings/account', icon: 'settings-outline' },
   { title: 'Notiser', description: 'Push och påminnelser', route: '/settings/notifications', icon: 'notifications-outline' },
+  { title: 'Skicka feedback', description: 'Rapportera buggar, förbättringar och önskemål', action: 'feedback', icon: 'chatbubble-ellipses-outline' },
   { title: 'Gå med i ett annat stall', description: 'Använd en inbjudan eller stallkod', route: '/(onboarding)/join', icon: 'enter-outline' },
 ];
 
@@ -77,6 +80,7 @@ export function useMoreMenuOptional() {
 function MoreSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const feedback = useFeedbackOptional();
   const { state, derived } = useAppData();
   const user = state.users[state.currentUserId];
   const stable = state.stables.find((item) => item.id === state.currentStableId);
@@ -88,12 +92,25 @@ function MoreSheet({ visible, onClose }: { visible: boolean; onClose: () => void
     });
   }, [onClose, router]);
 
+  const openFeedback = React.useCallback(() => {
+    onClose();
+    requestAnimationFrame(() => {
+      feedback?.open();
+    });
+  }, [feedback, onClose]);
+
   const renderItem = (item: MoreItem) => (
     <TouchableOpacity
       key={item.title}
       accessibilityRole="button"
       accessibilityLabel={item.title}
-      onPress={() => navigate(item.route)}
+      onPress={() => {
+        if (item.action === 'feedback') {
+          openFeedback();
+          return;
+        }
+        if (item.route) navigate(item.route);
+      }}
       style={styles.row}
       activeOpacity={0.8}
     >
