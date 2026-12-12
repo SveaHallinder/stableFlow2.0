@@ -15,6 +15,11 @@ function screenHarness(horseStableCanEdit, hasHorseStableAccess = true) {
       if (!(index in values)) values[index] = typeof initial === 'function' ? initial() : initial;
       return [values[index], value => { values[index] = typeof value === 'function' ? value(values[index]) : value; }];
     },
+    useRef(initial) {
+      const index = cursor++;
+      if (!(index in values)) values[index] = { current: initial };
+      return values[index];
+    },
     useCallback: callback => callback,
   };
   const horse = { id: 'horse-a', name: 'Saga', stableId: 'stable-a' };
@@ -36,7 +41,11 @@ function screenHarness(horseStableCanEdit, hasHorseStableAccess = true) {
   const require = name => {
     if (name === 'react') return React;
     if (name === 'react-native') return native;
-    if (name === 'expo-router') return { useLocalSearchParams: () => ({ id: horse.id }), useRouter: () => ({ canGoBack: () => true }) };
+    if (name === 'expo-router') return {
+      useLocalSearchParams: () => ({ id: horse.id }),
+      useRouter: () => ({ canGoBack: () => true, replace() {}, back() {} }),
+      useFocusEffect() {},
+    };
     if (name === '@/context/AppDataContext') return { useAppData: () => {
       const canEdit = membership.find(item => item.stableId === state.currentStableId)?.access === 'edit';
       const permissions = { canManageHorses: canEdit, canUpdateHorseStatus: canEdit, canManageRideLogs: canEdit, canManageCareEvents: canEdit };

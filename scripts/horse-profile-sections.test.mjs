@@ -15,6 +15,11 @@ function screenHarness() {
       if (!(index in values)) values[index] = initial;
       return [values[index], value => { values[index] = typeof value === 'function' ? value(values[index]) : value; }];
     },
+    useRef(initial) {
+      const index = cursor++;
+      if (!(index in values)) values[index] = { current: initial };
+      return values[index];
+    },
     useCallback: callback => callback,
   };
   const horse = { id: 'horse-1', name: 'Cinder', stableId: 'stable-1', ownerUserId: 'owner' };
@@ -24,7 +29,11 @@ function screenHarness() {
   const require = name => {
     if (name === 'react') return React;
     if (name === 'react-native') return native;
-    if (name === 'expo-router') return { useLocalSearchParams: () => ({ id: horse.id }), useRouter: () => ({ canGoBack: () => true }) };
+    if (name === 'expo-router') return {
+      useLocalSearchParams: () => ({ id: horse.id }),
+      useRouter: () => ({ canGoBack: () => true, replace() {}, back() {} }),
+      useFocusEffect() {},
+    };
     if (name === '@/context/AppDataContext') return { useAppData: () => ({ state, derived: { permissions: {} }, actions: {} }) };
     if (name === '@/context/AuthContext') return { useAuth: () => ({ user: { id: 'owner' } }) };
     if (name === '@/components/theme') return { theme: { colors, gradients: { background: [] }, fonts: {} } };
