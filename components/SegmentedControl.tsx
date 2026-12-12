@@ -1,7 +1,7 @@
 import React from 'react';
 import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Chip } from '@/components/Primitives';
-import { color, radius, space } from '@/design/tokens';
+import { color, space } from '@/design/tokens';
 import { systemFonts, systemPalette } from '@/design/system';
 
 export type SegmentOption<T extends string> = {
@@ -56,19 +56,19 @@ export function SegmentedControl<T extends string>({
 const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
-    gap: space.micro,
-    padding: space.micro,
-    borderRadius: radius.full,
-    backgroundColor: color.cardGlass,
+    gap: space.tight,
+    padding: 0,
+    borderRadius: 0,
+    backgroundColor: 'transparent',
   },
   chip: {
     flex: 1,
     minHeight: space.touchTarget,
     borderWidth: 0,
-    backgroundColor: 'transparent',
+    backgroundColor: color.cardGlass,
   },
   chipActive: {
-    backgroundColor: color.card,
+    backgroundColor: color.ink,
     borderWidth: 0,
   },
   label: {
@@ -79,7 +79,8 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   labelActive: {
-    color: systemPalette.textPrimary,
+    color: systemPalette.textInverse,
+    fontFamily: systemFonts.semibold,
     fontWeight: '600',
   },
 });

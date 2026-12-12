@@ -1,6 +1,5 @@
 import React from 'react';
 import {
-  ActivityIndicator,
   Linking,
   RefreshControl,
   ScrollView,
@@ -25,13 +24,10 @@ import { StableSwitcher } from '@/components/StableSwitcher';
 import { useAppData } from '@/context/AppDataContext';
 import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
 import type {
-  Assignment,
   AssignmentSlot,
-  AssignmentStatus,
   DefaultPass,
   WeekdayIndex,
 } from '@/context/AppDataContext';
-import { useToast } from '@/components/ToastProvider';
 import { roleLabels } from '@/lib/roleLabels';
 import HorseIcon from '@/assets/images/figma/profile-horse.svg';
 import LocationIcon from '@/assets/images/figma/profile-location.svg';
@@ -60,12 +56,6 @@ function hasDefaultPass(passes: DefaultPass[], weekday: WeekdayIndex, slot: Assi
   return passes.some((entry) => entry.weekday === weekday && entry.slot === slot);
 }
 
-const assignmentStatusStyles: Record<AssignmentStatus, { label: string; background: string; text: string }> = {
-  open: { label: 'Ledigt', background: theme.tints.warning, text: theme.colors.warning },
-  assigned: { label: 'Tilldelad', background: theme.tints.accent, text: theme.colors.accent },
-  completed: { label: 'Bekräftad', background: theme.tints.primary, text: theme.colors.primary },
-};
-
 export default function ProfileScreen() {
   const router = useRouter();
   const handleBack = React.useCallback(() => {
@@ -76,7 +66,6 @@ export default function ProfileScreen() {
   const { state, derived, actions, refreshing } = useAppData();
   const { currentUserId, users, currentStableId } = state;
   const currentUser = users[currentUserId];
-  const toast = useToast();
   const [defaultPassSaving, setDefaultPassSaving] = React.useState(false);
   const defaultPassSavingRef = React.useRef(false);
   const [defaultPassError, setDefaultPassError] = React.useState<string | null>(null);
@@ -94,9 +83,6 @@ export default function ProfileScreen() {
   const [defaultPassAnchor, setDefaultPassAnchor] = React.useState<number | null>(null);
   const [highlightDefaultPass, setHighlightDefaultPass] = React.useState(false);
   const [didScrollToSection, setDidScrollToSection] = React.useState(false);
-  const [claimingAssignmentIds, setClaimingAssignmentIds] = React.useState<Set<string>>(
-    () => new Set(),
-  );
   const isDesktopWeb = useIsDesktopWeb();
   const bottomInset = useBottomInset();
   const currentStable = state.stables.find((stable) => stable.id === currentStableId);
@@ -112,24 +98,6 @@ export default function ProfileScreen() {
         user.membership.some((entry) => entry.stableId === currentStableId),
       ).length,
     [currentStableId, users],
-  );
-
-  const upcomingAssignmentsView = React.useMemo(
-    () =>
-      upcomingAssignments.map((assignment) => {
-        const endTime = derived.getAssignmentEndTime(assignment);
-        const timeLabel = endTime ? `${assignment.time}–${endTime}` : assignment.time;
-        return {
-          assignment,
-          assigneeName: assignment.assigneeId
-            ? users[assignment.assigneeId]?.name ?? undefined
-            : undefined,
-          isCurrentUser: assignment.assigneeId === currentUserId,
-          timeLabel,
-          note: derived.cleanAssignmentNote(assignment.note),
-        };
-      }),
-    [upcomingAssignments, users, currentUserId, derived],
   );
 
   const scrollToDefaultPass = React.useCallback(() => {
@@ -184,30 +152,6 @@ export default function ProfileScreen() {
   const handleOpenSupport = React.useCallback(() => {
     void Linking.openURL(SUPPORT_URL);
   }, []);
-
-  const handleTakeAssignment = React.useCallback(
-    async (assignmentId: string) => {
-      if (claimingAssignmentIds.has(assignmentId)) {
-        return;
-      }
-      setClaimingAssignmentIds((current) => new Set(current).add(assignmentId));
-      try {
-        const result = await actions.claimAssignment(assignmentId);
-        if (result.success && result.data) {
-          toast.showToast(`${result.data.label} ${result.data.time} är nu ditt.`, 'success');
-        } else if (!result.success) {
-          toast.showToast(result.reason, 'error');
-        }
-      } finally {
-        setClaimingAssignmentIds((current) => {
-          const next = new Set(current);
-          next.delete(assignmentId);
-          return next;
-        });
-      }
-    },
-    [actions, claimingAssignmentIds, toast],
-  );
 
   if (!currentUser) {
     return (
@@ -465,37 +409,29 @@ export default function ProfileScreen() {
     </View>
   );
 
+  const assignedTodayCount = upcomingAssignments.filter(
+    (assignment) => assignment.assigneeId === currentUserId && assignment.status === 'assigned',
+  ).length;
   const upcomingSection = (
-    <View style={[styles.sectionBlock, isDesktopWeb && styles.sectionBlockDesktop]}>
-      <View style={styles.sectionHeader}>
-        <View style={styles.sectionTitleGroup}>
-          <Text style={styles.sectionTitle}>Kommande uppgifter</Text>
-          <View style={styles.sectionDot} />
-          <Text style={styles.sectionCount}>{upcomingAssignments.length}</Text>
-        </View>
-        <TouchableOpacity style={styles.sectionActionButton} onPress={() => router.push('/calendar?view=mine')} activeOpacity={0.85} accessibilityRole="button">
-          <Text style={styles.sectionAction}>Visa schema</Text>
-        </TouchableOpacity>
+    <TouchableOpacity
+      style={[styles.passSummaryRow, isDesktopWeb && styles.sectionBlockDesktop]}
+      onPress={() => router.push('/calendar?view=mine')}
+      activeOpacity={0.85}
+      accessibilityRole="button"
+      accessibilityLabel="Mina pass idag"
+    >
+      <View style={styles.passSummaryText}>
+        <Text style={styles.passSummaryTitle}>Mina pass idag</Text>
+        <Text style={styles.passSummaryMeta}>
+          {assignedTodayCount > 0
+            ? `${assignedTodayCount} tilldelat`
+            : upcomingAssignments.length > 0
+              ? `${upcomingAssignments.length} kommande`
+              : 'Inga pass inplanerade'}
+        </Text>
       </View>
-      <View style={styles.assignmentList}>
-        {upcomingAssignmentsView.length > 0 ? (
-          upcomingAssignmentsView.map(({ assignment, assigneeName, isCurrentUser, timeLabel, note }) => (
-            <AssignmentCard
-              key={assignment.id}
-              assignment={assignment}
-              assigneeName={assigneeName}
-              isCurrentUser={isCurrentUser}
-              timeLabel={timeLabel}
-              note={note}
-              isPending={claimingAssignmentIds.has(assignment.id)}
-              onTakeAssignment={handleTakeAssignment}
-            />
-          ))
-        ) : (
-          <Text style={styles.emptyHint}>Inga pass inplanerade ännu.</Text>
-        )}
-      </View>
-    </View>
+      <Feather name="chevron-right" size={18} color={palette.secondaryText} />
+    </TouchableOpacity>
   );
 
   const awaySection = hasAwayNotices ? (
@@ -521,16 +457,8 @@ export default function ProfileScreen() {
           subtitle={currentUser.name}
           showSearch={false}
           left={<HeaderIconButton accessibilityLabel="Tillbaka" onPress={handleBack}><Feather name="arrow-left" size={20} color={palette.primaryText} /></HeaderIconButton>}
-          right={
-            <HeaderIconButton
-              accessibilityLabel="Inställningar"
-              onPress={handleOpenSettings}
-            >
-              <Feather name="settings" size={18} color={palette.primaryText} />
-            </HeaderIconButton>
-          }
         />
-        {!isDesktopWeb ? <StableSwitcher /> : null}
+        {!isDesktopWeb ? <StableSwitcher showLocation={false} /> : null}
         <ScrollView
           ref={scrollRef}
           style={styles.scroll}
@@ -596,84 +524,6 @@ const DetailRow = React.memo(function DetailRow({ icon, text }: { icon: keyof ty
     </View>
   );
 });
-
-const AssignmentCard = React.memo(function AssignmentCard({
-  assignment,
-  assigneeName,
-  isCurrentUser,
-  timeLabel,
-  note,
-  isPending,
-  onTakeAssignment,
-}: {
-  assignment: Assignment;
-  assigneeName?: string;
-  isCurrentUser: boolean;
-  timeLabel: string;
-  note?: string;
-  isPending: boolean;
-  onTakeAssignment: (assignmentId: string) => void | Promise<void>;
-}) {
-  const status = assignmentStatusStyles[assignment.status];
-
-  return (
-    <Card tone="muted" style={styles.assignmentCard}>
-      <View style={styles.assignmentHeader}>
-        <View style={styles.assignmentInfo}>
-          <Text style={styles.assignmentTitle}>{formatAssignmentTitle(assignment)}</Text>
-          <Text style={styles.assignmentMeta}>
-            {formatDateLabel(assignment.date)} · {timeLabel}
-          </Text>
-        </View>
-        <View style={[styles.assignmentStatus, { backgroundColor: status.background }]}>
-          <Text style={[styles.assignmentStatusText, { color: status.text }]}>{status.label}</Text>
-        </View>
-      </View>
-      {assigneeName ? (
-        <Text style={styles.assignmentAssignee}>Ansvar: {isCurrentUser ? 'Du' : assigneeName}</Text>
-      ) : null}
-      {note ? <Text style={styles.assignmentNote}>{note}</Text> : null}
-      {assignment.status === 'open' ? (
-        <TouchableOpacity
-          style={[styles.assignmentAction, isPending && styles.assignmentActionDisabled]}
-          activeOpacity={0.85}
-          onPress={() => void onTakeAssignment(assignment.id)}
-          disabled={isPending}
-          accessibilityRole="button"
-          accessibilityLabel={isPending ? 'Tar passet' : `Ta ${formatAssignmentTitle(assignment)}`}
-          accessibilityState={{ disabled: isPending, busy: isPending }}
-        >
-          {isPending ? <ActivityIndicator size="small" color={palette.primaryText} /> : null}
-          <Text style={styles.assignmentActionLabel}>
-            {isPending ? 'Tar pass...' : 'Ta passet'}
-          </Text>
-        </TouchableOpacity>
-      ) : null}
-    </Card>
-  );
-});
-
-function formatDateLabel(isoDate: string) {
-  return new Date(`${isoDate}T00:00:00`).toLocaleDateString('sv-SE', {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'numeric',
-  });
-}
-
-function formatAssignmentTitle(assignment: Assignment) {
-  const label = assignment.label.toLowerCase();
-  if (label.includes('morgon')) {
-    return 'Morgonpass';
-  }
-  if (label.includes('kväll')) {
-    return 'Kvällspass';
-  }
-  if (label.includes('lunch')) {
-    return 'Lunchpass';
-  }
-  return assignment.label;
-}
 
 function formatRange(start: string, end: string) {
   const startDate = new Date(`${start}T00:00:00`);
@@ -810,9 +660,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     minHeight: 44,
-    backgroundColor: palette.surface,
-    borderWidth: 1,
-    borderColor: palette.border,
+    backgroundColor: palette.surfaceTint,
+    borderWidth: 0,
     borderRadius: radius.full,
     paddingHorizontal: 14,
     paddingVertical: 8,
@@ -828,9 +677,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     minHeight: 44,
-    backgroundColor: palette.surface,
-    borderWidth: 1,
-    borderColor: palette.border,
+    backgroundColor: palette.surfaceTint,
+    borderWidth: 0,
     borderRadius: radius.full,
     paddingHorizontal: 14,
     paddingVertical: 8,
@@ -843,10 +691,10 @@ const styles = StyleSheet.create({
   },
   infoCard: {
     gap: 12,
-    paddingHorizontal: 20,
-    paddingVertical: 18,
-    borderWidth: 1,
-    borderRadius: radius.sm,
+    paddingHorizontal: 16,
+    paddingVertical: 16,
+    borderWidth: 0,
+    borderRadius: radius.lg,
     backgroundColor: palette.surface,
   },
   infoTitle: {
@@ -901,10 +749,10 @@ const styles = StyleSheet.create({
   },
   adminCard: {
     gap: 12,
-    paddingHorizontal: 20,
-    paddingVertical: 18,
-    borderWidth: 1,
-    borderRadius: radius.sm,
+    paddingHorizontal: 16,
+    paddingVertical: 16,
+    borderWidth: 0,
+    borderRadius: radius.lg,
     backgroundColor: palette.surface,
   },
   adminTitle: {
@@ -940,16 +788,15 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   defaultPassCard: {
-    paddingHorizontal: 12,
-    paddingVertical: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 16,
     gap: 14,
-    borderWidth: 1,
-    borderRadius: radius.sm,
+    borderWidth: 0,
+    borderRadius: radius.lg,
     backgroundColor: palette.surface,
   },
   defaultPassCardHighlight: {
-    borderWidth: 1,
-    borderColor: palette.primary,
+    borderWidth: 0,
     shadowColor: palette.primary,
     shadowOpacity: 0.12,
     shadowRadius: 10,
@@ -1004,7 +851,7 @@ const styles = StyleSheet.create({
     color: palette.primaryText,
   },
   defaultPassChipTextActive: {
-    color: palette.primaryText,
+    color: '#FFFFFF',
   },
   sectionBlock: {
     gap: 14,
@@ -1013,17 +860,45 @@ const styles = StyleSheet.create({
     padding: 22,
     borderRadius: radius.xl,
     backgroundColor: palette.surface,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: palette.border,
+    borderWidth: 0,
   },
   assignmentList: {
     gap: 12,
+  },
+  passSummaryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    minHeight: 56,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderRadius: radius.lg,
+    backgroundColor: palette.surface,
+    borderWidth: 0,
+  },
+  passSummaryText: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  passSummaryTitle: {
+    fontSize: 15,
+    fontFamily: theme.fonts.semibold,
+    fontWeight: '600',
+    color: palette.primaryText,
+  },
+  passSummaryMeta: {
+    fontSize: 13,
+    fontFamily: theme.fonts.regular,
+    color: palette.secondaryText,
+    fontVariant: ['tabular-nums'],
   },
   assignmentCard: {
     gap: 10,
     paddingHorizontal: 18,
     paddingVertical: 16,
-    borderWidth: 1,
+    borderWidth: 0,
     borderRadius: radius.sm,
     backgroundColor: palette.surface,
   },
@@ -1096,10 +971,10 @@ const styles = StyleSheet.create({
   },
   awayCard: {
     gap: 12,
-    paddingHorizontal: 20,
-    paddingVertical: 18,
-    borderWidth: 1,
-    borderRadius: radius.sm,
+    paddingHorizontal: 16,
+    paddingVertical: 16,
+    borderWidth: 0,
+    borderRadius: radius.lg,
     backgroundColor: palette.surface,
   },
   awayTitle: {
@@ -1127,10 +1002,10 @@ const styles = StyleSheet.create({
   },
   settingsCard: {
     gap: 12,
-    paddingHorizontal: 20,
-    paddingVertical: 18,
-    borderWidth: 1,
-    borderRadius: radius.sm,
+    paddingHorizontal: 16,
+    paddingVertical: 16,
+    borderWidth: 0,
+    borderRadius: radius.lg,
     backgroundColor: palette.surface,
   },
   settingsRow: {
@@ -1159,10 +1034,10 @@ const styles = StyleSheet.create({
   },
   membersCard: {
     gap: 12,
-    paddingHorizontal: 20,
-    paddingVertical: 18,
-    borderWidth: 1,
-    borderRadius: radius.sm,
+    paddingHorizontal: 16,
+    paddingVertical: 16,
+    borderWidth: 0,
+    borderRadius: radius.lg,
     backgroundColor: palette.surface,
   },
   membersHint: {

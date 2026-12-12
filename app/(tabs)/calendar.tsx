@@ -22,7 +22,7 @@ import { Card, Pill, Button, HeaderIconButton } from '@/components/Primitives';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { DataSyncStatus } from '@/components/DataSyncStatus';
 import { StableSwitcher } from '@/components/StableSwitcher';
-import { FAB } from '@/components/FAB';
+import { FAB, FAB_SCROLL_CLEARANCE } from '@/components/FAB';
 import { BottomSheet } from '@/components/BottomSheet';
 import { color, radius, space } from '@/design/tokens';
 import { useAppData, resolveStableSettings, stripAssignmentNoteMetadata } from '@/context/AppDataContext';
@@ -1464,7 +1464,7 @@ export default function CalendarScreen() {
           onPressPrimaryAction={headerAction?.onPress}
           primaryActionDisabled={headerAction?.disabled}
         />
-        {!isDesktopWeb ? <StableSwitcher /> : null}
+        {!isDesktopWeb ? <StableSwitcher showLocation={false} /> : null}
         {showOnboardingBack ? (
           <TouchableOpacity
             style={styles.onboardingBackButton}
@@ -1478,18 +1478,20 @@ export default function CalendarScreen() {
         ) : null}
         <ScrollView
           style={styles.scroll}
-          contentContainerStyle={[styles.content, isDesktopWeb && styles.contentDesktop, { paddingBottom: bottomInset }]}
+          contentContainerStyle={[styles.content, isDesktopWeb && styles.contentDesktop, { paddingBottom: bottomInset + FAB_SCROLL_CLEARANCE }]}
           showsVerticalScrollIndicator={false}
         >
           <DataSyncStatus />
           {detailLoadError ? <Text accessibilityRole="alert" style={styles.detailLoadError}>{detailLoadError}</Text> : null}
           {noticeSaveError && !dayEventModalVisible && !arenaStatusModalVisible && <Text accessibilityRole="alert" style={{ color: palette.error }}>{noticeSaveError}</Text>}
           {noticeSaving && !dayEventModalVisible && !arenaStatusModalVisible && <Text style={styles.modalHint}>Sparar…</Text>}
-          <View style={styles.calendarIntro}>
-            <Text style={styles.calendarEyebrow}>{showOnboardingBack ? 'STEG 4 AV 4 · FÖRSTA PASSET' : 'STALLETS KALENDER'}</Text>
-            <Text style={styles.calendarHeading}>{showOnboardingBack ? 'Ditt första pass.' : 'En tydlig plan för dagen.'}</Text>
-            <Text style={styles.calendarDescription}>{showOnboardingBack ? 'Skapa ett pass och välj vem som ansvarar. Gå sedan tillbaka för att slutföra introduktionen.' : 'Välj vad du vill se och hitta nästa uppgift i schemat.'}</Text>
-          </View>
+          {showOnboardingBack ? (
+            <View style={styles.calendarIntro}>
+              <Text style={styles.calendarEyebrow}>STEG 4 AV 4 · FÖRSTA PASSET</Text>
+              <Text style={styles.calendarHeading}>Ditt första pass.</Text>
+              <Text style={styles.calendarDescription}>Skapa ett pass och välj vem som ansvarar. Gå sedan tillbaka för att slutföra introduktionen.</Text>
+            </View>
+          ) : null}
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categoryRow}>
             {filters.map(label => {
               const active = label === activeFilter;
@@ -1503,14 +1505,6 @@ export default function CalendarScreen() {
               );
             })}
           </ScrollView>
-
-          {activeFilter === 'Pass' ? (
-            <View style={styles.planningRow}>
-              <TouchableOpacity style={styles.recurringButton} onPress={() => router.push('/season-schedule')} accessibilityRole="button" accessibilityLabel="Fasta pass">
-                <Feather name="calendar" size={16} color={palette.primaryText} /><Text style={styles.recurringButtonText}>Fasta pass</Text>
-              </TouchableOpacity>
-            </View>
-          ) : null}
 
           {activeFilter === 'Pass' && legendExpanded && (
             <View style={[styles.legendCard, isDesktopWeb && styles.legendCardDesktop]}>
@@ -1670,6 +1664,15 @@ export default function CalendarScreen() {
                   {weekNumber ? `Vecka ${weekNumber}` : 'Veckoschema'}
                 </Text>
                 {weekRangeLabel ? <Text style={styles.weekSubtitle}>{weekRangeLabel}</Text> : null}
+                <TouchableOpacity
+                  style={styles.weekFastaLink}
+                  onPress={() => router.push('/season-schedule')}
+                  accessibilityRole="button"
+                  accessibilityLabel="Fasta pass"
+                  activeOpacity={0.85}
+                >
+                  <Text style={styles.weekFastaLinkText}>Fasta pass</Text>
+                </TouchableOpacity>
               </View>
               <TouchableOpacity
                 style={[styles.weekButton, !canGoNextWeek && styles.weekButtonDisabled]}
@@ -1710,9 +1713,9 @@ export default function CalendarScreen() {
                   return <TouchableOpacity key={day.isoDate} style={[styles.dateButton, active && styles.dateButtonActive]}
                     onPress={() => setSelectedAgendaDate(day.isoDate)} activeOpacity={0.8}
                     accessibilityRole="button" accessibilityLabel={`Visa ${day.isoDate}`} accessibilityState={{ selected: active }}>
-                    <Text style={styles.dateWeekday}>{formatShortWeekday(day.date)}</Text>
-                    <Text style={styles.dateNumber}>{day.date.getDate()}</Text>
-                    <View style={[styles.dateDot, day.assignments.length > 0 && styles.dateDotScheduled]} />
+                    <Text style={[styles.dateWeekday, active && styles.dateWeekdayActive]}>{formatShortWeekday(day.date)}</Text>
+                    <Text style={[styles.dateNumber, active && styles.dateNumberActive]}>{day.date.getDate()}</Text>
+                    <View style={[styles.dateDot, day.assignments.length > 0 && (active ? styles.dateDotScheduledActive : styles.dateDotScheduled)]} />
                   </TouchableOpacity>;
                 })}
               </View>
@@ -3696,27 +3699,32 @@ const styles = StyleSheet.create({
   calendarHeading: { fontFamily: theme.fonts.semibold, fontSize: 27, lineHeight: 34, letterSpacing: -0.7, color: palette.primaryText },
   calendarDescription: { fontFamily: theme.fonts.regular, fontSize: 14, lineHeight: 21, color: palette.secondaryText },
   categoryRow: { gap: 8, paddingVertical: 2 },
-  categoryButton: { minHeight: 44, paddingHorizontal: 18, borderRadius: 14, borderWidth: 1, borderColor: palette.border, justifyContent: 'center', backgroundColor: palette.surface },
-  categoryButtonActive: { backgroundColor: palette.surfaceMuted, borderColor: palette.primaryText },
+  categoryButton: { minHeight: 44, paddingHorizontal: 18, borderRadius: 14, borderWidth: 0, justifyContent: 'center', backgroundColor: color.cardGlass },
+  categoryButtonActive: { backgroundColor: color.ink, borderWidth: 0 },
   categoryText: { fontFamily: theme.fonts.regular, fontSize: 14, color: palette.secondaryText },
-  categoryTextActive: { fontFamily: theme.fonts.semibold, color: palette.primaryText },
+  categoryTextActive: { fontFamily: theme.fonts.semibold, color: '#FFFFFF' },
   planningRow: { flexDirection: 'row', alignItems: 'center' },
   datePanel: { gap: 8 },
   dateStrip: { flexDirection: 'row', gap: 6 },
-  dateButton: { flex: 1, minWidth: 0, minHeight: 78, paddingVertical: 10, alignItems: 'center', justifyContent: 'center', gap: 6, borderWidth: 1, borderColor: palette.border, borderRadius: 18, backgroundColor: palette.surface },
-  dateButtonActive: { backgroundColor: palette.surfaceMuted, borderColor: palette.primaryText },
+  dateButton: { flex: 1, minWidth: 0, minHeight: 78, paddingVertical: 10, alignItems: 'center', justifyContent: 'center', gap: 6, borderWidth: 0, borderRadius: 18, backgroundColor: color.cardGlass },
+  dateButtonActive: { backgroundColor: color.ink, borderWidth: 0 },
   dateWeekday: { fontFamily: theme.fonts.regular, fontSize: 11, color: palette.secondaryText },
+  dateWeekdayActive: { color: 'rgba(255,255,255,0.78)' },
   dateNumber: { fontFamily: theme.fonts.semibold, fontSize: 18, color: palette.primaryText },
+  dateNumberActive: { color: '#FFFFFF' },
   dateDot: { width: 4, height: 4, borderRadius: 2, backgroundColor: 'transparent' },
   dateDotScheduled: { backgroundColor: palette.primary },
+  dateDotScheduledActive: { backgroundColor: '#FFFFFF' },
   textControl: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 7, alignSelf: 'flex-start', paddingHorizontal: 4 },
   textControlLabel: { fontFamily: theme.fonts.medium, fontSize: 12, color: palette.secondaryText },
+  weekFastaLink: { minHeight: 32, justifyContent: 'center', alignSelf: 'center', paddingHorizontal: 2 },
+  weekFastaLinkText: { fontFamily: theme.fonts.medium, fontSize: 12, color: palette.primary },
   passToolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  passViewGroup: { flexDirection: 'row', padding: 4, borderRadius: 14, backgroundColor: palette.surfaceMuted, gap: 3 },
-  passViewButton: { minHeight: 44, paddingHorizontal: 16, borderRadius: 10, justifyContent: 'center', borderWidth: 1, borderColor: 'transparent' },
-  passViewButtonActive: { backgroundColor: palette.surface, borderColor: palette.border },
+  passViewGroup: { flexDirection: 'row', padding: 4, borderRadius: 14, backgroundColor: color.cardGlass, gap: 3 },
+  passViewButton: { minHeight: 44, paddingHorizontal: 16, borderRadius: 10, justifyContent: 'center', borderWidth: 0 },
+  passViewButtonActive: { backgroundColor: color.ink },
   passViewText: { fontFamily: theme.fonts.regular, fontSize: 13, color: palette.secondaryText },
-  passViewTextActive: { fontFamily: theme.fonts.semibold, color: palette.primaryText },
+  passViewTextActive: { fontFamily: theme.fonts.semibold, color: '#FFFFFF' },
   assignmentDetail: { gap: 16 },
   detailTitle: { fontFamily: theme.fonts.semibold, fontSize: 25, lineHeight: 32, color: palette.primaryText, letterSpacing: -0.5 },
   detailBody: { fontFamily: theme.fonts.regular, fontSize: 14, lineHeight: 21, color: palette.primaryText },

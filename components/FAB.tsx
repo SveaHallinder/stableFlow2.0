@@ -12,7 +12,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { color, layout, radius, shadow, space } from '@/design/tokens';
-import { systemFonts, systemPalette } from '@/design/system';
+import { systemFonts } from '@/design/system';
 import { TAB_BAR_HEIGHT } from '@/hooks/useBottomInset';
 import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
 
@@ -27,10 +27,12 @@ type FABProps = PropsWithChildren<{
   testID?: string;
 }>;
 
-const FAB_SIZE = 56;
+/** Extra scroll clearance so the last list card clears the FAB. */
+export const FAB_SCROLL_CLEARANCE = 72;
+const FAB_HEIGHT = 52;
 
 /**
- * Primary create FAB — bottom-right, above the tab bar / safe area.
+ * Primary create FAB — solid ink, bottom-right above the tab bar / safe area.
  */
 export function FAB({
   label,
@@ -67,7 +69,7 @@ export function FAB({
       >
         {children ?? (
           <>
-            <Ionicons name="add" size={22} color={systemPalette.textPrimary} />
+            <Ionicons name="add" size={20} color="#FFFFFF" />
             <Text numberOfLines={1} style={styles.label}>
               {label}
             </Text>
@@ -85,18 +87,18 @@ const styles = StyleSheet.create({
     elevation: 20,
   },
   button: {
-    minHeight: FAB_SIZE,
-    minWidth: FAB_SIZE,
-    maxWidth: 220,
+    minHeight: FAB_HEIGHT,
+    height: FAB_HEIGHT,
+    minWidth: FAB_HEIGHT,
+    maxWidth: 240,
     paddingHorizontal: space.default,
     borderRadius: radius.full,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: space.tight,
-    backgroundColor: color.card,
-    borderWidth: 1,
-    borderColor: color.divider,
+    backgroundColor: color.ink,
+    borderWidth: 0,
     ...(Platform.OS === 'android'
       ? { elevation: shadow.android.medium }
       : Platform.OS === 'ios'
@@ -110,7 +112,7 @@ const styles = StyleSheet.create({
     fontFamily: systemFonts.semibold,
     fontSize: 14,
     fontWeight: '600',
-    color: systemPalette.textPrimary,
+    color: '#FFFFFF',
     letterSpacing: -0.2,
   },
 });

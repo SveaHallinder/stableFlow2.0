@@ -22,9 +22,12 @@ export const systemPalette = {
   textMuted: color.textMuted,
   textDisabled: '#8A93A0',
   textInverse: '#FFFFFF',
+  /** Solid primary fill (FAB / active chip / primary CTA) */
+  ink: color.ink,
   icon: color.text,
   border: color.divider,
   borderMuted: '#E8EDF3',
+  hairline: color.hairline,
   overlay: 'rgba(15, 22, 38, 0.28)',
 };
 

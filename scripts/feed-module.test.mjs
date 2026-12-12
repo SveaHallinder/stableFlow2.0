@@ -82,10 +82,11 @@ test('lib/today.ts exposes feed slot helpers and deriveFeedFocus', async () => {
   assert.match(today, /deviationCount = items\.filter\(\(item\) => Boolean\(item\.check\?\.deviationNote\)\)/);
 });
 
-test('Today screen renders Foder nu card with deviation flow', async () => {
+test('Today screen renders feed focus card with deviation flow', async () => {
   const todayScreen = await readProjectFile('app/(tabs)/(today)/index.tsx');
 
-  assert.match(todayScreen, /Foder nu/);
+  assert.match(todayScreen, /feedFocus\.label/);
+  assert.match(todayScreen, /priorityFeedMeta/);
   assert.match(todayScreen, /deriveFeedFocus\(\{/);
   assert.match(todayScreen, /handleFeedCheck/);
   assert.match(todayScreen, /handleFeedDeviationOpen/);

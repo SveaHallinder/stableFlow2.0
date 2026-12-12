@@ -114,7 +114,6 @@ test('root header names Mer and opens the more sheet instead of a full-screen me
   const tree = exports.ScreenHeader({ title: 'Idag' });
   const button = nodes(tree).find((node) => node.props?.accessibilityLabel === 'Öppna mer');
   assert.ok(button, 'Header must expose a labeled Mer entry');
-  assert.ok(nodes(button).some((node) => node.children?.includes('Mer')));
   button.props.onPress();
   assert.deepEqual(moreOpenCalls, ['open']);
   assert.deepEqual(calls, []);

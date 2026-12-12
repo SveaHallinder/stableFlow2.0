@@ -64,7 +64,7 @@ export function StableSwitcher({
                   if (!disabled) actions.setCurrentStable(stable.id);
                 }}
                 accessibilityLabel={`Byt till ${stable.name}`}
-                style={styles.chip}
+                style={[styles.chip, active && styles.chipActive]}
                 textStyle={active ? [styles.chipText, styles.chipTextActive] : styles.chipText}
               />
             );
@@ -119,6 +119,10 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
     borderWidth: 0,
     paddingHorizontal: space.tight,
+    minHeight: 36,
+  },
+  chipActive: {
+    backgroundColor: palette.primaryText,
   },
   chipText: {
     fontFamily: theme.fonts.regular,
@@ -127,8 +131,8 @@ const styles = StyleSheet.create({
     color: palette.primaryText,
   },
   chipTextActive: {
-    color: palette.primaryText,
-    fontFamily: theme.fonts.medium,
+    color: '#FFFFFF',
+    fontFamily: theme.fonts.semibold,
   },
   location: {
     fontFamily: theme.fonts.regular,
@@ -140,8 +144,7 @@ const styles = StyleSheet.create({
     paddingVertical: space.micro,
     borderRadius: radius.full,
     backgroundColor: palette.surfaceTint,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: palette.border,
+    borderWidth: 0,
   },
   accessPillText: {
     fontFamily: theme.fonts.regular,

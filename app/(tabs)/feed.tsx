@@ -31,7 +31,7 @@ import { confirmAction } from '@/lib/confirm';
 import { formatTimeAgo } from '@/lib/time';
 import { isQaDemoMode } from '@/lib/qaDemo';
 import { generateId } from '@/lib/ids';
-import { FAB } from '@/components/FAB';
+import { FAB, FAB_SCROLL_CLEARANCE } from '@/components/FAB';
 import { ListSkeleton } from '@/components/ListSkeleton';
 
 const palette = theme.colors;
@@ -49,7 +49,7 @@ const IMAGE_ASPECT: [number, number] = [1, 1];
 export default function FeedScreen() {
   const isDesktopWeb = useIsDesktopWeb();
   const stickyPanelStyle = isDesktopWeb ? webStickyStyle : undefined;
-  const contentPaddingBottom = useBottomInset();
+  const contentPaddingBottom = useBottomInset() + FAB_SCROLL_CLEARANCE;
   const toast = useToast();
   const scrollRef = React.useRef<ScrollView>(null);
   const composerInputRef = React.useRef<TextInput>(null);

@@ -40,7 +40,6 @@ import {
   toISODate,
 } from '@/lib/schedule';
 import { deriveFeedFocus, deriveTodayOverview, getCurrentFeedSlot } from '@/lib/today';
-import { getPaddockHorses, hasUnconfirmedPaddockLinks } from '@/lib/paddockLinks';
 import { formatShortDate, formatTimeAgo } from '@/lib/time';
 import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
 import { useBottomInset } from '@/hooks/useBottomInset';
@@ -51,8 +50,8 @@ const palette = theme.colors;
 const radii = theme.radii;
 
 type QuickActionTint = 'primary' | 'accent' | 'warning';
-type QuickActionIcon = 'clock' | 'users' | 'alert-triangle' | 'map';
-type QuickActionId = 'contacts' | 'events' | 'paddocks';
+type QuickActionIcon = 'clock' | 'users' | 'alert-triangle';
+type QuickActionId = 'contacts' | 'events';
 
 type QuickAction = {
   id: QuickActionId;
@@ -90,7 +89,6 @@ export default function OverviewScreen() {
     messages: messageItems,
     posts: postItems,
     currentUserId,
-    paddocks,
     currentStableId,
     stables,
   } = state;
@@ -101,10 +99,6 @@ export default function OverviewScreen() {
   const activeAssignments = React.useMemo(
     () => assignments.filter((assignment) => assignment.stableId === currentStableId),
     [assignments, currentStableId],
-  );
-  const activePaddocks = React.useMemo(
-    () => paddocks.filter((paddock) => paddock.stableId === currentStableId),
-    [paddocks, currentStableId],
   );
   const [messagesExpanded, setMessagesExpanded] = React.useState(false);
   const [postsExpanded, setPostsExpanded] = React.useState(false);
@@ -276,15 +270,6 @@ export default function OverviewScreen() {
     [state.externalContacts, currentStableId],
   );
 
-  const paddockSummary = React.useMemo(() => {
-    const paddockCount = activePaddocks.length;
-    const horseCount = new Set(activePaddocks.flatMap((paddock) =>
-      getPaddockHorses(paddock, state.horses).map((horse) => horse.id),
-    )).size;
-    const linksUnconfirmed = state.paddockLinksReady !== true ||
-      hasUnconfirmedPaddockLinks(activePaddocks, state.horses);
-    return { paddockCount, horseCount, linksUnconfirmed };
-  }, [activePaddocks, state.horses, state.paddockLinksReady]);
   const quickActions = React.useMemo<QuickAction[]>(() => {
     return [
       {
@@ -309,24 +294,11 @@ export default function OverviewScreen() {
         tint: 'warning',
         disabled: !canManageDayEvents,
       },
-      {
-        id: 'paddocks',
-        label: 'Hagar',
-        caption: paddockSummary.linksUnconfirmed
-          ? 'Hästkopplingar ej bekräftade\nÖppna hagar'
-          : paddockSummary.paddockCount
-            ? `${paddockSummary.paddockCount} ${paddockSummary.paddockCount === 1 ? 'hage' : 'hagar'} · ${paddockSummary.horseCount} ${paddockSummary.horseCount === 1 ? 'häst' : 'hästar'}`
-            : 'Lägg in hagar\nSkriv ut haglista',
-        icon: 'map',
-        tint: 'primary',
-        highlight: paddockSummary.paddockCount === 0,
-      },
     ];
   }, [
     canManageDayEvents,
     contactCount,
     latestEvent,
-    paddockSummary,
   ]);
 
   const startHereSubtitle = isOwner
@@ -476,10 +448,6 @@ export default function OverviewScreen() {
     (action: QuickAction) => {
       if (action.id === 'contacts') {
         router.push('/contacts');
-        return;
-      }
-      if (action.id === 'paddocks') {
-        router.push('/paddocks');
         return;
       }
       if (action.id === 'events') {
@@ -688,15 +656,18 @@ export default function OverviewScreen() {
     >
       <View style={styles.priorityHeader}>
         <View style={styles.priorityTitleBlock}>
-          <Text style={styles.priorityEyebrow}>Foder nu</Text>
           <Text style={[styles.priorityTitle, !isDesktopWeb && styles.priorityTitleMobile]}>
             {feedFocus.label}
           </Text>
-          <Text style={styles.prioritySubtitle}>
-            {`${feedFocus.checkedCount}/${feedFocus.totalCount} klart`}
-            {feedFocus.deviationCount ? ` · ${feedFocus.deviationCount} avvikelser` : ''}
-          </Text>
+          {feedFocus.deviationCount ? (
+            <Text style={styles.prioritySubtitle}>
+              {`${feedFocus.deviationCount} avvikelser`}
+            </Text>
+          ) : null}
         </View>
+        <Text style={styles.priorityFeedMeta}>
+          {`${feedFocus.checkedCount}/${feedFocus.totalCount} klart`}
+        </Text>
       </View>
       <View style={{ gap: 8 }}>
         {feedFocus.items.slice(0, 5).map((item) => {
@@ -1265,11 +1236,11 @@ export default function OverviewScreen() {
                   accessibilityState={{ busy: isClaiming }}
                   disabled={isClaiming}
                   onPress={() => handleClaimAssignment(assignment.id)}
-                  style={styles.workspaceInlineAction}
+                  style={styles.workspaceInlineActionPrimary}
                   activeOpacity={0.85}
                 >
-                  <Feather name="plus" size={14} color={palette.primaryText} />
-                  <Text style={styles.workspaceInlineActionText}>{isClaiming ? '…' : 'Ta pass'}</Text>
+                  <Feather name="plus" size={14} color="#FFFFFF" />
+                  <Text style={styles.workspaceInlineActionPrimaryText}>{isClaiming ? '…' : 'Ta pass'}</Text>
                 </TouchableOpacity>
               ) : (
                 <Feather name="chevron-right" size={17} color={palette.secondaryText} />
@@ -1749,8 +1720,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 13,
     borderRadius: 12,
-    borderWidth: 1,
-    borderColor: palette.primaryText,
+    borderWidth: 0,
     backgroundColor: palette.surfaceTint,
     flexDirection: 'row',
     alignItems: 'center',
@@ -1758,7 +1728,7 @@ const styles = StyleSheet.create({
     gap: 9,
   },
   workspacePrimaryButtonText: { fontFamily: theme.fonts.semibold, fontSize: 15, color: palette.primaryText },
-  workspaceButton: { alignSelf: 'flex-start', minHeight: 48, paddingHorizontal: 16, paddingVertical: 12, borderRadius: 12, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surface, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  workspaceButton: { alignSelf: 'flex-start', minHeight: 48, paddingHorizontal: 16, paddingVertical: 12, borderRadius: 12, borderWidth: 0, backgroundColor: palette.surface, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   workspaceButtonText: { fontFamily: theme.fonts.semibold, fontSize: 13, color: palette.primaryText },
   workspaceAgenda: { paddingHorizontal: 16, paddingVertical: 4 },
   workspaceAgendaRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 14, gap: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: palette.border },
@@ -1771,14 +1741,25 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 8,
     borderRadius: 10,
-    borderWidth: 1,
-    borderColor: palette.border,
+    borderWidth: 0,
     backgroundColor: palette.surfaceTint,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
   },
   workspaceInlineActionText: { fontFamily: theme.fonts.semibold, fontSize: 12, color: palette.primaryText },
+  workspaceInlineActionPrimary: {
+    minHeight: 40,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+    borderWidth: 0,
+    backgroundColor: '#161616',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  workspaceInlineActionPrimaryText: { fontFamily: theme.fonts.semibold, fontSize: 12, color: '#FFFFFF' },
   assignmentDetailBody: { gap: 12 },
   workspaceEmpty: { paddingVertical: 23, gap: 5 },
   workspaceStaffing: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, backgroundColor: palette.surfaceTint, borderRadius: 14, borderWidth: 1, borderColor: palette.border },
@@ -2146,13 +2127,13 @@ const styles = StyleSheet.create({
   },
   quickActionCard: {
     flexGrow: 1,
-    flexBasis: '47%',
+    flexBasis: '48%',
     minWidth: 0,
     borderRadius: radius.lg,
     overflow: 'hidden',
   },
   quickActionCardDesktop: {
-    flexBasis: '22%',
+    flexBasis: '48%',
     minWidth: 0,
     flexGrow: 1,
   },
@@ -2380,13 +2361,13 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
   },
   priorityTitle: {
-    fontFamily: theme.fonts.regular,
+    fontFamily: theme.fonts.semibold,
     fontSize: 17,
-    fontWeight: '400',
+    fontWeight: '600',
     color: palette.primaryText,
   },
   priorityTitleMobile: {
-    fontFamily: theme.fonts.regular,
+    fontFamily: theme.fonts.semibold,
     fontSize: 17,
   },
   prioritySubtitle: {
@@ -2394,6 +2375,13 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 17,
     color: palette.secondaryText,
+  },
+  priorityFeedMeta: {
+    fontFamily: theme.fonts.medium,
+    fontSize: 13,
+    lineHeight: 18,
+    color: palette.secondaryText,
+    fontVariant: ['tabular-nums'],
   },
   priorityRolePill: {
     paddingHorizontal: 10,

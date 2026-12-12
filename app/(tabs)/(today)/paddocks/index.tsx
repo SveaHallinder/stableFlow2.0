@@ -543,7 +543,7 @@ export default function PaddocksScreen() {
               showSearch={false}
               subtitle="Hästar i hagar"
             />
-            {!isDesktopWeb ? <StableSwitcher /> : null}
+            {!isDesktopWeb ? <StableSwitcher showLocation={false} /> : null}
             <SegmentedControl
               accessibilityLabel="Hästar och hagar"
               options={HORSE_PADDOCK_SEGMENTS}

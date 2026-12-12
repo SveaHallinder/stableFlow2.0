@@ -23,7 +23,7 @@ import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
 import { useBottomInset } from '@/hooks/useBottomInset';
 import type { MessagePreview } from '@/context/AppDataContext';
 import { MemberGroupCreateForm } from '@/components/MemberGroupModal';
-import { FAB } from '@/components/FAB';
+import { FAB, FAB_SCROLL_CLEARANCE } from '@/components/FAB';
 import { ListSkeleton } from '@/components/ListSkeleton';
 
 const palette = theme.colors;
@@ -278,7 +278,7 @@ export default function MessagesScreen() {
           style={[styles.pageHeader, isDesktopWeb && styles.pageHeaderDesktop]}
           title="Chatt"
         />
-        {!isDesktopWeb ? <StableSwitcher /> : null}
+        {!isDesktopWeb ? <StableSwitcher showLocation={false} /> : null}
         <View style={[styles.content, isDesktopWeb && styles.contentDesktop, { paddingBottom: bottomInset }]}>
           <ListSkeleton rows={6} />
         </View>
@@ -297,11 +297,11 @@ export default function MessagesScreen() {
           ) : undefined
         }
       />
-      {!isDesktopWeb ? <StableSwitcher /> : null}
+      {!isDesktopWeb ? <StableSwitcher showLocation={false} /> : null}
       {refreshError && <Text accessibilityRole="alert" style={styles.emptyText}>{refreshError} Oläststatus kan inte bekräftas just nu.</Text>}
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={[styles.content, isDesktopWeb && styles.contentDesktop, { paddingBottom: bottomInset }]}
+        contentContainerStyle={[styles.content, isDesktopWeb && styles.contentDesktop, { paddingBottom: bottomInset + FAB_SCROLL_CLEARANCE }]}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
@@ -313,7 +313,6 @@ export default function MessagesScreen() {
       >
         <View style={styles.introduction}>
           <Text style={styles.introductionTitle}>{currentStableName ? `Chattar i ${currentStableName}` : 'Dina konversationer'}</Text>
-          <Text style={styles.emptyText}>Stallchatten är gemensam. Egna grupper har valda deltagare. Med Ny chatt startar du en privat chatt eller en egen grupp.</Text>
         </View>
         {newChatOpen ? (
           <Card style={styles.newChatCard}>
@@ -374,7 +373,11 @@ export default function MessagesScreen() {
             />
           </Card>
         ) : null}
-        <View style={styles.panelChips}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.panelChips}
+        >
           {FILTER_OPTIONS.map((option) => {
             const active = filter === option.value;
             return (
@@ -386,7 +389,7 @@ export default function MessagesScreen() {
               />
             );
           })}
-        </View>
+        </ScrollView>
         <View style={styles.list}>{messageList}</View>
       </ScrollView>
       <FAB
@@ -560,8 +563,9 @@ const styles = StyleSheet.create({
   },
   panelChips: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
+    flexWrap: 'nowrap',
     gap: 8,
+    paddingRight: 8,
   },
   panelChip: {
     minHeight: 48,

@@ -1,7 +1,7 @@
 import React from 'react';
-import { View, type ColorValue } from 'react-native';
+import type { ColorValue } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import HorseIcon from '@/assets/images/figma/profile-horse.svg';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { theme } from '@/components/theme';
 
 export type AppIconName =
@@ -39,10 +39,13 @@ const symbols = {
 
 export function AppIcon({ name, size = 22, color = theme.colors.primaryText, focused = false }: AppIconProps) {
   if (name === 'horse') {
+    // Solid glyph when active, outlined variant when idle — matches other tabs.
     return (
-      <View accessible={false} style={{ width: size, height: size, opacity: focused ? 1 : 0.65 }}>
-        <HorseIcon width={size} height={size} preserveAspectRatio="xMidYMid meet" />
-      </View>
+      <MaterialCommunityIcons
+        name={focused ? 'horse' : 'horse-variant'}
+        size={size}
+        color={color}
+      />
     );
   }
   return <Ionicons name={symbols[name][focused ? 1 : 0]} size={size} color={color} />;

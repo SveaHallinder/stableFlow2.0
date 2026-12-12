@@ -188,7 +188,7 @@ test('Admin feed plan → owner override → staff feed check → profile and pa
   await expect(button(page, 'Dag: Inne')).toHaveAttribute('aria-pressed', 'true');
   await screenshot(page, testInfo, 'staff-profile-feed-and-status');
   await button(page, 'Öppna hästlistan').click();
-  await button(page, 'Öppna hagar').click();
+  await page.getByLabel('Öppna hagar', { exact: true }).click();
   await expect(button(page, 'Saga, dag: Inne')).toHaveAttribute('aria-pressed', 'true');
   await button(page, 'Saga, dag: Ute').click();
   await expect(button(page, 'Saga, dag: Ute')).toHaveAttribute('aria-pressed', 'true');
@@ -301,7 +301,7 @@ test('Unlinked guest reads Today, schedule, horse, paddock and Feed with writes 
   await expect(visibleText(page, 'Lägg till vårdhändelse')).toHaveCount(0);
   await screenshot(page, testInfo, 'guest-horse-read-only');
   await button(page, 'Öppna hästlistan').click();
-  await button(page, 'Öppna hagar').click();
+  await page.getByLabel('Öppna hagar', { exact: true }).click();
   await expect(button(page, 'Saga, dag: Inne')).toBeDisabled();
   await expect(visibleText(page, 'Lägg till hage')).toHaveCount(0);
   await screenshot(page, testInfo, 'guest-paddock-read-only');

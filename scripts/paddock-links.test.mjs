@@ -159,15 +159,18 @@ test('actual search callback labels legacy matches with an unconfirmed count', a
   assert.equal(result.items[0].horseCount, undefined);
 });
 
-test('Today quick action counts a horse once across several paddocks', async () => {
-  const summary = await loadMemo('app/(tabs)/(today)/index.tsx', 'paddockSummary', {
-    ...helpers, state: { horses, paddockLinksReady: true },
-    activePaddocks: [paddock({ horseIds: [horse.id, twin.id], horseNames: [horse.name, twin.name] }), paddock({ id: 'winter' })],
-  });
-  assert.equal(summary.horseCount, 2);
-  assert.equal(summary.linksUnconfirmed, false);
-  const unknown = await loadMemo('app/(tabs)/(today)/index.tsx', 'paddockSummary', {
-    ...helpers, state: { horses, paddockLinksReady: false }, activePaddocks: [],
-  });
-  assert.equal(unknown.linksUnconfirmed, true);
+test('unique horse count across several paddocks uses paddock horse IDs once', () => {
+  const paddocks = [
+    paddock({ horseIds: [horse.id, twin.id], horseNames: [horse.name, twin.name] }),
+    paddock({ id: 'winter', horseIds: [horse.id], horseNames: [horse.name] }),
+  ];
+  const uniqueHorseIds = new Set(
+    paddocks.flatMap((row) => helpers.getPaddockHorses(row, horses).map((entry) => entry.id)),
+  );
+  assert.equal(uniqueHorseIds.size, 2);
+  assert.equal(helpers.hasUnconfirmedPaddockLinks([], horses), false);
+  assert.equal(
+    helpers.hasUnconfirmedPaddockLinks([paddock({ linksReady: false })], horses),
+    true,
+  );
 });

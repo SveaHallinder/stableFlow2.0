@@ -72,9 +72,8 @@ export const Pill = ({ active, style, children, ...props }: PillProps) => (
         paddingHorizontal: space.default,
         paddingVertical: space.tight,
         borderRadius: radius.full,
-        backgroundColor: active ? color.cardGlass : color.card,
-        borderWidth: 1,
-        borderColor: active ? color.text : color.divider,
+        backgroundColor: active ? color.ink : color.cardGlass,
+        borderWidth: 0,
       },
       style,
     ]}
@@ -126,7 +125,13 @@ export const Button = ({
     >
       {loading ? (
         <ActivityIndicator
-          color={variant === 'text' ? systemPalette.primary : systemPalette.textPrimary}
+          color={
+            variant === 'primary'
+              ? systemPalette.textInverse
+              : variant === 'text'
+                ? systemPalette.primary
+                : systemPalette.textPrimary
+          }
         />
       ) : (
         children ?? (
@@ -134,6 +139,7 @@ export const Button = ({
             numberOfLines={1}
             style={[
               buttonStyles.label,
+              variant === 'primary' && buttonStyles.labelPrimary,
               variant === 'text' && buttonStyles.labelText,
               textStyle,
             ]}
@@ -157,9 +163,8 @@ const buttonStyles = StyleSheet.create({
     gap: space.tight,
   },
   primary: {
-    backgroundColor: systemPalette.surface,
-    borderWidth: 1,
-    borderColor: systemPalette.border,
+    backgroundColor: color.ink,
+    borderWidth: 0,
   },
   secondary: {
     backgroundColor: systemPalette.surfaceAlt,
@@ -179,6 +184,9 @@ const buttonStyles = StyleSheet.create({
     fontWeight: '600',
     color: systemPalette.textPrimary,
     textAlign: 'center',
+  },
+  labelPrimary: {
+    color: systemPalette.textInverse,
   },
   labelText: {
     color: systemPalette.primary,
@@ -243,13 +251,11 @@ const chipStyles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: space.tight,
-    backgroundColor: systemPalette.surface,
-    borderWidth: 1,
-    borderColor: systemPalette.border,
+    backgroundColor: color.cardGlass,
+    borderWidth: 0,
   },
   active: {
-    backgroundColor: systemPalette.surfaceAlt,
-    borderColor: systemPalette.textPrimary,
+    backgroundColor: color.ink,
   },
   label: {
     fontFamily: systemFonts.regular,
@@ -258,8 +264,9 @@ const chipStyles = StyleSheet.create({
     color: systemPalette.textPrimary,
   },
   labelActive: {
-    fontFamily: systemFonts.medium,
-    fontWeight: '500',
+    fontFamily: systemFonts.semibold,
+    fontWeight: '600',
+    color: systemPalette.textInverse,
   },
 });
 
@@ -408,6 +415,8 @@ const headerStyles = StyleSheet.create({
   iconButton: {
     width: space.touchTarget,
     height: space.touchTarget,
+    minWidth: space.touchTarget,
+    minHeight: space.touchTarget,
     borderRadius: radius.full,
     alignItems: 'center',
     justifyContent: 'center',
