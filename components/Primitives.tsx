@@ -204,14 +204,24 @@ export const Chip = ({
   children,
   style,
   textStyle,
+  accessibilityLabel,
+  accessibilityRole = 'button',
+  accessibilityState,
   ...props
 }: ChipProps) => (
   <TouchableOpacity
-    accessibilityRole="button"
-    accessibilityLabel={label}
-    accessibilityState={{ selected: active, disabled: props.disabled }}
+    accessibilityRole={accessibilityRole}
+    accessibilityLabel={accessibilityLabel ?? label}
+    accessibilityState={accessibilityState ?? { selected: active, disabled: props.disabled }}
     // Web e2e and switchers assert aria-pressed for toggle chips.
-    {...(Platform.OS === 'web' ? { 'aria-pressed': active } : {})}
+    {...(Platform.OS === 'web'
+      ? {
+          'aria-pressed': active,
+          // Explicit aria-label so Playwright getByLabel sees overrides (RN Web can
+          // otherwise keep the visible chip text as the accessible name).
+          'aria-label': accessibilityLabel ?? label,
+        }
+      : {})}
     activeOpacity={0.85}
     style={[chipStyles.base, active && chipStyles.active, style]}
     {...props}

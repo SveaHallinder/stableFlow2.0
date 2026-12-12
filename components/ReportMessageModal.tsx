@@ -1,10 +1,6 @@
 import React from 'react';
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -13,8 +9,10 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { theme } from '@/components/theme';
-import { radius } from '@/design/tokens';
+import { radius, space } from '@/design/tokens';
 import type { ContentReportCategory } from '@/context/AppDataContext';
+import { BottomSheet } from '@/components/BottomSheet';
+import { HeaderIconButton } from '@/components/Primitives';
 
 const palette = theme.colors;
 
@@ -79,33 +77,19 @@ export function ReportMessageModal({
   };
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={submitting ? undefined : onClose}>
-      <KeyboardAvoidingView
-        style={styles.overlay}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        <View style={styles.sheet} accessibilityViewIsModal>
-          <View style={styles.headingRow}>
-            <View style={styles.headingBody}>
-              <Text accessibilityRole="header" style={styles.heading}>
-                Rapportera meddelande
-              </Text>
-              <Text style={styles.hint}>
-                Välj en anledning. Rapporten går till stallansvariga för granskning.
-              </Text>
-            </View>
-            <TouchableOpacity
-              accessibilityRole="button"
-              accessibilityLabel="Stäng rapportering"
-              disabled={submitting}
-              onPress={onClose}
-              style={styles.closeButton}
-            >
-              <Ionicons name="close" size={24} color={palette.primaryText} />
-            </TouchableOpacity>
-          </View>
-
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.form}>
+    <BottomSheet
+      visible={visible}
+      onClose={onClose}
+      dismissible={!submitting}
+      title="Rapportera meddelande"
+      description="Välj en anledning. Rapporten går till stallansvariga för granskning."
+      accessibilityLabel="Rapportera meddelande"
+      headerRight={
+        <HeaderIconButton accessibilityLabel="Stäng rapportering" disabled={submitting} onPress={onClose}>
+          <Ionicons name="close" size={24} color={palette.primaryText} />
+        </HeaderIconButton>
+      }
+    >
             {REPORT_REASON_OPTIONS.map((option) => {
               const selected = category === option.category;
               return (
@@ -177,46 +161,20 @@ export function ReportMessageModal({
             >
               <Text style={styles.cancelText}>Avbryt</Text>
             </TouchableOpacity>
-          </ScrollView>
-        </View>
-      </KeyboardAvoidingView>
-    </Modal>
+    </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 16,
-    backgroundColor: 'rgba(0,0,0,0.24)',
-  },
-  sheet: {
-    width: '100%',
-    maxWidth: 620,
-    maxHeight: '92%',
-    backgroundColor: palette.surface,
-    borderRadius: 24,
-    padding: 20,
-    gap: 16,
-    borderWidth: 1,
-    borderColor: palette.border,
-  },
-  headingRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
-  headingBody: { flex: 1, minWidth: 0, gap: 6 },
-  heading: { fontFamily: theme.fonts.semibold, fontSize: 19, color: palette.primaryText },
-  closeButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  form: { gap: 12, paddingBottom: 8 },
   label: { fontFamily: theme.fonts.medium, fontSize: 14, color: palette.primaryText },
   hint: { fontFamily: theme.fonts.regular, fontSize: 13, lineHeight: 20, color: palette.secondaryText },
   error: { fontFamily: theme.fonts.regular, fontSize: 13, lineHeight: 20, color: palette.error },
   option: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 12,
-    paddingVertical: 12,
-    paddingHorizontal: 12,
+    gap: space.default,
+    paddingVertical: space.default,
+    paddingHorizontal: space.default,
     borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: palette.border,
@@ -232,8 +190,8 @@ const styles = StyleSheet.create({
     minHeight: 88,
     borderWidth: 1,
     borderColor: palette.border,
-    borderRadius: 12,
-    paddingHorizontal: 12,
+    borderRadius: radius.md,
+    paddingHorizontal: space.default,
     paddingVertical: 10,
     color: palette.primaryText,
     backgroundColor: palette.surface,
@@ -242,16 +200,16 @@ const styles = StyleSheet.create({
     textAlignVertical: 'top',
   },
   submitButton: {
-    minHeight: 48,
+    minHeight: space.touchTarget,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: radius.full,
     backgroundColor: palette.primary,
-    paddingHorizontal: 16,
+    paddingHorizontal: space.default,
   },
   submitText: { fontFamily: theme.fonts.semibold, fontSize: 15, color: palette.inverseText },
   cancelButton: {
-    minHeight: 44,
+    minHeight: space.touchTarget,
     alignItems: 'center',
     justifyContent: 'center',
   },

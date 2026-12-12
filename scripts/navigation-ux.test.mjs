@@ -4,7 +4,13 @@ import test from 'node:test';
 import ts from 'typescript';
 
 function renderNavigation({ session = {}, params = {}, desktop = false } = {}) {
-  const React = { createElement: (type, props, ...children) => ({ type, props: props ?? {}, children: children.flat(Infinity) }) };
+  const React = {
+    createElement: (type, props, ...children) => ({ type, props: props ?? {}, children: children.flat(Infinity) }),
+    useMemo: (fn) => fn(),
+    useCallback: (fn) => fn,
+    useEffect: () => {},
+    useState: (initial) => [typeof initial === 'function' ? initial() : initial, () => {}],
+  };
   const Tabs = Object.assign(() => null, { Screen: 'TabScreen' });
   const modules = {
     react: { __esModule: true, default: React },
@@ -12,6 +18,9 @@ function renderNavigation({ session = {}, params = {}, desktop = false } = {}) {
     'react-native': { View: 'View', Text: 'Text', ActivityIndicator: 'ActivityIndicator', StyleSheet: { create: value => value, hairlineWidth: 1 } },
     'react-native-safe-area-context': { useSafeAreaInsets: () => ({ bottom: 34 }) },
     '@/context/AuthContext': { useAuth: () => ({ session, loading: false }) },
+    '@/context/AppDataContext': {
+      useAppData: () => ({ state: { messages: [], currentStableId: 'stable-1' } }),
+    },
     '@/hooks/useIsDesktopWeb': { useIsDesktopWeb: () => desktop },
     '@/hooks/useBottomInset': { useBottomInset: () => 120, TAB_BAR_HEIGHT: 64 },
     '@/design/tokens': { space: { tight: 8, screenMargin: 16, section: 24, default: 16, micro: 4 }, typeScale: { xs: 12 }, layout: { tabBarHeight: 64 } },

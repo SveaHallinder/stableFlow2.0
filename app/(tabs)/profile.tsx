@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   ActivityIndicator,
+  Linking,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -13,7 +14,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { theme } from '@/components/theme';
-import { radius } from '@/design/tokens';
+import { layout, radius } from '@/design/tokens';
+import { PRIVACY_POLICY_URL, SUPPORT_URL } from '@/lib/legalLinks';
+import { useBottomInset } from '@/hooks/useBottomInset';
 import { surfacePresets } from '@/design/system';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { Card, HeaderIconButton, Pill } from '@/components/Primitives';
@@ -95,6 +98,7 @@ export default function ProfileScreen() {
     () => new Set(),
   );
   const isDesktopWeb = useIsDesktopWeb();
+  const bottomInset = useBottomInset();
   const currentStable = state.stables.find((stable) => stable.id === currentStableId);
   const resolvedSection = Array.isArray(section) ? section[0] : section;
   const hasStable = Boolean(currentStableId && currentStable);
@@ -174,6 +178,12 @@ export default function ProfileScreen() {
   const handleOpenJoinStable = React.useCallback(() => {
     router.push('/(onboarding)/join');
   }, [router]);
+  const handleOpenPrivacyPolicy = React.useCallback(() => {
+    void Linking.openURL(PRIVACY_POLICY_URL);
+  }, []);
+  const handleOpenSupport = React.useCallback(() => {
+    void Linking.openURL(SUPPORT_URL);
+  }, []);
 
   const handleTakeAssignment = React.useCallback(
     async (assignmentId: string) => {
@@ -296,6 +306,32 @@ export default function ProfileScreen() {
           <Text style={styles.settingsRowText}>Notiser</Text>
         </View>
         <Feather name="chevron-right" size={16} color={palette.secondaryText} />
+      </TouchableOpacity>
+      <TouchableOpacity
+        style={styles.settingsRow}
+        onPress={handleOpenPrivacyPolicy}
+        activeOpacity={0.85}
+        accessibilityRole="link"
+        accessibilityLabel="Integritetspolicy"
+      >
+        <View style={styles.settingsRowLeft}>
+          <Feather name="shield" size={16} color={palette.primaryText} />
+          <Text style={styles.settingsRowText}>Integritetspolicy</Text>
+        </View>
+        <Feather name="external-link" size={16} color={palette.secondaryText} />
+      </TouchableOpacity>
+      <TouchableOpacity
+        style={styles.settingsRow}
+        onPress={handleOpenSupport}
+        activeOpacity={0.85}
+        accessibilityRole="link"
+        accessibilityLabel="Support"
+      >
+        <View style={styles.settingsRowLeft}>
+          <Feather name="help-circle" size={16} color={palette.primaryText} />
+          <Text style={styles.settingsRowText}>Support</Text>
+        </View>
+        <Feather name="external-link" size={16} color={palette.secondaryText} />
       </TouchableOpacity>
       <Text style={styles.settingsHint}>Byt uppgifter, hantera konto och logga ut.</Text>
     </Card>
@@ -498,7 +534,11 @@ export default function ProfileScreen() {
         <ScrollView
           ref={scrollRef}
           style={styles.scroll}
-          contentContainerStyle={[styles.scrollContent, isDesktopWeb && styles.scrollContentDesktop]}
+          contentContainerStyle={[
+            styles.scrollContent,
+            isDesktopWeb && styles.scrollContentDesktop,
+            { paddingBottom: bottomInset },
+          ]}
           showsVerticalScrollIndicator={false}
           refreshControl={
             <RefreshControl
@@ -656,7 +696,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: 21,
+    paddingHorizontal: layout.screenMargin,
     paddingBottom: 120,
     gap: 36,
     paddingTop: 28,
@@ -1098,7 +1138,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingVertical: 6,
-    minHeight: 44,
+    minHeight: 48,
   },
   settingsRowLeft: {
     flexDirection: 'row',

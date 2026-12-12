@@ -18,10 +18,12 @@ import { Feather, Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { theme } from '@/components/theme';
-import { Card, Pill, Button } from '@/components/Primitives';
+import { Card, Pill, Button, HeaderIconButton } from '@/components/Primitives';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { DataSyncStatus } from '@/components/DataSyncStatus';
 import { StableSwitcher } from '@/components/StableSwitcher';
+import { FAB } from '@/components/FAB';
+import { BottomSheet } from '@/components/BottomSheet';
 import { color, radius, space } from '@/design/tokens';
 import { useAppData, resolveStableSettings, stripAssignmentNoteMetadata } from '@/context/AppDataContext';
 import type {
@@ -1456,7 +1458,9 @@ export default function CalendarScreen() {
         <ScreenHeader
           style={[styles.pageHeader, isDesktopWeb && styles.pageHeaderDesktop]}
           title="Schema"
-          primaryActionLabel={headerAction?.label}
+          primaryActionLabel={
+            !isDesktopWeb && headerAction?.label === 'Nytt pass' ? undefined : headerAction?.label
+          }
           onPressPrimaryAction={headerAction?.onPress}
           primaryActionDisabled={headerAction?.disabled}
         />
@@ -2286,6 +2290,14 @@ export default function CalendarScreen() {
 
           {activeFilter === 'Vård' && <CareEventsSection />}
         </ScrollView>
+        {canManageAssignments ? (
+          <FAB
+            label="Nytt pass"
+            onPress={handleCreateSlot}
+            accessibilityLabel="Nytt pass"
+            testID="calendar-create-fab"
+          />
+        ) : null}
       </SafeAreaView>
       <Modal
         transparent
@@ -2860,46 +2872,50 @@ export default function CalendarScreen() {
         onSave={actions.updateRecurringAssignmentSeries}
       /> : null}
 
-      <Modal visible={Boolean(detailAssignment)} transparent animationType="slide" onRequestClose={() => setDetailAssignmentId(undefined)}>
-        <View style={styles.modalBackdrop}>
-          <Card style={styles.modalCard}>
-            {detailAssignment ? <ScrollView contentContainerStyle={styles.assignmentDetail}>
-              <View style={styles.sectionHeaderRow}>
-                <Text style={styles.calendarEyebrow}>STALLPASS</Text>
-                <TouchableOpacity style={styles.weekButton} onPress={() => setDetailAssignmentId(undefined)} accessibilityRole="button" accessibilityLabel="Stäng passdetaljer"><Feather name="x" size={20} color={palette.primaryText} /></TouchableOpacity>
-              </View>
-              <Text style={styles.detailTitle}>{detailAssignment.label}</Text>
-              <Text style={styles.modalHint}>{detailAssignment.date} · {detailAssignment.time}</Text>
-              <View style={styles.detailMeta}>
-                <Feather name="user" size={18} color={palette.secondaryText} />
-                <Text style={styles.detailBody}>{detailAssignment.assigneeId ? users[detailAssignment.assigneeId]?.name ?? 'Tilldelad medlem' : 'Ledigt pass'}</Text>
-              </View>
-              <Text style={styles.detailBody}>{stripAssignmentNoteMetadata(detailAssignment.note) || 'Inga särskilda instruktioner.'}</Text>
-              <Text style={styles.modalHint}>{detailAssignment.status === 'completed' ? 'Passet är klart.' : detailAssignment.status === 'assigned' ? 'Passet har en ansvarig.' : 'Passet saknar ansvarig.'}</Text>
-              {assignmentSaveErrors[detailAssignment.id] ? <Text accessibilityRole="alert" style={{ color: palette.error }}>{assignmentSaveErrors[detailAssignment.id]}</Text> : null}
-              {detailAssignment.templateId ? <TouchableOpacity style={styles.detailButton} onPress={() => { const id = detailAssignment.id; setDetailAssignmentId(undefined); router.push({ pathname: '/season-schedule', params: { assignmentId: id } }); }} accessibilityRole="button" accessibilityLabel="Öppna fast pass och veckoval">
-                <Feather name="repeat" size={18} color={palette.primaryText} /><Text style={styles.modalPrimaryText}>Fast pass · datum och veckoval</Text>
-              </TouchableOpacity> : null}
-              {canManageAssignments && !detailAssignment.templateId ? <TouchableOpacity style={styles.detailButton} onPress={() => { const id = detailAssignment.id; setDetailAssignmentId(undefined); handleEditAssignment(id); }} accessibilityRole="button" accessibilityLabel="Redigera detta pass">
-                <Feather name="edit-3" size={18} color={palette.primaryText} /><Text style={styles.modalPrimaryText}>{detailAssignment.seriesId ? 'Redigera och tilldela detta pass' : 'Redigera och tilldela'}</Text>
-              </TouchableOpacity> : null}
-              {canManageAssignments && detailAssignment.seriesId && !detailAssignment.templateId ? <>
-                <TouchableOpacity style={styles.detailButton} onPress={() => { const initialSeriesId = detailAssignment.seriesId; setDetailAssignmentId(undefined); setSeriesEditor({ initialSeriesId }); }} accessibilityRole="button" accessibilityLabel="Redigera framtida lediga pass i serien">
-                  <Feather name="repeat" size={18} color={palette.primaryText} /><Text style={styles.modalPrimaryText}>Ändra framtida lediga pass i serien</Text>
-                </TouchableOpacity>
-                <Text style={styles.modalHint}>Serieändringar påverkar bara framtida lediga pass. Tilldelade och klara pass behålls.</Text>
-              </> : null}
-              {canClaimAssignments && detailAssignment.status === 'open' ? <TouchableOpacity style={styles.detailButton} disabled={claimingAssignmentIds.has(detailAssignment.id)} onPress={() => { void handleClaimAssignment(detailAssignment.id); }} accessibilityRole="button" accessibilityLabel="Ta detta pass">
-                <Text style={styles.modalPrimaryText}>{claimingAssignmentIds.has(detailAssignment.id) ? 'Tar pass…' : 'Ta passet'}</Text>
-              </TouchableOpacity> : null}
-              {canCompleteAssignments && detailAssignment.assigneeId === currentUserId && detailAssignment.status === 'assigned' ? <View style={styles.modalActions}>
-                <TouchableOpacity style={styles.detailButton} disabled={savingAssignmentIds.has(detailAssignment.id)} onPress={() => { void handleAssignmentStatus(detailAssignment.id, 'decline'); }} accessibilityRole="button" accessibilityLabel="Släpp detta pass"><Text style={styles.modalPrimaryText}>Kan inte · släpp passet</Text></TouchableOpacity>
-                <TouchableOpacity style={styles.detailButton} disabled={savingAssignmentIds.has(detailAssignment.id)} onPress={() => { void handleAssignmentStatus(detailAssignment.id, 'complete'); }} accessibilityRole="button" accessibilityLabel="Markera detta pass klart"><Text style={styles.modalPrimaryText}>{savingAssignmentIds.has(detailAssignment.id) ? 'Sparar…' : 'Markera klart'}</Text></TouchableOpacity>
-              </View> : null}
-            </ScrollView> : null}
-          </Card>
-        </View>
-      </Modal>
+      <BottomSheet
+        visible={Boolean(detailAssignment)}
+        onClose={() => setDetailAssignmentId(undefined)}
+        title={detailAssignment?.label ?? 'Pass'}
+        description={detailAssignment ? `${detailAssignment.date} · ${detailAssignment.time}` : undefined}
+        accessibilityLabel="Passdetaljer"
+        headerRight={
+          <HeaderIconButton accessibilityLabel="Stäng passdetaljer" onPress={() => setDetailAssignmentId(undefined)}>
+            <Feather name="x" size={20} color={palette.primaryText} />
+          </HeaderIconButton>
+        }
+      >
+        {detailAssignment ? (
+          <View style={styles.assignmentDetail}>
+            <Text style={styles.calendarEyebrow}>STALLPASS</Text>
+            <View style={styles.detailMeta}>
+              <Feather name="user" size={18} color={palette.secondaryText} />
+              <Text style={styles.detailBody}>{detailAssignment.assigneeId ? users[detailAssignment.assigneeId]?.name ?? 'Tilldelad medlem' : 'Ledigt pass'}</Text>
+            </View>
+            <Text style={styles.detailBody}>{stripAssignmentNoteMetadata(detailAssignment.note) || 'Inga särskilda instruktioner.'}</Text>
+            <Text style={styles.modalHint}>{detailAssignment.status === 'completed' ? 'Passet är klart.' : detailAssignment.status === 'assigned' ? 'Passet har en ansvarig.' : 'Passet saknar ansvarig.'}</Text>
+            {assignmentSaveErrors[detailAssignment.id] ? <Text accessibilityRole="alert" style={{ color: palette.error }}>{assignmentSaveErrors[detailAssignment.id]}</Text> : null}
+            {detailAssignment.templateId ? <TouchableOpacity style={styles.detailButton} onPress={() => { const id = detailAssignment.id; setDetailAssignmentId(undefined); router.push({ pathname: '/season-schedule', params: { assignmentId: id } }); }} accessibilityRole="button" accessibilityLabel="Öppna fast pass och veckoval">
+              <Feather name="repeat" size={18} color={palette.primaryText} /><Text style={styles.modalPrimaryText}>Fast pass · datum och veckoval</Text>
+            </TouchableOpacity> : null}
+            {canManageAssignments && !detailAssignment.templateId ? <TouchableOpacity style={styles.detailButton} onPress={() => { const id = detailAssignment.id; setDetailAssignmentId(undefined); handleEditAssignment(id); }} accessibilityRole="button" accessibilityLabel="Redigera detta pass">
+              <Feather name="edit-3" size={18} color={palette.primaryText} /><Text style={styles.modalPrimaryText}>{detailAssignment.seriesId ? 'Redigera och tilldela detta pass' : 'Redigera och tilldela'}</Text>
+            </TouchableOpacity> : null}
+            {canManageAssignments && detailAssignment.seriesId && !detailAssignment.templateId ? <>
+              <TouchableOpacity style={styles.detailButton} onPress={() => { const initialSeriesId = detailAssignment.seriesId; setDetailAssignmentId(undefined); setSeriesEditor({ initialSeriesId }); }} accessibilityRole="button" accessibilityLabel="Redigera framtida lediga pass i serien">
+                <Feather name="repeat" size={18} color={palette.primaryText} /><Text style={styles.modalPrimaryText}>Ändra framtida lediga pass i serien</Text>
+              </TouchableOpacity>
+              <Text style={styles.modalHint}>Serieändringar påverkar bara framtida lediga pass. Tilldelade och klara pass behålls.</Text>
+            </> : null}
+            {canClaimAssignments && detailAssignment.status === 'open' ? <TouchableOpacity style={styles.detailButton} disabled={claimingAssignmentIds.has(detailAssignment.id)} onPress={() => { void handleClaimAssignment(detailAssignment.id); }} accessibilityRole="button" accessibilityLabel="Ta detta pass">
+              <Text style={styles.modalPrimaryText}>{claimingAssignmentIds.has(detailAssignment.id) ? 'Tar pass…' : 'Ta passet'}</Text>
+            </TouchableOpacity> : null}
+            {canCompleteAssignments && detailAssignment.assigneeId === currentUserId && detailAssignment.status === 'assigned' ? <View style={styles.modalActions}>
+              <TouchableOpacity style={styles.detailButton} disabled={savingAssignmentIds.has(detailAssignment.id)} onPress={() => { void handleAssignmentStatus(detailAssignment.id, 'decline'); }} accessibilityRole="button" accessibilityLabel="Släpp detta pass"><Text style={styles.modalPrimaryText}>Kan inte · släpp passet</Text></TouchableOpacity>
+              <TouchableOpacity style={styles.detailButton} disabled={savingAssignmentIds.has(detailAssignment.id)} onPress={() => { void handleAssignmentStatus(detailAssignment.id, 'complete'); }} accessibilityRole="button" accessibilityLabel="Markera detta pass klart"><Text style={styles.modalPrimaryText}>{savingAssignmentIds.has(detailAssignment.id) ? 'Sparar…' : 'Markera klart'}</Text></TouchableOpacity>
+            </View> : null}
+          </View>
+        ) : null}
+      </BottomSheet>
       <NewAssignmentModal
         scopeKey={JSON.stringify([dateTimeScope, assignmentModal.mode, assignmentModal.assignmentId])}
         visible={assignmentModal.visible}

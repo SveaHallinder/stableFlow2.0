@@ -1,16 +1,13 @@
 import React from 'react';
 import {
-  Modal,
   View,
   Text,
   TouchableOpacity,
   StyleSheet,
   TextInput,
-  KeyboardAvoidingView,
-  Platform,
   ScrollView,
 } from 'react-native';
-import { color, radius, space } from '@/design/tokens';
+import { color, radius } from '@/design/tokens';
 import { systemPalette } from '@/design/system';
 import { theme } from '@/components/theme';
 import { Feather } from '@expo/vector-icons';
@@ -18,6 +15,8 @@ import type { ActionResult, AssignmentSlot } from '@/context/AppDataContext';
 import { generateId } from '@/lib/ids';
 import { isValidISODate, isValidTime } from '@/lib/dateValidation';
 import { DateTimeField } from '@/components/DateTimeField';
+import { BottomSheet } from '@/components/BottomSheet';
+import { HeaderIconButton } from '@/components/Primitives';
 
 type DateOption = {
   label: string;
@@ -195,28 +194,24 @@ export function NewAssignmentModal({
   };
 
   return (
-    <Modal
+    <BottomSheet
       visible={visible}
-      animationType="slide"
-      transparent
-      onRequestClose={handleClose}
+      onClose={handleClose}
+      dismissible={pending === null}
+      title={title}
+      description="Välj datum och tid, och vem som ansvarar. Återkommande pass skapar du från Schema."
+      accessibilityLabel="Passformulär"
+      headerRight={
+        <HeaderIconButton
+          accessibilityLabel="Stäng passformuläret"
+          onPress={handleClose}
+          disabled={pending !== null}
+        >
+          <Feather name="x" size={22} color={color.text} />
+        </HeaderIconButton>
+      }
     >
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={styles.overlay}
-      >
-        <TouchableOpacity style={styles.backdrop} activeOpacity={1} onPress={handleClose} disabled={pending !== null} />
-        <ScrollView style={styles.sheetContainer} contentContainerStyle={styles.sheet} keyboardShouldPersistTaps="handled">
-          <View style={styles.header}>
-            <View style={styles.titleBlock}>
-              <Text style={styles.eyebrow}>STALLPASS</Text>
-              <Text style={styles.title}>{title}</Text>
-            </View>
-            <TouchableOpacity style={styles.closeButton} onPress={handleClose} disabled={pending !== null} accessibilityRole="button" accessibilityLabel="Stäng passformuläret">
-              <Feather name="x" size={22} color={color.text} />
-            </TouchableOpacity>
-          </View>
-          <Text style={styles.description}>Välj datum och tid, och vem som ansvarar. Återkommande pass skapar du från Schema.</Text>
+          <Text style={styles.eyebrow}>STALLPASS</Text>
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Datum</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.optionRow}>
@@ -360,58 +355,17 @@ export function NewAssignmentModal({
               <Text style={styles.primaryButtonLabel}>{pending === 'save' ? 'Sparar pass…' : primaryLabel}</Text>
             </TouchableOpacity>
           </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </Modal>
+    </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  titleBlock: { gap: 6, flex: 1 },
   eyebrow: { fontFamily: theme.fonts.semibold, fontSize: 11, letterSpacing: 1.3, color: theme.colors.secondaryText },
-  closeButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  description: { fontFamily: theme.fonts.regular, fontSize: 13, lineHeight: 20, color: theme.colors.secondaryText },
-  overlay: {
-    flex: 1,
-    justifyContent: Platform.OS === 'web' ? 'center' : 'flex-end',
-    alignItems: 'center',
-    backgroundColor: 'rgba(0,0,0,0.28)',
-  },
-  backdrop: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
-  sheet: {
-    backgroundColor: color.card,
-    borderTopLeftRadius: radius.xl,
-    borderTopRightRadius: radius.xl,
-    borderBottomLeftRadius: Platform.OS === 'web' ? radius.xl : 0,
-    borderBottomRightRadius: Platform.OS === 'web' ? radius.xl : 0,
-    paddingHorizontal: space.lg,
-    paddingTop: space.lg,
-    paddingBottom: space.xl,
-    gap: 16,
-  },
-  sheetContainer: {
-    width: '100%',
-    maxWidth: 580,
-    maxHeight: '90%',
-    flexGrow: 0,
-    backgroundColor: color.card,
-    borderTopLeftRadius: radius.xl,
-    borderTopRightRadius: radius.xl,
-    borderBottomLeftRadius: Platform.OS === 'web' ? radius.xl : 0,
-    borderBottomRightRadius: Platform.OS === 'web' ? radius.xl : 0,
-  },
   errorText: {
     fontFamily: theme.fonts.medium,
     color: systemPalette.error,
     fontSize: 14,
     lineHeight: 20,
-  },
-  title: {
-    fontFamily: theme.fonts.semibold,
-    fontSize: 24,
-    fontWeight: '600',
-    color: color.text,
   },
   section: {
     gap: 10,

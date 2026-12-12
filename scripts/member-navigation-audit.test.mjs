@@ -128,11 +128,13 @@ test('Min profil exposes Back, members and joining another stable before the leg
   const currentUser = { id: 'member', name: 'Medlem', membership: [{ stableId: 'stable', role: 'rider', access: 'view' }], horses: [], awayNotices: [], defaultPasses: [] };
   const context = {
     exports: {}, React: { createElement: (type, props, ...children) => ({ type, props, children }), memo: fn => fn, useMemo: fn => fn(), useCallback: fn => fn, useEffect() {}, useRef: value => ({ current: value }), useState: initial => [typeof initial === 'function' ? initial() : initial, () => {}] },
-    StyleSheet: { create: value => value, hairlineWidth: 1 }, theme: { colors: {}, tints: {}, radii: {}, fonts: {}, gradients: { background: [] } }, radius: {}, surfacePresets: {}, roleLabels: { rider: 'Ryttare' },
+    StyleSheet: { create: value => value, hairlineWidth: 1 }, theme: { colors: {}, tints: {}, radii: {}, fonts: {}, gradients: { background: [] } }, radius: {}, layout: { screenMargin: 16, touchTarget: 48 }, surfacePresets: {}, roleLabels: { rider: 'Ryttare' },
+    Linking: { openURL: async () => {} }, PRIVACY_POLICY_URL: 'https://example.test/privacy', SUPPORT_URL: 'https://example.test/support',
+    useBottomInset: () => 120,
     useRouter: () => ({ canGoBack: () => false, replace: route => routes.push(route), push: route => routes.push(route) }), useToast: () => ({}), useIsDesktopWeb: () => false, useLocalSearchParams: () => ({}),
-    useAppData: () => ({ state: { currentUserId: 'member', users: { member: currentUser }, currentStableId: 'stable', stables: [{ id: 'stable', name: 'Mitt stall' }] }, actions: {}, derived: { canManageOnboardingAny: false, upcomingAssignmentsForUser: [] } }),
+    useAppData: () => ({ state: { currentUserId: 'member', users: { member: currentUser }, currentStableId: 'stable', stables: [{ id: 'stable', name: 'Mitt stall' }] }, actions: {}, derived: { canManageOnboardingAny: false, upcomingAssignmentsForUser: [] }, refreshing: false }),
   };
-  for (const name of ['View', 'Text', 'TouchableOpacity', 'ScrollView', 'LinearGradient', 'SafeAreaView', 'Feather', 'ScreenHeader', 'HeaderIconButton', 'Card', 'Avatar', 'StableSwitcher', 'RefreshControl', 'Pill', 'HorseIcon', 'LocationIcon', 'PhoneIcon']) context[name] = name;
+  for (const name of ['View', 'Text', 'TouchableOpacity', 'ScrollView', 'LinearGradient', 'SafeAreaView', 'Feather', 'ScreenHeader', 'HeaderIconButton', 'Card', 'Avatar', 'StableSwitcher', 'RefreshControl', 'Pill', 'HorseIcon', 'LocationIcon', 'PhoneIcon', 'ActivityIndicator']) context[name] = name;
   vm.runInNewContext(outputText, context);
   const nodes = [];
   function visit(node) { if (Array.isArray(node)) { node.forEach(visit); return; } if (!node || typeof node !== 'object') return; nodes.push(node); for (const child of node.children ?? []) visit(child); }

@@ -85,15 +85,15 @@ test('Idag and Mina pass agree on the current stable', async ({ page }, testInfo
   await expect(page.getByRole('heading', { name: 'Dagen i stallet', exact: true })).toBeVisible();
   await loadFixture(page, 'other-stable');
   const nextPass = page.getByRole('heading', { name: 'Mitt närmaste pass', exact: true }).locator('../..');
-  const next = nextPass.getByText('Lunch i valt stall', { exact: true });
+  const next = nextPass.getByText('Lunch i valt stall', { exact: true }).first();
   await expect(next).toBeVisible();
-  await expect(nextPass.getByText('Idag · 12:00', { exact: true })).toBeVisible();
+  await expect(nextPass.getByText('Idag · 12:00', { exact: true }).first()).toBeVisible();
   await expect(page.getByText('Morgon i annat stall', { exact: true })).toHaveCount(0);
   await next.scrollIntoViewIfNeeded();
   await page.screenshot({ path: testInfo.outputPath('today-current-stable.png') });
-  await nextPass.getByRole('button', { name: 'Mitt schema', exact: true }).click();
+  await page.getByRole('tab', { name: 'Schema', exact: true }).click();
   await expect(page.getByText('Lunch i valt stall', { exact: true }).filter({ visible: true })
-    .and(page.locator(':not([aria-hidden="true"] *)'))).toBeVisible();
+    .and(page.locator(':not([aria-hidden="true"] *)')).first()).toBeVisible();
   await expect(page.getByText('Morgon i annat stall', { exact: true })).toHaveCount(0);
 });
 

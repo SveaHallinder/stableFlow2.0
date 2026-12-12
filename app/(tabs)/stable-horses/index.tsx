@@ -5,6 +5,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { Card, HeaderIconButton, Button, Chip } from '@/components/Primitives';
+import { FAB } from '@/components/FAB';
+import { SegmentedControl } from '@/components/SegmentedControl';
+import { ListSkeleton } from '@/components/ListSkeleton';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { DataSyncStatus } from '@/components/DataSyncStatus';
 import { StableSwitcher } from '@/components/StableSwitcher';
@@ -51,9 +54,14 @@ const filterOptions: { id: HorseListFilter; label: string }[] = [
   { id: 'responsible', label: 'Ansvar' },
 ];
 
+const HORSE_PADDOCK_SEGMENTS = [
+  { value: 'horses' as const, label: 'Hästar' },
+  { value: 'paddocks' as const, label: 'Hagar' },
+];
+
 export default function HorsesScreen() {
   const router = useRouter();
-  const { state, derived } = useAppData();
+  const { state, derived, hydrating } = useAppData();
   const isDesktopWeb = useIsDesktopWeb();
   const bottomInset = useBottomInset();
   const todayIso = toISODate(new Date());
@@ -105,18 +113,36 @@ export default function HorsesScreen() {
           style={[styles.pageHeader, isDesktopWeb && styles.pageHeaderDesktop]}
           title="Hästar"
           primaryAction={
-            <HeaderIconButton accessibilityLabel="Öppna hagar" onPress={() => router.push({ pathname: '/paddocks', params: { from: 'stable-horses' } })}>
+            <HeaderIconButton
+              accessibilityLabel="Öppna hagar"
+              onPress={() => router.push({ pathname: '/paddocks', params: { from: 'stable-horses' } })}
+            >
               <Ionicons name="map-outline" size={18} color={palette.primaryText} />
             </HeaderIconButton>
           }
         />
         {!isDesktopWeb ? <StableSwitcher showAccess /> : null}
+        <SegmentedControl
+          accessibilityLabel="Hästar och hagar"
+          options={HORSE_PADDOCK_SEGMENTS}
+          value="horses"
+          onChange={(value) => {
+            if (value === 'paddocks') {
+              router.push({ pathname: '/paddocks', params: { from: 'stable-horses' } });
+            }
+          }}
+          style={styles.horsePaddockSegment}
+        />
         <ScrollView
           style={styles.scroll}
           contentContainerStyle={[styles.scrollContent, isDesktopWeb && styles.scrollContentDesktop, { paddingBottom: bottomInset }]}
           showsVerticalScrollIndicator={false}
         >
           <DataSyncStatus />
+          {hydrating ? (
+            <ListSkeleton rows={5} />
+          ) : (
+            <>
           <Card tone="default" style={styles.summaryCard}>
             <View style={styles.summaryHeader}>
               <View style={styles.summaryTitleBlock}>
@@ -295,7 +321,17 @@ export default function HorsesScreen() {
               ) : null}
             </Card>
           )}
+            </>
+          )}
         </ScrollView>
+        {canEditHorses ? (
+          <FAB
+            label="Registrera"
+            onPress={() => router.push('/stables?section=horses')}
+            accessibilityLabel="Registrera häst"
+            testID="stable-horses-register-fab"
+          />
+        ) : null}
       </SafeAreaView>
     </LinearGradient>
   );
@@ -324,6 +360,10 @@ const styles = StyleSheet.create({
   },
   scroll: {
     flex: 1,
+  },
+  horsePaddockSegment: {
+    marginHorizontal: 16,
+    marginBottom: 8,
   },
   scrollContent: {
     paddingHorizontal: 16,

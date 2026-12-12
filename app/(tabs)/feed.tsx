@@ -31,6 +31,8 @@ import { confirmAction } from '@/lib/confirm';
 import { formatTimeAgo } from '@/lib/time';
 import { isQaDemoMode } from '@/lib/qaDemo';
 import { generateId } from '@/lib/ids';
+import { FAB } from '@/components/FAB';
+import { ListSkeleton } from '@/components/ListSkeleton';
 
 const palette = theme.colors;
 const gradients = theme.gradients;
@@ -69,6 +71,7 @@ export default function FeedScreen() {
     derived,
     actions,
     refreshing,
+    hydrating,
   } = useAppData();
   const [groupFilter, setGroupFilter] = React.useState<GroupFilter>('all');
   const [customFilterId, setCustomFilterId] = React.useState<string>('');
@@ -1079,6 +1082,23 @@ export default function FeedScreen() {
     );
   };
 
+  if (hydrating) {
+    return (
+      <LinearGradient colors={gradients.background} style={styles.background}>
+        <SafeAreaView style={styles.safeArea}>
+          <ScreenHeader
+            style={[styles.pageHeader, isDesktopWeb && styles.pageHeaderDesktop]}
+            title="Flöde"
+          />
+          {!isDesktopWeb ? <StableSwitcher /> : null}
+          <View style={[styles.content, { paddingBottom: contentPaddingBottom }]}>
+            <ListSkeleton rows={5} />
+          </View>
+        </SafeAreaView>
+      </LinearGradient>
+    );
+  }
+
   return (
     <LinearGradient colors={gradients.background} style={styles.background}>
       <SafeAreaView style={styles.safeArea}>
@@ -1219,6 +1239,14 @@ export default function FeedScreen() {
             showsVerticalScrollIndicator={false}
           />
         )}
+        {canPublishPost ? (
+          <FAB
+            label="Skriv inlägg"
+            onPress={handleOpenComposer}
+            accessibilityLabel="Skriv inlägg"
+            testID="feed-compose-fab"
+          />
+        ) : null}
       </SafeAreaView>
     </LinearGradient>
   );

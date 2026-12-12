@@ -143,16 +143,12 @@ test('Idag → claim and complete the same assignment → updated Today counts',
   await boot(page);
   const completedSummary = visibleText(page, 'Klara idag').locator('..');
   await expect(completedSummary.getByText('0 / 2', { exact: true })).toBeVisible();
-  await button(page, 'Lediga pass').click();
   await button(page, 'Ta Lunchfodring').click();
-  await visibleText(page, 'Mina').click();
-  await expect(button(page, 'Markera Lunchfodring klart')).toBeVisible();
   await button(page, 'Markera Lunchfodring klart').click();
   await expect(button(page, 'Markera Lunchfodring klart')).toHaveCount(0);
   await navigateTab(page, 'Idag');
   await expect(completedSummary.getByText('1 / 2', { exact: true })).toBeVisible();
   await expect(visibleText(page, 'Saknar ansvarig').locator('..').getByText('0', { exact: true })).toBeVisible();
-  await expect(button(page, 'Lediga pass')).toContainText('Alla pass är bemannade');
   await screenshot(page, testInfo, 'assignment-completed-today');
   const state = await qaState(page);
   const pass = state.assignments.find(assignment => assignment.id === 'qa-assignment-open');
@@ -239,7 +235,8 @@ test('Desktop contact → horse care → calendar → completed profile and cale
   await page.setViewportSize({ width: 1280, height: 1000 });
   await boot(page);
   // Desktop uses the sidebar for secondary destinations (Mer is mobile-only).
-  await button(page, 'Kontakter').click();
+  // Idag also surfaces Kontakter as a quick action — prefer the sidebar entry.
+  await button(page, 'Kontakter').first().click();
   await button(page, 'Lägg till kontakt').click();
   await visibleText(page, 'Veterinär').first().click();
   await page.getByRole('textbox', { name: 'Namn', exact: true }).fill('QA Kontakt lokalt');

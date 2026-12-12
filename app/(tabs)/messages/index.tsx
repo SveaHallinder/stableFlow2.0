@@ -7,7 +7,6 @@ import {
   TextInput,
   TouchableOpacity,
   View,
-  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -24,6 +23,8 @@ import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
 import { useBottomInset } from '@/hooks/useBottomInset';
 import type { MessagePreview } from '@/context/AppDataContext';
 import { MemberGroupCreateForm } from '@/components/MemberGroupModal';
+import { FAB } from '@/components/FAB';
+import { ListSkeleton } from '@/components/ListSkeleton';
 
 const palette = theme.colors;
 
@@ -66,11 +67,11 @@ const MessageItem = React.memo(function MessageItem({
             {item.unreadCount ? (
               <View style={styles.unreadBadge}>
                 <View style={styles.unreadDot} />
-                <Text style={styles.unreadCount}>{item.unreadCount}</Text>
+                <Text style={[styles.unreadCount, styles.tabularNums]}>{item.unreadCount}</Text>
               </View>
             ) : null}
           </View>
-          <Text style={styles.itemTime}>{item.timeAgo}</Text>
+          <Text style={[styles.itemTime, styles.tabularNums]}>{item.timeAgo}</Text>
         </View>
         {item.group ? <Text style={styles.emptyText}>{item.chatKind === 'custom'
           ? `Egen grupp${item.participantIds ? ` · ${item.participantIds.length} deltagare` : ''}`
@@ -277,8 +278,9 @@ export default function MessagesScreen() {
           style={[styles.pageHeader, isDesktopWeb && styles.pageHeaderDesktop]}
           title="Chatt"
         />
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator color={palette.primary} />
+        {!isDesktopWeb ? <StableSwitcher /> : null}
+        <View style={[styles.content, isDesktopWeb && styles.contentDesktop, { paddingBottom: bottomInset }]}>
+          <ListSkeleton rows={6} />
         </View>
       </SafeAreaView>
     );
@@ -290,7 +292,9 @@ export default function MessagesScreen() {
         style={[styles.pageHeader, isDesktopWeb && styles.pageHeaderDesktop]}
         title="Chatt"
         primaryAction={
-          <HeaderActionButton label="Ny chatt" onPress={() => setNewChatOpen(true)} />
+          isDesktopWeb ? (
+            <HeaderActionButton label="Ny chatt" onPress={() => setNewChatOpen(true)} />
+          ) : undefined
         }
       />
       {!isDesktopWeb ? <StableSwitcher /> : null}
@@ -385,6 +389,12 @@ export default function MessagesScreen() {
         </View>
         <View style={styles.list}>{messageList}</View>
       </ScrollView>
+      <FAB
+        label="Ny chatt"
+        onPress={() => setNewChatOpen(true)}
+        accessibilityLabel="Ny chatt"
+        testID="messages-new-chat-fab"
+      />
     </SafeAreaView>
   );
 }
@@ -657,5 +667,8 @@ const styles = StyleSheet.create({
     fontFamily: theme.fonts.regular,
     fontWeight: '400',
     color: palette.secondaryText,
+  },
+  tabularNums: {
+    fontVariant: ['tabular-nums'],
   },
 });

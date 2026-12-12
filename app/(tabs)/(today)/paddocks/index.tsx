@@ -1,7 +1,6 @@
 import React from 'react';
 import {
   KeyboardAvoidingView,
-  Modal,
   Platform,
   ScrollView,
   StyleSheet,
@@ -20,7 +19,9 @@ import { ScreenHeader } from '@/components/ScreenHeader';
 import { DataSyncStatus } from '@/components/DataSyncStatus';
 import { PrivateImage } from '@/components/PrivateImage';
 import { HeaderIconButton, Card } from '@/components/Primitives';
+import { BottomSheet } from '@/components/BottomSheet';
 import { StableSwitcher } from '@/components/StableSwitcher';
+import { SegmentedControl } from '@/components/SegmentedControl';
 import { color, radius, space } from '@/design/tokens';
 import { useAppData, resolveStableSettings } from '@/context/AppDataContext';
 import { confirmAction } from '@/lib/confirm';
@@ -33,6 +34,11 @@ import { toISODate } from '@/lib/schedule';
 import { useIsDesktopWeb, webStickyStyle } from '@/hooks/useIsDesktopWeb';
 
 const palette = theme.colors;
+
+const HORSE_PADDOCK_SEGMENTS = [
+  { value: 'horses' as const, label: 'Hästar', accessibilityLabel: 'Hästar' },
+  { value: 'paddocks' as const, label: 'Hagar', accessibilityLabel: 'Hagar' },
+];
 const webPaddockModalOverlayStyle =
   Platform.OS === 'web'
     ? ({
@@ -538,6 +544,17 @@ export default function PaddocksScreen() {
               subtitle="Hästar i hagar"
             />
             {!isDesktopWeb ? <StableSwitcher /> : null}
+            <SegmentedControl
+              accessibilityLabel="Hästar och hagar"
+              options={HORSE_PADDOCK_SEGMENTS}
+              value="paddocks"
+              onChange={(value) => {
+                if (value === 'horses') {
+                  router.replace('/stable-horses');
+                }
+              }}
+              style={styles.horsePaddockSegment}
+            />
 
             <ScrollView
               style={styles.scroll}
@@ -880,15 +897,18 @@ export default function PaddocksScreen() {
               </KeyboardAvoidingView>
             ) : null}
 
-        {Platform.OS !== 'web' && modalState.visible ? (
-          <Modal visible={modalState.visible} animationType="slide" transparent onRequestClose={closeModal}>
-            <KeyboardAvoidingView
-              behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-              style={[styles.modalOverlay, isDesktopWeb && styles.modalOverlayDesktop]}
-            >
-                <TouchableOpacity style={styles.modalBackdrop} activeOpacity={1} onPress={closeModal} />
-                <View style={[styles.modalSheet, isDesktopWeb && styles.modalSheetDesktop]}>
-                  <Text style={styles.modalTitle}>{title}</Text>
+        {Platform.OS !== 'web' ? (
+          <BottomSheet
+            visible={modalState.visible}
+            onClose={closeModal}
+            title={title}
+            dismissible={!paddockPending}
+            primaryLabel="Spara"
+            primaryDisabled={!canSave}
+            onPrimary={canManagePaddocks ? handleSave : undefined}
+            secondaryLabel="Avbryt"
+            onSecondary={closeModal}
+          >
                   {paddockError ? <Text accessibilityRole="alert" style={{ color: palette.error }}>{paddockError}</Text> : null}
                   {paddockPending ? <Text accessibilityLiveRegion="polite">{paddockPending === 'delete' ? 'Tar bort hagen…' : 'Sparar hagen…'}</Text> : null}
 
@@ -990,26 +1010,7 @@ export default function PaddocksScreen() {
                   <Text style={styles.deleteButtonLabel}>Ta bort hage</Text>
                 </TouchableOpacity>
               ) : null}
-
-              <View style={styles.modalActions}>
-                <TouchableOpacity style={styles.secondaryButton} disabled={Boolean(paddockPending)} onPress={closeModal} activeOpacity={0.85}>
-                  <Text style={styles.secondaryButtonLabel}>Avbryt</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[
-                    styles.primaryButton,
-                    !canSave && styles.primaryButtonDisabled,
-                  ]}
-                  onPress={canManagePaddocks ? handleSave : undefined}
-                  disabled={!canSave}
-                  activeOpacity={0.85}
-                >
-                  <Text style={styles.primaryButtonLabel}>Spara</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-            </KeyboardAvoidingView>
-          </Modal>
+          </BottomSheet>
         ) : null}
           </>
       </SafeAreaView>
@@ -1027,6 +1028,10 @@ const styles = StyleSheet.create({
   },
   pageHeader: {
     marginBottom: 0,
+  },
+  horsePaddockSegment: {
+    marginHorizontal: space.screenMargin,
+    marginBottom: space.tight,
   },
   pageHeaderDesktop: {
     maxWidth: 1400,

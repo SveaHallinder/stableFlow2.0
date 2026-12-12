@@ -1,7 +1,6 @@
 import { generateId } from '@/lib/ids';
 import React from 'react';
 import {
-  KeyboardAvoidingView,
   ActivityIndicator,
   Linking,
   Modal,
@@ -27,6 +26,7 @@ import UserGroupsIcon from '@/assets/images/figma/group.svg';
 import SearchIcon from '@/assets/images/figma/search.svg';
 import { theme } from '@/components/theme';
 import { Card, HeaderIconButton, Button } from '@/components/Primitives';
+import { BottomSheet } from '@/components/BottomSheet';
 import { Avatar } from '@/components/Avatar';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { DataSyncStatus } from '@/components/DataSyncStatus';
@@ -52,7 +52,7 @@ const radii = theme.radii;
 
 type QuickActionTint = 'primary' | 'accent' | 'warning';
 type QuickActionIcon = 'clock' | 'users' | 'alert-triangle' | 'map';
-type QuickActionId = 'my-passes' | 'open-passes' | 'events' | 'paddocks';
+type QuickActionId = 'contacts' | 'events' | 'paddocks';
 
 type QuickAction = {
   id: QuickActionId;
@@ -67,7 +67,7 @@ type QuickAction = {
 const tourSteps = [
   {
     title: 'Idag',
-    text: 'Se viktiga aviseringar, dagens läge och snabbåtgärder för pass, lediga pass, händelser och hagar.',
+    text: 'Se viktiga aviseringar, dagens läge och snabbåtgärder för kontakter, händelser och hagar.',
   },
   {
     title: 'Schema & standardpass',
@@ -235,14 +235,6 @@ export default function OverviewScreen() {
     () => groupAssignmentsByDay(activeAssignments),
     [activeAssignments],
   );
-  const upcomingDayGroups = React.useMemo(
-    () => groupedDays.filter((day) => day.isoDate >= todayIso),
-    [groupedDays, todayIso],
-  );
-  const calendarPreviewGroups = React.useMemo(
-    () => upcomingDayGroups.slice(0, 7),
-    [upcomingDayGroups],
-  );
   const todayDayGroup = React.useMemo(
     () => groupedDays.find((day) => day.isoDate === todayIso),
     [groupedDays, todayIso],
@@ -279,15 +271,9 @@ export default function OverviewScreen() {
     [derived, currentStableId],
   );
   const missedPreview = React.useMemo(() => missedAssignments.slice(0, 5), [missedAssignments]);
-  const openUpcomingCount = React.useMemo(
-    () =>
-      calendarPreviewGroups.reduce(
-        (total, day) =>
-          total +
-          day.assignments.filter((assignment) => assignment.status === 'open').length,
-        0,
-      ),
-    [calendarPreviewGroups],
+  const contactCount = React.useMemo(
+    () => state.externalContacts.filter((contact) => contact.stableId === currentStableId).length,
+    [state.externalContacts, currentStableId],
   );
 
   const paddockSummary = React.useMemo(() => {
@@ -302,24 +288,14 @@ export default function OverviewScreen() {
   const quickActions = React.useMemo<QuickAction[]>(() => {
     return [
       {
-        id: 'my-passes',
-        label: 'Mina pass',
-        caption: myNextAssignment
-          ? `Nästa: ${myNextAssignment.label} · ${myNextAssignmentTimeLabel ?? myNextAssignment.time}`
-          : 'Inga tilldelade pass',
-        icon: 'clock',
-        tint: 'primary',
-        highlight: myAssignedUpcoming.length > 0,
-      },
-      {
-        id: 'open-passes',
-        label: 'Lediga pass',
-        caption: openUpcomingCount
-          ? `${openUpcomingCount} ${openUpcomingCount === 1 ? 'ledigt' : 'lediga'} pass`
-          : 'Alla pass är bemannade\nÖppna schema',
+        id: 'contacts',
+        label: 'Kontakter',
+        caption: contactCount
+          ? `${contactCount} ${contactCount === 1 ? 'kontakt' : 'kontakter'}`
+          : 'Veterinär, hovslagare m.fl.',
         icon: 'users',
         tint: 'accent',
-        highlight: openUpcomingCount > 0,
+        highlight: contactCount === 0,
       },
       {
         id: 'events',
@@ -348,10 +324,7 @@ export default function OverviewScreen() {
     ];
   }, [
     canManageDayEvents,
-    myNextAssignment,
-    myNextAssignmentTimeLabel,
-    myAssignedUpcoming.length,
-    openUpcomingCount,
+    contactCount,
     latestEvent,
     paddockSummary,
   ]);
@@ -501,12 +474,8 @@ export default function OverviewScreen() {
 
   const handleQuickActionPress = React.useCallback(
     (action: QuickAction) => {
-      if (action.id === 'my-passes') {
-        router.push('/calendar?view=mine');
-        return;
-      }
-      if (action.id === 'open-passes') {
-        router.push('/calendar?view=open');
+      if (action.id === 'contacts') {
+        router.push('/contacts');
         return;
       }
       if (action.id === 'paddocks') {
@@ -1206,12 +1175,7 @@ export default function OverviewScreen() {
   );
   const nextPassSection = (
     <View style={styles.workspaceSection}>
-      <View style={styles.workspaceSectionHeader}>
-        <Text accessibilityRole="header" style={styles.workspaceSectionTitle}>Mitt närmaste pass</Text>
-        <TouchableOpacity accessibilityRole="button" onPress={() => router.push('/calendar?view=mine')} style={styles.workspaceTextAction}>
-          <Text style={styles.workspaceLink}>Mitt schema</Text>
-        </TouchableOpacity>
-      </View>
+      <Text accessibilityRole="header" style={styles.workspaceSectionTitle}>Mitt närmaste pass</Text>
       <Card style={styles.workspaceNextPass}>
         {myNextAssignment ? <>
           <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Visa detaljer för ${myNextAssignment.label}`} onPress={() => handleOpenAssignment(myNextAssignment.id)} activeOpacity={0.85}>
@@ -1251,18 +1215,14 @@ export default function OverviewScreen() {
           </View>
         </> : <>
           <Text style={styles.workspacePassTitle}>Inget pass tilldelat just nu.</Text>
-          <Text style={styles.workspacePassNote}>Dina kommande pass visas här. Du kan också se vad som är ledigt i schemat.</Text>
-          <Button accessibilityRole="button" onPress={() => router.push('/calendar?view=open')} style={styles.workspaceButton}><Text style={styles.workspaceButtonText}>Se lediga pass</Text><Feather name="arrow-right" size={17} color={palette.primaryText} /></Button>
+          <Text style={styles.workspacePassNote}>Dina kommande pass visas här. Lediga pass finns under Schema.</Text>
         </>}
       </Card>
     </View>
   );
   const agendaSection = (
     <View style={styles.workspaceSection}>
-      <View style={styles.workspaceSectionHeader}>
-        <Text accessibilityRole="header" style={styles.workspaceSectionTitle}>Dagen i stallet</Text>
-        <TouchableOpacity accessibilityRole="button" onPress={handleOpenCalendar} style={styles.workspaceTextAction}><Text style={styles.workspaceLink}>Hela schemat</Text></TouchableOpacity>
-      </View>
+      <Text accessibilityRole="header" style={styles.workspaceSectionTitle}>Dagen i stallet</Text>
       <Card style={styles.workspaceAgenda}>
         {todayAgendaAssignments.map((assignment) => {
           const isMine = assignment.assigneeId === currentUserId && assignment.status === 'assigned';
@@ -1439,6 +1399,7 @@ export default function OverviewScreen() {
         title="Händelser"
         description="Skriv en kort uppdatering till stallet (t.ex. tappskor, hagbyte, parkering)."
         onClose={() => { if (!eventSavingRef.current) setEventsModalVisible(false); }}
+        dismissible={!eventSaving}
         primaryLabel={eventSaving ? 'Sparar…' : 'Skicka'}
         primaryDisabled={!isEventValid || eventSaving}
         onPrimary={isEventValid ? handleSubmitEvent : undefined}
@@ -1639,6 +1600,7 @@ type QuickActionSheetProps = {
   onPrimary?: () => void;
   secondaryLabel?: string;
   onSecondary?: () => void;
+  dismissible?: boolean;
 };
 
 function QuickActionSheet({
@@ -1652,72 +1614,23 @@ function QuickActionSheet({
   onPrimary,
   secondaryLabel,
   onSecondary,
+  dismissible = true,
 }: QuickActionSheetProps) {
-  const hasActions = Boolean(primaryLabel || secondaryLabel);
-
   return (
-    <Modal
+    <BottomSheet
       visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}
+      onClose={onClose}
+      title={title}
+      description={description}
+      dismissible={dismissible}
+      primaryLabel={primaryLabel}
+      primaryDisabled={primaryDisabled}
+      onPrimary={onPrimary}
+      secondaryLabel={secondaryLabel}
+      onSecondary={onSecondary}
     >
-      <KeyboardAvoidingView
-        style={styles.sheetOverlay}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Stäng ${title.toLowerCase()}`} style={styles.sheetBackdrop} activeOpacity={1} onPress={onClose} />
-        <View style={styles.sheetContainer}>
-          <View style={styles.sheetHandle} />
-          <View style={styles.sheetHeader}>
-            <Text style={styles.sheetTitle}>{title}</Text>
-            {description ? <Text style={styles.sheetDescription}>{description}</Text> : null}
-          </View>
-          <View style={styles.sheetContent}>{children}</View>
-          {hasActions ? (
-            <View style={styles.sheetActions}>
-              {secondaryLabel ? (
-                <TouchableOpacity
-                  style={styles.sheetSecondaryButton}
-                  onPress={() => {
-                    onSecondary?.();
-                  }}
-                  activeOpacity={0.8}
-                >
-                  <Text style={styles.sheetSecondaryLabel}>{secondaryLabel}</Text>
-                </TouchableOpacity>
-              ) : null}
-              {primaryLabel ? (
-                <TouchableOpacity
-                  accessibilityRole="button"
-                  accessibilityLabel={primaryLabel}
-                  style={[
-                    styles.sheetPrimaryButton,
-                    primaryDisabled && styles.sheetPrimaryButtonDisabled,
-                  ]}
-                  onPress={() => {
-                    if (!primaryDisabled) {
-                      onPrimary?.();
-                    }
-                  }}
-                  disabled={primaryDisabled}
-                  activeOpacity={0.85}
-                >
-                  <Text
-                    style={[
-                      styles.sheetPrimaryLabel,
-                      primaryDisabled && styles.sheetPrimaryLabelDisabled,
-                    ]}
-                  >
-                    {primaryLabel}
-                  </Text>
-                </TouchableOpacity>
-              ) : null}
-            </View>
-          ) : null}
-        </View>
-      </KeyboardAvoidingView>
-    </Modal>
+      {children}
+    </BottomSheet>
   );
 }
 
@@ -1850,7 +1763,7 @@ const styles = StyleSheet.create({
   workspaceAgenda: { paddingHorizontal: 16, paddingVertical: 4 },
   workspaceAgendaRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 14, gap: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: palette.border },
   workspaceAgendaMain: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  workspaceTime: { width: 38, fontFamily: theme.fonts.regular, fontSize: 11, color: palette.secondaryText },
+  workspaceTime: { width: 38, fontFamily: theme.fonts.regular, fontSize: 11, color: palette.secondaryText, fontVariant: ['tabular-nums'] },
   workspaceAgendaIcon: { width: 30, height: 30, borderRadius: 10, backgroundColor: palette.surfaceTint, alignItems: 'center', justifyContent: 'center' },
   workspaceAgendaTitle: { fontFamily: theme.fonts.semibold, fontSize: 13, lineHeight: 20, color: palette.primaryText },
   workspaceInlineAction: {
@@ -1912,9 +1825,9 @@ const styles = StyleSheet.create({
   weatherTileDesktop: { width: 220, paddingHorizontal: 16, paddingVertical: 14 },
   weatherTileLocation: { fontFamily: theme.fonts.medium, fontSize: 12, lineHeight: 15, color: palette.primaryText, maxWidth: 80 },
   weatherTileLocationDesktop: { maxWidth: 170 },
-  weatherTileTemperature: { fontFamily: theme.fonts.semibold, fontSize: 17, lineHeight: 22, color: palette.primaryText },
+  weatherTileTemperature: { fontFamily: theme.fonts.semibold, fontSize: 17, lineHeight: 22, color: palette.primaryText, fontVariant: ['tabular-nums'] },
   weatherTileCaption: { fontFamily: theme.fonts.regular, fontSize: 12, lineHeight: 15, color: palette.primaryText },
-  weatherTileSource: { fontFamily: theme.fonts.regular, fontSize: 10, lineHeight: 13, color: palette.primaryText },
+  weatherTileSource: { fontFamily: theme.fonts.regular, fontSize: 10, lineHeight: 13, color: palette.primaryText, fontVariant: ['tabular-nums'] },
   weatherTileAction: { fontFamily: theme.fonts.medium, fontSize: 11, lineHeight: 15, color: palette.primaryText, marginTop: 4 },
   weatherTileIcon: { position: 'absolute', right: 12, top: 36, width: 30, height: 30 },
   background: {
@@ -1929,10 +1842,10 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: 16,
-    paddingTop: 8,
+    paddingHorizontal: space.default,
+    paddingTop: space.tight,
     paddingBottom: 0,
-    gap: 20,
+    gap: space.default,
   },
   scrollContentDesktop: {
     maxWidth: 1100,
@@ -2674,6 +2587,7 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     color: palette.primaryText,
     letterSpacing: 0,
+    fontVariant: ['tabular-nums'],
   },
   summaryLabel: {
     fontFamily: theme.fonts.semibold,
@@ -2751,87 +2665,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: palette.primaryText,
     lineHeight: 18,
-  },
-  sheetOverlay: {
-    flex: 1,
-    justifyContent: 'flex-end',
-    backgroundColor: 'rgba(0,0,0,0.3)',
-  },
-  sheetBackdrop: {
-    flex: 1,
-  },
-  sheetContainer: {
-    backgroundColor: color.card,
-    borderTopLeftRadius: radius.xl,
-    borderTopRightRadius: radius.xl,
-    paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 28,
-    gap: 18,
-  },
-  sheetHandle: {
-    alignSelf: 'center',
-    width: 40,
-    height: 4,
-    borderRadius: radius.full,
-    backgroundColor: 'rgba(15,22,34,0.15)',
-  },
-  sheetHeader: {
-    gap: 8,
-  },
-  sheetTitle: {
-    fontFamily: theme.fonts.semibold,
-    fontSize: 18,
-    fontWeight: '700',
-    color: palette.primaryText,
-  },
-  sheetDescription: {
-    fontFamily: theme.fonts.regular,
-    fontSize: 13,
-    color: palette.secondaryText,
-    lineHeight: 18,
-  },
-  sheetContent: {
-    gap: 12,
-  },
-  sheetActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-  },
-  sheetSecondaryButton: {
-    paddingVertical: 12,
-    paddingHorizontal: 4,
-  },
-  sheetSecondaryLabel: {
-    fontFamily: theme.fonts.semibold,
-    fontSize: 15,
-    fontWeight: '600',
-    color: palette.primary,
-  },
-  sheetPrimaryButton: {
-    flex: 1,
-    paddingVertical: 14,
-    borderRadius: radius.full,
-    backgroundColor: palette.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: palette.border,
-  },
-  sheetPrimaryButtonDisabled: {
-    backgroundColor: palette.surfaceTint,
-    opacity: 0.7,
-  },
-  sheetPrimaryLabel: {
-    fontFamily: theme.fonts.semibold,
-    fontSize: 15,
-    fontWeight: '600',
-    color: palette.primaryText,
-  },
-  sheetPrimaryLabelDisabled: {
-    color: palette.primaryText,
   },
   actionDetail: {
     borderRadius: radius.lg,
@@ -3146,6 +2979,7 @@ const styles = StyleSheet.create({
     fontFamily: theme.fonts.regular,
     fontSize: 12,
     color: palette.secondaryText,
+    fontVariant: ['tabular-nums'],
   },
   sectionAction: {
     fontFamily: theme.fonts.regular,
