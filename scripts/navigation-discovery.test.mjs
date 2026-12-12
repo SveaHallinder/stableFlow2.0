@@ -116,7 +116,7 @@ test('root header names Mer and opens the more sheet instead of a full-screen me
 
 test('more sheet keeps secondary destinations and omits duplicate bottom tabs', () => {
   const source = readFileSync(new URL('../components/MoreMenu.tsx', import.meta.url), 'utf8');
-  for (const kept of ['Medlemmar', 'Hagar', 'Kontakter', 'Mina fasta pass', 'Kontoinställningar', 'Notiser', 'Gå med i ett annat stall', 'Mitt stall', 'Min profil']) {
+  for (const kept of ['Medlemmar', 'Hagar', 'Kontakter', 'Mina fasta pass', 'Kontoinställningar', 'Notiser', 'Skicka feedback', 'Gå med i ett annat stall', 'Mitt stall', 'Min profil']) {
     assert.ok(source.includes(kept), `Missing ${kept}`);
   }
   for (const removed of ["title: 'Hästar'", "title: 'Schema'", "title: 'Chatt'", "title: 'Flöde'"]) {

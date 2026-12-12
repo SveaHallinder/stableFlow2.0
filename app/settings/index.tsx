@@ -14,6 +14,7 @@ import { useRouter, type Href } from 'expo-router';
 import { theme } from '@/components/theme';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { Card, HeaderIconButton } from '@/components/Primitives';
+import { useFeedbackOptional } from '@/components/FeedbackModal';
 import { radius } from '@/design/tokens';
 import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
 import { PRIVACY_POLICY_URL, SUPPORT_URL } from '@/lib/legalLinks';
@@ -27,6 +28,7 @@ type SettingsItem = {
   icon: keyof typeof Feather.glyphMap;
   route?: string;
   url?: string;
+  action?: 'feedback';
 };
 
 const settingsItems: SettingsItem[] = [
@@ -43,6 +45,13 @@ const settingsItems: SettingsItem[] = [
     subtitle: 'Push och påminnelser',
     icon: 'bell',
     route: '/settings/notifications',
+  },
+  {
+    id: 'feedback',
+    title: 'Skicka feedback',
+    subtitle: 'Buggar, förbättringar och önskemål',
+    icon: 'message-circle',
+    action: 'feedback',
   },
 ];
 
@@ -65,6 +74,7 @@ const infoItems: SettingsItem[] = [
 
 export default function SettingsScreen() {
   const router = useRouter();
+  const feedback = useFeedbackOptional();
   const handleBack = React.useCallback(() => {
     if (router.canGoBack()) { router.back(); return; }
     router.replace('/profile');
@@ -76,6 +86,10 @@ export default function SettingsScreen() {
       key={item.id}
       style={styles.row}
       onPress={() => {
+        if (item.action === 'feedback') {
+          feedback?.open();
+          return;
+        }
         if (item.url) { void Linking.openURL(item.url); return; }
         if (item.route) router.push(item.route as Href);
       }}

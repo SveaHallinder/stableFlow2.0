@@ -5,6 +5,7 @@ import { ActivityIndicator, StatusBar, StyleSheet, Text, TouchableOpacity, View 
 import { AppDataProvider, useAppData } from '@/context/AppDataContext';
 import { ToastProvider } from '@/components/ToastProvider';
 import { MoreMenuProvider } from '@/components/MoreMenu';
+import { FeedbackProvider } from '@/components/FeedbackModal';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { usePushNotifications } from '@/hooks/usePushNotifications';
 import { useFonts } from 'expo-font';
@@ -35,16 +36,18 @@ export default function RootLayout() {
           <AuthGate>
             <NotificationBootstrap />
             <AppDataProvider>
-              <MoreMenuProvider>
-                <OnboardingGate>
-                  <Stack screenOptions={{ headerShown: false }}>
-                    <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-                    <Stack.Screen name="(auth)" options={{ headerShown: false }} />
-                    <Stack.Screen name="(onboarding)" options={{ headerShown: false }} />
-                    <Stack.Screen name="+not-found" />
-                  </Stack>
-                </OnboardingGate>
-              </MoreMenuProvider>
+              <FeedbackProvider>
+                <MoreMenuProvider>
+                  <OnboardingGate>
+                    <Stack screenOptions={{ headerShown: false }}>
+                      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+                      <Stack.Screen name="(auth)" options={{ headerShown: false }} />
+                      <Stack.Screen name="(onboarding)" options={{ headerShown: false }} />
+                      <Stack.Screen name="+not-found" />
+                    </Stack>
+                  </OnboardingGate>
+                </MoreMenuProvider>
+              </FeedbackProvider>
             </AppDataProvider>
           </AuthGate>
         </AuthProvider>
