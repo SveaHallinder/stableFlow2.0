@@ -1027,7 +1027,7 @@ export default function StablesScreen() {
       router.back();
       return;
     }
-    const fallbackRoute = Platform.OS === 'web' ? '/admin' : '/(tabs)';
+    const fallbackRoute = Platform.OS === 'web' ? '/admin' : '/';
     router.replace(fallbackRoute);
   }, [router]);
 

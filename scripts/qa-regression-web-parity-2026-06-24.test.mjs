@@ -42,7 +42,7 @@ test('ISSUE-103: confirmAction falls back to window.confirm; no Alert.alert rema
   assert.match(helper, /Platform\.OS === 'web'/);
   assert.match(helper, /globalThis\.confirm/);
 
-  for (const f of ['app/(tabs)/feed.tsx', 'app/(tabs)/index/paddocks/index.tsx', 'app/(tabs)/index/members/index.tsx']) {
+  for (const f of ['app/(tabs)/feed.tsx', 'app/(tabs)/(today)/paddocks/index.tsx', 'app/(tabs)/(today)/members/index.tsx']) {
     const src = await readProjectFile(f);
     assert.match(src, /confirmAction\(/, `${f} should use confirmAction`);
     assert.doesNotMatch(src, /Alert\.alert/, `${f} must not use Alert.alert (no-op on web)`);

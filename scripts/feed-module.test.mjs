@@ -83,7 +83,7 @@ test('lib/today.ts exposes feed slot helpers and deriveFeedFocus', async () => {
 });
 
 test('Today screen renders Foder nu card with deviation flow', async () => {
-  const todayScreen = await readProjectFile('app/(tabs)/index/index.tsx');
+  const todayScreen = await readProjectFile('app/(tabs)/(today)/index.tsx');
 
   assert.match(todayScreen, /Foder nu/);
   assert.match(todayScreen, /deriveFeedFocus\(\{/);
@@ -95,7 +95,7 @@ test('Today screen renders Foder nu card with deviation flow', async () => {
 });
 
 test('Horse profile renders feed plan editor + history', async () => {
-  const horseProfile = await readProjectFile('app/(tabs)/index/horses/[id].tsx');
+  const horseProfile = await readProjectFile('app/(tabs)/(today)/horses/[id].tsx');
 
   assert.match(horseProfile, /function FeedPlanList/);
   assert.match(horseProfile, /function FeedPlanForm/);

@@ -73,7 +73,7 @@ function textNodes(tree) {
 
 test('actual AuthGate keeps authenticated reset while normal login still redirects', async () => {
   assert.deepEqual((await gate('AuthGate', ['(auth)', 'reset'])).redirects, []);
-  assert.deepEqual((await gate('AuthGate', ['(auth)', 'index'])).redirects, ['/(tabs)']);
+  assert.deepEqual((await gate('AuthGate', ['(auth)', 'index'])).redirects, ['/']);
   assert.deepEqual((await gate('AuthGate', ['(tabs)', 'index'], {
     useAuth: () => ({ session: null, loading: false, initializationError: null }),
   })).redirects, ['/(auth)']);
@@ -212,7 +212,7 @@ test('actual password update preserves the draft after a transient SDK exception
   assert.doesNotMatch(JSON.stringify(result.logs), /private-token|OfflineNewPassword|offline-reset@example/);
   fixture.controls.rejectUpdateResponse = false;
   await update();
-  assert.deepEqual(result.routes, ['/(tabs)']);
+  assert.deepEqual(result.routes, ['/']);
   assert.equal(result.messages.at(-1)?.[1], 'success');
   assert.equal(fixture.requests.filter(row => row.method === 'PUT').length, 2);
 });

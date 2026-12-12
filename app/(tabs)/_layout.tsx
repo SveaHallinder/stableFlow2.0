@@ -40,7 +40,7 @@ export default function TabLayout() {
           <Text style={[styles.tabBarLabel, { color, fontFamily: focused ? theme.fonts.semibold : theme.fonts.regular }]}>{children}</Text>
         ),
       }}>
-      <Tabs.Screen name="index" options={{ title: 'Idag', tabBarAccessibilityLabel: 'Idag', tabBarIcon: ({ focused, color }) => <AppIcon name="home" focused={focused} color={color} /> }} />
+      <Tabs.Screen name="(today)" options={{ title: 'Idag', tabBarAccessibilityLabel: 'Idag', tabBarIcon: ({ focused, color }) => <AppIcon name="home" focused={focused} color={color} /> }} />
       <Tabs.Screen name="stable-horses" options={{ title: 'Hästar', tabBarAccessibilityLabel: 'Hästar', tabBarIcon: ({ focused, color }) => <AppIcon name="horse" focused={focused} color={color} /> }} />
       <Tabs.Screen name="calendar" options={{ title: 'Schema', tabBarAccessibilityLabel: 'Schema', tabBarIcon: ({ focused, color }) => <AppIcon name="calendar" focused={focused} color={color} /> }} />
       <Tabs.Screen name="feed" options={{ title: 'Flöde', tabBarAccessibilityLabel: 'Flöde', tabBarIcon: ({ focused, color }) => <AppIcon name="feed" focused={focused} color={color} /> }} />

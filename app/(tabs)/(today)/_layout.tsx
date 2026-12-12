@@ -2,8 +2,9 @@ import { Stack } from 'expo-router';
 import React from 'react';
 
 /**
- * Idag-stack: keeps the bottom tab bar visible on daily sub-screens
- * and enables the native iOS edge swipe-back gesture.
+ * Idag-stack ((today) group): keeps the bottom tab bar visible on daily
+ * sub-screens and enables the native iOS edge swipe-back gesture.
+ * Group name is omitted from URLs so /horses/:id, /paddocks, etc. stay stable.
  */
 export default function TodayStackLayout() {
   return (

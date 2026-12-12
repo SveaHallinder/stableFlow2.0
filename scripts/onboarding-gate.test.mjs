@@ -50,13 +50,13 @@ test('the actual later exit persists dismissal and stays on Idag after the gate 
   const state = { currentStableId: 'stable', currentUserId: 'owner', users: { owner: { onboardingDismissed: false } } };
   const routes = [];
   const exit = await compile(`return (${callback.getText(ast)});`, {
-    onExit: undefined, allowExit: true, exitRoute: '/(tabs)',
+    onExit: undefined, allowExit: true, exitRoute: '/',
     actions: { setOnboardingDismissed: value => { state.users.owner.onboardingDismissed = value; return { success: true }; } },
     router: { replace: route => routes.push(route) },
   });
   exit();
   assert.equal(state.users.owner.onboardingDismissed, true);
-  assert.deepEqual(routes, ['/(tabs)']);
+  assert.deepEqual(routes, ['/']);
   assert.deepEqual((await renderGate(['(tabs)', 'index'], { state })).redirects, []);
 });
 
@@ -82,6 +82,6 @@ test('calendar exception and nonowner onboarding guard remain scoped to their ex
   assert.deepEqual((await renderGate(['(tabs)', 'calendar'], { searchParams: { fromOnboarding: '1' } })).redirects, []);
   assert.deepEqual((await renderGate(['(tabs)', 'calendar'])).redirects, ['/(onboarding)/setup']);
   const derived = { canManageOnboardingAny: false, onboardingComplete: false };
-  assert.deepEqual((await renderGate(['(onboarding)', 'setup'], { derived })).redirects, ['/(tabs)']);
+  assert.deepEqual((await renderGate(['(onboarding)', 'setup'], { derived })).redirects, ['/']);
   assert.deepEqual((await renderGate(['(onboarding)', 'join'], { derived })).redirects, []);
 });

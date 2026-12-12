@@ -501,7 +501,7 @@ export default function PaddocksScreen() {
       router.back();
       return;
     }
-    const fallbackRoute = Platform.OS === 'web' ? '/admin' : '/(tabs)';
+    const fallbackRoute = Platform.OS === 'web' ? '/admin' : '/';
     router.replace(fallbackRoute);
   }, [router]);
 

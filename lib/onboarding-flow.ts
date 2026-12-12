@@ -1,4 +1,4 @@
-export const ONBOARDING_FINISH_ROUTE = '/(tabs)' as const;
+export const ONBOARDING_FINISH_ROUTE = '/' as const;
 export const OWNER_ONBOARDING_STEPS = ['Upplägg', 'Ditt stall', 'Hästar', 'Första passet'] as const;
 
 type OwnerOnboardingProgress = {

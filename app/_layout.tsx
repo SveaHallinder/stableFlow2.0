@@ -146,7 +146,7 @@ function AuthGate({ children }: { children: React.ReactNode }) {
       return;
     }
     if (session && (inAuthGroup || isNotFound) && !isResetRoute) {
-      router.replace('/(tabs)');
+      router.replace('/');
     }
   }, [loading, initializationError, router, segments, session, isResetRoute]);
 
@@ -230,7 +230,7 @@ function OnboardingGate({ children }: { children: React.ReactNode }) {
     }
 
     if (inOnboarding && !derived.canManageOnboardingAny && !isJoinRoute) {
-      router.replace('/(tabs)');
+      router.replace('/');
     }
   }, [
     loading,

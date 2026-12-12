@@ -38,7 +38,7 @@ function screenHarness() {
     return new Proxy({}, { get: (_, key) => key });
   };
   const module = { exports: {} };
-  const source = readFileSync(new URL('../app/(tabs)/index/horses/[id].tsx', import.meta.url), 'utf8');
+  const source = readFileSync(new URL('../app/(tabs)/(today)/horses/[id].tsx', import.meta.url), 'utf8');
   vm.runInNewContext(ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.React, module: ts.ModuleKind.CommonJS, esModuleInterop: true } }).outputText, { module, exports: module.exports, require });
   const render = () => { cursor = 0; return module.exports.default(); };
   return { render };

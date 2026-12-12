@@ -408,7 +408,7 @@ export default function ResetPasswordScreen() {
       setPassword('');
       setConfirmPassword('');
       toast.showToast('Lösenordet är uppdaterat.', 'success');
-      router.replace(primarySession?.user.id === verifiedSession.user.id ? '/(tabs)' : '/(auth)');
+      router.replace(primarySession?.user.id === verifiedSession.user.id ? '/' : '/(auth)');
     } catch (error) {
       if (!isCurrent() || (verifiedCodeVersionRef.current !== null && verifiedOriginRef.current === 'code'
         && getRecoveryCodeState().version !== verifiedCodeVersionRef.current)) return;
