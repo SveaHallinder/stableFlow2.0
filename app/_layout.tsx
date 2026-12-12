@@ -38,9 +38,9 @@ export default function RootLayout() {
               <MoreMenuProvider>
                 <OnboardingGate>
                   <Stack screenOptions={{ headerShown: false }}>
+                    <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
                     <Stack.Screen name="(auth)" options={{ headerShown: false }} />
                     <Stack.Screen name="(onboarding)" options={{ headerShown: false }} />
-                    <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
                     <Stack.Screen name="+not-found" />
                   </Stack>
                 </OnboardingGate>
@@ -142,7 +142,7 @@ function AuthGate({ children }: { children: React.ReactNode }) {
     const inAuthGroup = rootSegment === '(auth)';
     const isNotFound = rootSegment === '+not-found';
     if (!session && !inAuthGroup) {
-      router.replace('/(auth)');
+      router.replace('/login');
       return;
     }
     if (session && (inAuthGroup || isNotFound) && !isResetRoute) {

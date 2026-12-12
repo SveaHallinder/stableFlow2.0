@@ -50,18 +50,18 @@ test('the actual later exit persists dismissal and stays on Idag after the gate 
   const state = { currentStableId: 'stable', currentUserId: 'owner', users: { owner: { onboardingDismissed: false } } };
   const routes = [];
   const exit = await compile(`return (${callback.getText(ast)});`, {
-    onExit: undefined, allowExit: true, exitRoute: '/',
+    onExit: undefined, allowExit: true, exitRoute: '/(tabs)/(today)',
     actions: { setOnboardingDismissed: value => { state.users.owner.onboardingDismissed = value; return { success: true }; } },
     router: { replace: route => routes.push(route) },
   });
   exit();
   assert.equal(state.users.owner.onboardingDismissed, true);
-  assert.deepEqual(routes, ['/']);
-  assert.deepEqual((await renderGate(['(tabs)', 'index'], { state })).redirects, []);
+  assert.deepEqual(routes, ['/(tabs)/(today)']);
+  assert.deepEqual((await renderGate(['(tabs)', '(today)'], { state })).redirects, []);
 });
 
 test('an undismissed incomplete owner still starts onboarding and can resume it explicitly after dismissal', async () => {
-  assert.deepEqual((await renderGate(['(tabs)', 'index'])).redirects, ['/(onboarding)/setup']);
+  assert.deepEqual((await renderGate(['(tabs)', '(today)'])).redirects, ['/(onboarding)/setup']);
   const state = { currentStableId: 'stable', currentUserId: 'owner', users: { owner: { onboardingDismissed: true } } };
   assert.deepEqual((await renderGate(['(onboarding)', 'setup'], { state })).redirects, []);
 });

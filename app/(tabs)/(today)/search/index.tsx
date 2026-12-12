@@ -13,7 +13,6 @@ import { Feather } from '@expo/vector-icons';
 import { theme } from '@/components/theme';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { Card, HeaderIconButton, SearchBar } from '@/components/Primitives';
-import { DesktopNav } from '@/components/DesktopNav';
 import { useAppData } from '@/context/AppDataContext';
 import { radius } from '@/design/tokens';
 import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
@@ -1055,25 +1054,11 @@ export default function SearchScreen() {
     openRouteWithFallback('/messages');
   }, [openRouteWithFallback]);
 
-  const wrapDesktop = (content: React.ReactNode) => {
-    if (!isDesktopWeb) {
-      return content;
-    }
-    return (
-      <View style={styles.desktopShell}>
-        <View style={styles.desktopSidebar}>
-          <DesktopNav variant="sidebar" />
-        </View>
-        <View style={styles.desktopMain}>{content}</View>
-      </View>
-    );
-  };
 
   return (
     <LinearGradient colors={theme.gradients.background} style={styles.background}>
       <SafeAreaView style={styles.safeArea}>
-        {wrapDesktop(
-          <>
+        <>
             <ScreenHeader
               title="Sök"
               showLogo={false}
@@ -1474,7 +1459,6 @@ export default function SearchScreen() {
               )}
             </ScrollView>
           </>
-        )}
       </SafeAreaView>
     </LinearGradient>
   );

@@ -3431,7 +3431,7 @@ function CareEventsSection() {
       </Text>
       {event.horseIds.length === 1 ? (
         <TouchableOpacity
-          onPress={() => router.push(`/horses/${event.horseIds[0]}`)}
+          onPress={() => router.push(`/horses/${event.horseIds[0]}?from=calendar`)}
           style={styles.careEventLink}
           activeOpacity={0.85}
           accessibilityRole="button"

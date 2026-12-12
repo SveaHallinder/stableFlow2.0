@@ -49,7 +49,7 @@ export default function ForgotPasswordScreen() {
     if (busyRef.current) return;
     attemptRef.current += 1;
     if (codeVersionRef.current !== null) clearRecoveryCodeSession(codeVersionRef.current);
-    router.replace('/(auth)');
+    router.replace('/login');
   }, [router]);
 
   const handleSend = React.useCallback(async () => {

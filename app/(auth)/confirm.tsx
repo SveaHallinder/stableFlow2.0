@@ -134,7 +134,7 @@ export default function ConfirmEmailScreen() {
                 </Text>
                 <TouchableOpacity
                   style={styles.primaryButton}
-                  onPress={() => router.replace('/(auth)')}
+                  onPress={() => router.replace('/login')}
                   activeOpacity={0.9}
                   accessibilityRole="button"
                   accessibilityLabel="Till inloggning"

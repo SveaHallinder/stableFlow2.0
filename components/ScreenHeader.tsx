@@ -69,7 +69,8 @@ export const ScreenHeader = ({
   const { width } = useWindowDimensions();
   const isNarrow = width < 360;
   const fromOnboarding = Array.isArray(params.fromOnboarding) ? params.fromOnboarding[0] : params.fromOnboarding;
-  const showAccount = primaryPaths.has(pathname) && fromOnboarding !== '1';
+  // Mer is mobile-only; desktop already exposes secondary destinations in DesktopNav.
+  const showAccount = !isDesktopWeb && primaryPaths.has(pathname) && fromOnboarding !== '1';
   const resolvedLeft = left !== undefined ? left : showLogo && !isDesktopWeb ? (
     <View style={styles.logo}><Logo width={28} height={31} /></View>
   ) : null;

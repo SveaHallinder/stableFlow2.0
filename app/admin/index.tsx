@@ -202,7 +202,7 @@ export default function AdminDashboard() {
 
   const handleStartOnboarding = React.useCallback(() => {
     actions.setOnboardingDismissed(false);
-    router.push('/(onboarding)');
+    router.push('/(onboarding)/setup');
   }, [actions, router]);
 
   const handleDismissOnboarding = React.useCallback(() => {

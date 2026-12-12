@@ -13,13 +13,12 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { theme } from '@/components/theme';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { DataSyncStatus } from '@/components/DataSyncStatus';
 import { PrivateImage } from '@/components/PrivateImage';
-import { DesktopNav } from '@/components/DesktopNav';
 import { HeaderIconButton, Card } from '@/components/Primitives';
 import { StableSwitcher } from '@/components/StableSwitcher';
 import { color, radius, space } from '@/design/tokens';
@@ -483,33 +482,34 @@ export default function PaddocksScreen() {
         style={[styles.textInput, styles.horsesInput]} />
     </View>
   );
-  const wrapDesktop = (content: React.ReactNode) => {
-    if (!isDesktopWeb) {
-      return content;
-    }
-    return (
-      <View style={styles.desktopShell}>
-        <View style={styles.desktopSidebar}>
-          <DesktopNav variant="sidebar" />
-        </View>
-        <View style={styles.desktopMain}>{content}</View>
-      </View>
-    );
-  };
+  const navigation = useNavigation();
+  const searchParams = useLocalSearchParams<{ from?: string | string[] }>();
+  const fromRaw = searchParams.from;
+  const from = Array.isArray(fromRaw) ? fromRaw[0] : fromRaw;
   const handleBack = React.useCallback(() => {
+    const state = navigation.getState() as { index?: number; routes?: { name?: string }[] } | undefined;
+    const previous = typeof state?.index === 'number' && state.index > 0
+      ? state.routes?.[state.index - 1]
+      : undefined;
+    // Horse profiles live in this same Idag stack. Back from Hagar after a horse
+    // workflow should return to the horse list, not revive the profile screen.
+    // Opening Hagar from the Hästar tab also sets from=stable-horses because the
+    // nested stack often only has Idag index underneath after leaving a profile.
+    if (from === 'stable-horses' || previous?.name?.startsWith('horses/')) {
+      router.replace('/stable-horses');
+      return;
+    }
     if (router.canGoBack()) {
       router.back();
       return;
     }
-    const fallbackRoute = Platform.OS === 'web' ? '/admin' : '/';
-    router.replace(fallbackRoute);
-  }, [router]);
+    router.replace('/stable-horses');
+  }, [from, navigation, router]);
 
   return (
     <LinearGradient colors={theme.gradients.background} style={styles.background}>
       <SafeAreaView style={styles.safeArea}>
-        {wrapDesktop(
-          <>
+        <>
             <ScreenHeader
               title="Hagar"
               style={[styles.pageHeader, isDesktopWeb && styles.pageHeaderDesktop]}
@@ -1012,7 +1012,6 @@ export default function PaddocksScreen() {
           </Modal>
         ) : null}
           </>
-        )}
       </SafeAreaView>
     </LinearGradient>
   );

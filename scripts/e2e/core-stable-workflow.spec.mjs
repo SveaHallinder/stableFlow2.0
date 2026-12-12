@@ -238,14 +238,13 @@ test('Owner plans a ride → linked rider completes it → visible linked horse 
 test('Desktop contact → horse care → calendar → completed profile and calendar history', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1280, height: 1000 });
   await boot(page);
-  await button(page, 'Öppna mer').click();
+  // Desktop uses the sidebar for secondary destinations (Mer is mobile-only).
   await button(page, 'Kontakter').click();
   await button(page, 'Lägg till kontakt').click();
   await visibleText(page, 'Veterinär').first().click();
   await page.getByRole('textbox', { name: 'Namn', exact: true }).fill('QA Kontakt lokalt');
   await visibleText(page, 'Spara kontakt').click();
   await expect(visibleText(page, 'QA Kontakt lokalt')).toBeVisible();
-  await button(page, 'Tillbaka').click();
   await button(page, 'Tillbaka').click();
   await openHorse(page, 'Vård');
   await visibleText(page, 'Lägg till vårdhändelse').click();
@@ -270,10 +269,12 @@ test('Desktop contact → horse care → calendar → completed profile and cale
   await expect(visibleText(page, /Offline vårdlogg klar/, false)).toBeVisible();
   await screenshot(page, testInfo, 'horse-care-history');
   await button(page, 'Tillbaka').click();
-  const history = visibleText(page, 'Vårdhistorik').locator('xpath=..');
-  await expect(history.getByText('Offline vårdprov', { exact: true })).toBeVisible();
-  const upcoming = visibleText(page, 'Kommande vård').locator('xpath=..');
-  await expect(upcoming.getByText('Offline vårdprov', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Schema', exact: true })).toBeVisible();
+  await expect(page.getByText('Offline vårdprov', { exact: true }).first()).toBeVisible();
+  await expect(
+    page.getByText('Kommande vård', { exact: true }).locator('xpath=..')
+      .getByText('Offline vårdprov', { exact: true }),
+  ).toHaveCount(0);
   await screenshot(page, testInfo, 'care-event-calendar-history');
   await sameDocument(page);
 });

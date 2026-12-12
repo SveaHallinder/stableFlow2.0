@@ -29,7 +29,7 @@ test('ISSUE-102: authRedirectUrl is platform-aware and screens use it (no stable
   assert.match(helper, /import \{ createURL \} from 'expo-linking'/);
   assert.match(helper, /return createURL\(path\)/); // Expo Go and installed builds
 
-  for (const f of ['app/(auth)/index.tsx', 'app/(auth)/forgot-password.tsx', 'app/settings/account.tsx']) {
+  for (const f of ['app/(auth)/login.tsx', 'app/(auth)/forgot-password.tsx', 'app/settings/account.tsx']) {
     const src = await readProjectFile(f);
     assert.match(src, /authRedirectUrl\(/, `${f} should call authRedirectUrl`);
     assert.doesNotMatch(src, /['"`]stableflow:\/\//, `${f} must not hardcode the native scheme`);

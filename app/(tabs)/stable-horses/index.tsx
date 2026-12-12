@@ -103,7 +103,7 @@ export default function HorsesScreen() {
           style={[styles.pageHeader, isDesktopWeb && styles.pageHeaderDesktop]}
           title="Hästar"
           primaryAction={
-            <HeaderIconButton accessibilityLabel="Öppna hagar" onPress={() => router.push('/paddocks')}>
+            <HeaderIconButton accessibilityLabel="Öppna hagar" onPress={() => router.push({ pathname: '/paddocks', params: { from: 'stable-horses' } })}>
               <Ionicons name="map-outline" size={18} color={palette.primaryText} />
             </HeaderIconButton>
           }

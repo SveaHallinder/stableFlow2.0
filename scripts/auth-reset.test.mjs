@@ -76,7 +76,7 @@ test('actual AuthGate keeps authenticated reset while normal login still redirec
   assert.deepEqual((await gate('AuthGate', ['(auth)', 'index'])).redirects, ['/']);
   assert.deepEqual((await gate('AuthGate', ['(tabs)', 'index'], {
     useAuth: () => ({ session: null, loading: false, initializationError: null }),
-  })).redirects, ['/(auth)']);
+  })).redirects, ['/login']);
 });
 
 test('actual OnboardingGate keeps reset usable during incomplete onboarding, hydration and refresh errors', async () => {
@@ -349,7 +349,7 @@ test('password update remains bound to verified A when another SDK session chang
   assert.deepEqual(writes, [expected.user.id]);
   assert.equal((await getSession()).data.session.user.id, userB.id, 'The transient update must leave active B storage intact');
   assert.equal(result.messages.at(-1)?.[1], 'success');
-  assert.deepEqual(result.routes, ['/(auth)']);
+  assert.deepEqual(result.routes, ['/login']);
 });
 
 test('actual SDK focus recovery preserves the exact recovery session while a fresh normal login clears it', async () => {
@@ -462,7 +462,7 @@ test('a verified explicit link updates without a primary login and returns to lo
   result.deps.updateRecoveryPassword = bound.updateRecoveryPassword;
   await (await resetCallback('handleUpdatePassword', result.deps))();
   assert.equal(result.messages.at(-1)?.[1], 'success');
-  assert.deepEqual(result.routes, ['/(auth)']);
+  assert.deepEqual(result.routes, ['/login']);
   assert.equal((await fixture.sdk.auth.getSession()).data.session, null, 'Public recovery must not create a primary login');
   assert.equal(fixture.requests.filter(row => row.method === 'PUT').length, 1);
 });
