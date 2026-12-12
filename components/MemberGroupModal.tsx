@@ -1,10 +1,11 @@
 import React from 'react';
-import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppData } from '@/context/AppDataContext';
 import type { ActionResult, LeaveMemberGroupInput, LeaveMemberGroupReceipt, MessagePreview, UserProfile } from '@/context/AppDataContext';
 import { theme } from '@/components/theme';
 import { Avatar } from '@/components/Avatar';
+import { BottomSheet } from '@/components/BottomSheet';
 import { confirmAction } from '@/lib/confirm';
 import type { ConfirmOptions } from '@/lib/confirm';
 import { generateId } from '@/lib/ids';
@@ -200,11 +201,24 @@ export function MemberGroupModal({ conversationId, onClose, onLeft, onLeaveGroup
   const handleLeave = () => { if (isOwner && remaining.length) { changeMode('leave'); return; } return leave(); };
   if (!group || !isParticipant) return null;
 
-  return <Modal visible transparent animationType="slide" onRequestClose={close}>
-    <KeyboardAvoidingView style={styles.overlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <View style={styles.sheet} accessibilityViewIsModal>
-        <View style={styles.headingRow}><View style={styles.headingBody}><Text accessibilityRole="header" style={styles.heading}>Gruppinformation</Text><Text style={styles.hint}>{stableName ?? 'Stallet'} · Egen grupp</Text></View><TouchableOpacity accessibilityRole="button" accessibilityLabel="Stäng gruppinformation" disabled={saving} onPress={close} style={styles.closeButton}><Ionicons name="close" size={24} color={palette.primaryText} /></TouchableOpacity></View>
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.form}>
+  const sheetDescription = `${stableName ?? 'Stallet'} · Egen grupp`;
+
+  return (
+    <BottomSheet
+      visible
+      onClose={close}
+      title="Gruppinformation"
+      description={sheetDescription}
+      dismissible={!saving}
+      scrollable={false}
+      accessibilityLabel="gruppinformation"
+      headerRight={
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Stäng gruppinformation" disabled={saving} onPress={close} style={styles.closeButton}>
+          <Ionicons name="close" size={24} color={palette.primaryText} />
+        </TouchableOpacity>
+      }
+    >
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.form} nestedScrollEnabled>
           <Text style={styles.groupName}>{group.title}</Text>
           <Text style={styles.hint}>Gruppansvarig: {ownerId ? state.users[ownerId]?.name ?? 'Medlem' : 'Kunde inte bekräftas'}</Text>
           {mode !== 'overview' ? <GroupButton label="Tillbaka till gruppinformation" onPress={() => changeMode('overview')} disabled={saving} /> : null}
@@ -230,9 +244,8 @@ export function MemberGroupModal({ conversationId, onClose, onLeft, onLeaveGroup
           {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
           {saving ? <Text accessibilityLiveRegion="polite" style={styles.hint}>Sparar gruppändring…</Text> : null}
         </ScrollView>
-      </View>
-    </KeyboardAvoidingView>
-  </Modal>;
+    </BottomSheet>
+  );
 }
 
 const styles = StyleSheet.create({
@@ -249,11 +262,7 @@ const styles = StyleSheet.create({
   buttonText: { color: palette.primaryText, fontSize: 13, fontFamily: theme.fonts.medium },
   disabled: { opacity: 0.5 },
   destructive: { color: palette.error },
-  overlay: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 16, backgroundColor: 'rgba(0,0,0,0.24)' },
-  sheet: { width: '100%', maxWidth: 620, maxHeight: '92%', backgroundColor: palette.surface, borderRadius: 24, padding: 20, gap: 16, borderWidth: 1, borderColor: palette.border },
-  headingRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   headingBody: { flex: 1, minWidth: 0, gap: 4 },
-  heading: { fontFamily: theme.fonts.semibold, fontSize: 19, color: palette.primaryText },
   closeButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   groupName: { fontFamily: theme.fonts.semibold, fontSize: 22, color: palette.primaryText },
 });

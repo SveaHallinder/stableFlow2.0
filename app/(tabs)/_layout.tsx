@@ -6,6 +6,7 @@ import { theme } from '@/components/theme';
 import { DesktopNav } from '@/components/DesktopNav';
 import { AppIcon } from '@/components/AppIcon';
 import { useAuth } from '@/context/AuthContext';
+import { useAppData } from '@/context/AppDataContext';
 import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
 import { TAB_BAR_HEIGHT } from '@/hooks/useBottomInset';
 import { space, typeScale } from '@/design/tokens';
@@ -58,9 +59,19 @@ function resetTodayStack(navigation: TabNavigation) {
 
 export default function TabLayout() {
   const { session, loading } = useAuth();
+  const { state } = useAppData();
   const isDesktopWeb = useIsDesktopWeb();
   const insets = useSafeAreaInsets();
   const searchParams = useGlobalSearchParams();
+  const messagesUnreadTotal = React.useMemo(
+    () =>
+      state.messages
+        .filter(
+          (item) => !item.stableId || item.stableId === state.currentStableId,
+        )
+        .reduce((sum, item) => sum + (item.unreadCount ?? 0), 0),
+    [state.currentStableId, state.messages],
+  );
   const fromOnboardingRaw = searchParams.fromOnboarding;
   const fromOnboarding = Array.isArray(fromOnboardingRaw) ? fromOnboardingRaw[0] : fromOnboardingRaw;
   const hideTabs = fromOnboarding === '1';
@@ -114,7 +125,16 @@ export default function TabLayout() {
       <Tabs.Screen name="stable-horses" options={{ title: 'Hästar', tabBarAccessibilityLabel: 'Hästar', tabBarIcon: ({ focused, color }) => <AppIcon name="horse" focused={focused} color={color} /> }} />
       <Tabs.Screen name="calendar" options={{ title: 'Schema', tabBarAccessibilityLabel: 'Schema', tabBarIcon: ({ focused, color }) => <AppIcon name="calendar" focused={focused} color={color} /> }} />
       <Tabs.Screen name="feed" options={{ title: 'Flöde', tabBarAccessibilityLabel: 'Flöde', tabBarIcon: ({ focused, color }) => <AppIcon name="feed" focused={focused} color={color} /> }} />
-      <Tabs.Screen name="messages" options={{ title: 'Chatt', tabBarAccessibilityLabel: 'Chatt', tabBarIcon: ({ focused, color }) => <AppIcon name="chat" focused={focused} color={color} /> }} />
+      <Tabs.Screen
+        name="messages"
+        options={{
+          title: 'Chatt',
+          tabBarAccessibilityLabel: 'Chatt',
+          tabBarIcon: ({ focused, color }) => <AppIcon name="chat" focused={focused} color={color} />,
+          tabBarBadge: messagesUnreadTotal > 0 ? messagesUnreadTotal : undefined,
+          tabBarBadgeStyle: { backgroundColor: palette.primary },
+        }}
+      />
       <Tabs.Screen name="profile" options={{ title: 'Profil', href: null }} />
     </Tabs>
   );

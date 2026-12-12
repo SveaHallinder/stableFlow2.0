@@ -53,7 +53,6 @@ function AccountShortcut() {
       {user?.avatar ? <Avatar source={user.avatar} style={styles.avatar} /> : (
         <Text style={styles.initials}>{user?.name?.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toLocaleUpperCase('sv-SE') || '·'}</Text>
       )}
-      <Text style={styles.accountLabel}>Mer</Text>
     </TouchableOpacity>
   );
 }
@@ -135,29 +134,24 @@ const styles = StyleSheet.create({
   titleNarrow: { fontSize: 22, lineHeight: 28 },
   actions: { flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: space.tight },
   accountButton: {
+    width: space.touchTarget,
+    height: space.touchTarget,
     minWidth: space.touchTarget,
     minHeight: space.touchTarget,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: space.micro,
   },
-  avatar: { width: 28, height: 28, borderRadius: 14 },
+  avatar: { width: 36, height: 36, borderRadius: 18 },
   initials: {
-    width: 28,
-    height: 28,
-    lineHeight: 28,
+    width: 36,
+    height: 36,
+    lineHeight: 36,
     textAlign: 'center',
-    borderRadius: 14,
+    borderRadius: 18,
     overflow: 'hidden',
     backgroundColor: systemPalette.surfaceAlt,
     color: systemPalette.textPrimary,
     fontFamily: systemFonts.medium,
-    fontSize: typeScale.xs,
-  },
-  accountLabel: {
-    fontFamily: systemFonts.medium,
-    fontSize: typeScale.xs,
-    lineHeight: 16,
-    color: systemPalette.textPrimary,
+    fontSize: typeScale.sm,
   },
 });

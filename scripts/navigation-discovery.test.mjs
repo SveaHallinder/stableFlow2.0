@@ -83,6 +83,12 @@ function renderModule(path, {
       useMoreMenu: () => moreMenu,
       MoreMenuProvider: ({ children }) => children,
     },
+    '@/components/BottomSheet': { BottomSheet: 'BottomSheet' },
+    '@/components/FAB': { FAB: 'FAB' },
+    '@/components/SegmentedControl': { SegmentedControl: 'SegmentedControl' },
+    '@/components/ListSkeleton': { ListSkeleton: 'ListSkeleton' },
+    '@/lib/legalLinks': { PRIVACY_POLICY_URL: 'https://example.test/privacy', SUPPORT_URL: 'https://example.test/support' },
+    '@/lib/haptics': { triggerHapticSafe: () => {}, triggerHaptic: async () => {} },
   };
   const source = readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
   const { outputText } = ts.transpileModule(source, {
@@ -108,7 +114,6 @@ test('root header names Mer and opens the more sheet instead of a full-screen me
   const tree = exports.ScreenHeader({ title: 'Idag' });
   const button = nodes(tree).find((node) => node.props?.accessibilityLabel === 'Öppna mer');
   assert.ok(button, 'Header must expose a labeled Mer entry');
-  assert.ok(nodes(button).some((node) => node.children?.includes('Mer')));
   button.props.onPress();
   assert.deepEqual(moreOpenCalls, ['open']);
   assert.deepEqual(calls, []);
@@ -116,7 +121,7 @@ test('root header names Mer and opens the more sheet instead of a full-screen me
 
 test('more sheet keeps secondary destinations and omits duplicate bottom tabs', () => {
   const source = readFileSync(new URL('../components/MoreMenu.tsx', import.meta.url), 'utf8');
-  for (const kept of ['Medlemmar', 'Hagar', 'Kontakter', 'Mina fasta pass', 'Kontoinställningar', 'Notiser', 'Gå med i ett annat stall', 'Mitt stall', 'Min profil']) {
+  for (const kept of ['Medlemmar', 'Hagar', 'Kontakter', 'Mina fasta pass', 'Kontoinställningar', 'Notiser', 'Integritetspolicy', 'Support', 'Gå med i ett annat stall', 'Mitt stall', 'Min profil']) {
     assert.ok(source.includes(kept), `Missing ${kept}`);
   }
   for (const removed of ["title: 'Hästar'", "title: 'Schema'", "title: 'Chatt'", "title: 'Flöde'"]) {

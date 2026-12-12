@@ -46,7 +46,7 @@ for (const entry of [
 test('new chat member search filters locally and clearing restores members', async ({ page }) => {
   await page.goto('/messages?qaDemo=1');
   await expect(page.getByRole('heading', { name: 'Chatt', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Ny chatt', exact: true }).click();
+  await page.getByRole('button', { name: 'Ny chatt', exact: true }).first().click();
   const search = page.getByRole('textbox', { name: 'Sök medlem för ny chatt', exact: true });
   const member = page.getByRole('button', { name: 'Starta privat chatt med QA Medlem', exact: true });
   const otherMember = page.getByRole('button', { name: 'Starta privat chatt med QA Gruppmedlem', exact: true });

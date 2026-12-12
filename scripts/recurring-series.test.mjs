@@ -198,8 +198,15 @@ function modal(assignments = [row(20)], onSave = async () => ({ success: true, d
     useMemo: (fn, deps) => rendering.memo(fn, deps), useEffect: (setup, deps) => rendering.effect(setup, deps) };
   const native = { StyleSheet: { create: value => value } };
   for (const name of ['Modal', 'ScrollView', 'Text', 'TextInput', 'TouchableOpacity', 'View']) native[name] = name;
-  const Component = load('components/RecurringSeriesModal.tsx', { react, 'react-native': native,
-    '@/components/DateTimeField': { DateTimeField: 'DateTimeField' } }).RecurringSeriesModal;
+  const Component = load('components/RecurringSeriesModal.tsx', {
+    react,
+    'react-native': native,
+    '@/components/DateTimeField': { DateTimeField: 'DateTimeField' },
+    '@/components/BottomSheet': {
+      BottomSheet: ({ children, title, description, ...props }) =>
+        react.createElement('BottomSheet', props, title, description, children),
+    },
+  }).RecurringSeriesModal;
   class Driver {
     constructor() { this.slots = []; this.live = true; this.closes = 0;
       this.props = { scopeKey: 'A:stable', assignments, onSave, onClose: () => this.closes++ }; this.flush(); }

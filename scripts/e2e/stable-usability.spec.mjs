@@ -14,7 +14,8 @@ test('horse name search combines with ownership filters and can be reset', async
   await search.fill('Finns inte');
   await expect(page.getByText('Inga hästar matchar sökningen.', { exact: true })).toBeVisible();
   await expect(page.getByText('Saga', { exact: true })).toHaveCount(0);
-  await expect(page.getByText('Lägg till häst', { exact: true })).toHaveCount(0);
+  // Empty-state CTA stays hidden; the primary FAB may still say "Lägg till häst".
+  await expect(page.getByText('Lägg till den första hästen', { exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Rensa hästsökning' }).click();
   await expect(search).toHaveValue('');
   await expect(page.getByText('Saga', { exact: true })).toBeVisible();

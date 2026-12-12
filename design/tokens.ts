@@ -55,8 +55,12 @@ export const color = {
   /** Cool-muted surface / chip fill */
   cardGlass: '#EEF1F5',
   text: '#111827',
+  /** Solid ink for primary fills (FAB, active chips, primary CTAs) */
+  ink: '#161616',
   textMuted: '#6B7580',
   divider: '#E4E8EE',
+  /** Quiet card edge when a hairline is needed (prefer shadow) */
+  hairline: 'rgba(22, 22, 22, 0.06)',
   /** Bright brand blue — fills, icons, decorative accents only */
   tint: '#0099FF',
   /** Accessible accent for text/links (≥ 4.5:1 on white and cool off-white) */

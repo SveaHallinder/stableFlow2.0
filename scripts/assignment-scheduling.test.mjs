@@ -117,15 +117,15 @@ test('calendar week selection keeps Sundays across daylight saving and year boun
 });
 
 test('calendar synthesizes the current week and claim is server-conditional before local success', async () => {
-  const [calendar, profile, context] = await Promise.all([
+  const [calendar, today, context] = await Promise.all([
     readProjectFile('app/(tabs)/calendar.tsx'),
-    readProjectFile('app/(tabs)/profile.tsx'),
+    readProjectFile('app/(tabs)/(today)/index.tsx'),
     readProjectFile('context/AppDataContext.tsx'),
   ]);
 
   assert.match(calendar, /todayWeekKey/);
   assert.match(calendar, /await actions\.claimAssignment\(assignmentId\)/);
-  assert.match(profile, /await actions\.claimAssignment\(assignmentId\)/);
+  assert.match(today, /handleClaimAssignment/);
   assert.match(context, /\.eq\('status', 'open'\)/);
   assert.match(context, /\.is\('assignee_id', null\)/);
   assert.match(context, /claimed: existing\?\.templateId \? Boolean\(receipt\) : Boolean\(data\?\.length\)/);
@@ -135,7 +135,7 @@ test('calendar synthesizes the current week and claim is server-conditional befo
   assert.match(context, /await persistAssignmentClaim\(assignment\.id/);
   assert.match(context, /pendingAssignmentClaimIdsRef\.current\.has\(assignmentId\)/);
   assert.match(calendar, /disabled=\{isClaiming\}/);
-  assert.match(profile, /disabled=\{isPending\}/);
+  assert.match(today, /disabled=\{isClaiming\}/);
 
   const claimStart = context.indexOf('const claimAssignment =');
   const claimEnd = context.indexOf('const declineAssignment =', claimStart);

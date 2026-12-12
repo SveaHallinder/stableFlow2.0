@@ -1,10 +1,11 @@
 import React from 'react';
 import {
-  ActivityIndicator, KeyboardAvoidingView, Modal, Platform, ScrollView,
+  ActivityIndicator,
   StyleSheet, Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { theme } from '@/components/theme';
+import { BottomSheet } from '@/components/BottomSheet';
 import { DateTimeField } from '@/components/DateTimeField';
 import type { Assignment, UserProfile } from '@/context/AppDataContext';
 import { isValidISODate, isValidTime } from '@/lib/dateValidation';
@@ -87,20 +88,20 @@ export function SeasonOccurrenceModal({
   const close = () => { if (!blocked) onClose(); };
 
   return (
-    <Modal visible transparent animationType="slide" onRequestClose={close}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.overlay}>
-        <TouchableOpacity style={styles.backdrop} activeOpacity={1} onPress={close} disabled={blocked} accessibilityLabel="Stäng ändring av pass" />
-        <View style={styles.sheet} accessibilityViewIsModal>
-          <View style={styles.header}>
-            <View style={styles.titleGroup}>
-              <Text style={styles.title}>Ändra pass</Text>
-              <Text style={styles.hint}>{assignment.date} · {assignment.time} · {period.name}</Text>
-            </View>
-            <TouchableOpacity style={styles.close} onPress={close} disabled={blocked} accessibilityRole="button" accessibilityLabel="Stäng ändring av pass">
-              <Feather name="x" size={22} color={palette.primaryText} />
-            </TouchableOpacity>
-          </View>
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+    <BottomSheet
+      visible
+      onClose={close}
+      title="Ändra pass"
+      description={`${assignment.date} · ${assignment.time} · ${period.name}`}
+      dismissible={!blocked}
+      accessibilityLabel="ändring av pass"
+      headerRight={
+        <TouchableOpacity style={styles.close} onPress={close} disabled={blocked} accessibilityRole="button" accessibilityLabel="Stäng ändring av pass">
+          <Feather name="x" size={22} color={palette.primaryText} />
+        </TouchableOpacity>
+      }
+      contentStyle={styles.content}
+    >
             <Text style={styles.assignmentTitle}>{assignment.label}</Text>
             {outdated ? <View style={styles.conflict}>
               <Text accessibilityRole="alert" style={styles.error}>Passet har ändrats sedan du öppnade det. Dina fält finns kvar. Granska den senaste versionen först.</Text>
@@ -177,23 +178,14 @@ export function SeasonOccurrenceModal({
             ) : null}
             {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
             {pending ? <ActivityIndicator color={palette.primary} accessibilityLabel="Sparar pass" /> : null}
-          </ScrollView>
-        </View>
-      </KeyboardAvoidingView>
-    </Modal>
+    </BottomSheet>
   );
 }
 
 const palette = theme.colors;
 const styles = StyleSheet.create({
-  overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: palette.overlay },
-  backdrop: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
-  sheet: { width: '100%', maxWidth: 620, maxHeight: '92%', alignSelf: 'center', backgroundColor: palette.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingTop: 8 },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: palette.borderMuted },
-  titleGroup: { flex: 1, gap: 5 },
-  title: { fontFamily: theme.fonts.semibold, fontSize: 20, color: palette.primaryText },
   close: { minWidth: 44, minHeight: 44, justifyContent: 'center', alignItems: 'center' },
-  content: { padding: 20, paddingBottom: 32, gap: 16 },
+  content: { paddingBottom: 16, gap: 16 },
   assignmentTitle: { fontFamily: theme.fonts.medium, fontSize: 18, color: palette.primaryText },
   conflict: { borderWidth: 1, borderColor: palette.border, borderRadius: 14, padding: 14, gap: 8 },
   hint: { fontFamily: theme.fonts.regular, fontSize: 13, lineHeight: 19, color: palette.secondaryText },

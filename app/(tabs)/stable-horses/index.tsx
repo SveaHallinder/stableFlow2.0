@@ -5,6 +5,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { Card, HeaderIconButton, Button, Chip } from '@/components/Primitives';
+import { FAB, FAB_SCROLL_CLEARANCE } from '@/components/FAB';
+import { SegmentedControl } from '@/components/SegmentedControl';
+import { ListSkeleton } from '@/components/ListSkeleton';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { DataSyncStatus } from '@/components/DataSyncStatus';
 import { StableSwitcher } from '@/components/StableSwitcher';
@@ -51,9 +54,14 @@ const filterOptions: { id: HorseListFilter; label: string }[] = [
   { id: 'responsible', label: 'Ansvar' },
 ];
 
+const HORSE_PADDOCK_SEGMENTS = [
+  { value: 'horses' as const, label: 'Hästar' },
+  { value: 'paddocks' as const, label: 'Hagar', accessibilityLabel: 'Öppna hagar' },
+];
+
 export default function HorsesScreen() {
   const router = useRouter();
-  const { state, derived } = useAppData();
+  const { state, derived, hydrating } = useAppData();
   const isDesktopWeb = useIsDesktopWeb();
   const bottomInset = useBottomInset();
   const todayIso = toISODate(new Date());
@@ -104,62 +112,57 @@ export default function HorsesScreen() {
         <ScreenHeader
           style={[styles.pageHeader, isDesktopWeb && styles.pageHeaderDesktop]}
           title="Hästar"
-          primaryAction={
-            <HeaderIconButton accessibilityLabel="Öppna hagar" onPress={() => router.push({ pathname: '/paddocks', params: { from: 'stable-horses' } })}>
-              <Ionicons name="map-outline" size={18} color={palette.primaryText} />
-            </HeaderIconButton>
-          }
         />
-        {!isDesktopWeb ? <StableSwitcher showAccess /> : null}
+        {!isDesktopWeb ? <StableSwitcher showAccess showLocation={false} /> : null}
+        <SegmentedControl
+          accessibilityLabel="Hästar och hagar"
+          options={HORSE_PADDOCK_SEGMENTS}
+          value="horses"
+          onChange={(value) => {
+            if (value === 'paddocks') {
+              router.push({ pathname: '/paddocks', params: { from: 'stable-horses' } });
+            }
+          }}
+          style={styles.horsePaddockSegment}
+        />
         <ScrollView
           style={styles.scroll}
-          contentContainerStyle={[styles.scrollContent, isDesktopWeb && styles.scrollContentDesktop, { paddingBottom: bottomInset }]}
+          contentContainerStyle={[styles.scrollContent, isDesktopWeb && styles.scrollContentDesktop, { paddingBottom: bottomInset + FAB_SCROLL_CLEARANCE }]}
           showsVerticalScrollIndicator={false}
         >
           <DataSyncStatus />
-          <Card tone="default" style={styles.summaryCard}>
-            <View style={styles.summaryHeader}>
-              <View style={styles.summaryTitleBlock}>
-                <Text style={styles.summaryEyebrow}>Stallets hästar</Text>
-                <Text style={styles.summaryTitle}>
-                  {stableHorses.length
-                    ? `${stableHorses.length} ${stableHorses.length === 1 ? 'häst' : 'hästar'}`
-                    : 'Inga hästar ännu'}
-                </Text>
-                <Text style={styles.summaryText}>
-                  {stableHorses.length
-                    ? 'Sök en häst och öppna dess status, foderplan och kalender.'
-                    : currentStableId
-                      ? canEditHorses
-                        ? 'Registrera stallets första häst för att samla hage, box och dagens status.'
-                        : 'Be någon med Redigera i stallet att registrera hästarna.'
-                      : 'Välj ett stall för att se hästar och dagens status.'}
-                </Text>
-              </View>
-              {!canEditHorses ? (
-                <View style={styles.readOnlyPill}>
-                  <Ionicons name="lock-closed-outline" size={13} color={palette.secondaryText} />
-                  <Text style={styles.readOnlyText}>Läsläge</Text>
-                </View>
-              ) : null}
-            </View>
+          {hydrating ? (
+            <ListSkeleton rows={5} />
+          ) : (
+            <>
+          <View style={styles.summaryRow}>
+            <Text style={styles.summaryCount}>
+              {stableHorses.length
+                ? `${stableHorses.length} ${stableHorses.length === 1 ? 'häst' : 'hästar'}`
+                : 'Inga hästar ännu'}
+            </Text>
             {canEditHorses ? (
-              <Button
+              <TouchableOpacity
+                accessibilityRole="button"
                 accessibilityLabel="Hantera hästar"
-                variant={stableHorses.length > 0 ? 'primary' : 'secondary'}
                 onPress={() => router.push('/stables?section=horses')}
-                style={styles.manageButton}
+                style={styles.manageLink}
+                activeOpacity={0.85}
               >
-                <Ionicons name="create-outline" size={16} color={palette.primaryText} />
-                <Text style={[styles.secondaryButtonText, stableHorses.length > 0 && styles.primaryButtonText]}>Hantera hästar</Text>
-              </Button>
-            ) : null}
-            {!canEditHorses ? (
-              <View style={styles.notice}>
-                <Text style={styles.noticeText}>Du kan läsa hästarnas grunduppgifter. För att ändra dem behöver du Redigera.</Text>
+                <Text style={styles.manageLinkText}>Hantera</Text>
+              </TouchableOpacity>
+            ) : (
+              <View style={styles.readOnlyPill}>
+                <Ionicons name="lock-closed-outline" size={13} color={palette.secondaryText} />
+                <Text style={styles.readOnlyText}>Läsläge</Text>
               </View>
-            ) : null}
-          </Card>
+            )}
+          </View>
+          {!canEditHorses ? (
+            <View style={styles.notice}>
+              <Text style={styles.noticeText}>Du kan läsa hästarnas grunduppgifter. För att ändra dem behöver du Redigera.</Text>
+            </View>
+          ) : null}
 
           {stableHorses.length ? (
             <View style={styles.searchRow}>
@@ -194,6 +197,7 @@ export default function HorsesScreen() {
                     active={active}
                     {...(Platform.OS === 'web' ? { 'aria-pressed': active } : {})}
                     onPress={() => setFilter(option.id)}
+                    style={styles.filterChip}
                   />
                 );
               })}
@@ -288,14 +292,27 @@ export default function HorsesScreen() {
                   <Text style={styles.secondaryButtonText}>Visa alla hästar</Text>
                 </TouchableOpacity>
               ) : canEditHorses ? (
-                <Button accessibilityLabel="Lägg till häst" style={[styles.primaryButton, styles.emptyAction]} onPress={() => router.push('/stables?section=horses')}>
-                  <Ionicons name="add" size={16} color={palette.primaryText} />
-                  <Text style={styles.primaryButtonText}>Lägg till häst</Text>
-                </Button>
+                <Button
+                  accessibilityLabel="Lägg till häst"
+                  variant="primary"
+                  label="Lägg till häst"
+                  style={styles.emptyAction}
+                  onPress={() => router.push('/stables?section=horses')}
+                />
               ) : null}
             </Card>
           )}
+            </>
+          )}
         </ScrollView>
+        {canEditHorses ? (
+          <FAB
+            label="Lägg till häst"
+            onPress={() => router.push('/stables?section=horses')}
+            accessibilityLabel="Lägg till häst"
+            testID="stable-horses-register-fab"
+          />
+        ) : null}
       </SafeAreaView>
     </LinearGradient>
   );
@@ -325,6 +342,10 @@ const styles = StyleSheet.create({
   scroll: {
     flex: 1,
   },
+  horsePaddockSegment: {
+    marginHorizontal: 16,
+    marginBottom: 8,
+  },
   scrollContent: {
     paddingHorizontal: 16,
     paddingTop: 24,
@@ -340,41 +361,30 @@ const styles = StyleSheet.create({
     paddingBottom: 40,
     gap: 18,
   },
-  summaryCard: {
-    padding: 0,
-    gap: 12,
-    borderRadius: 0,
-    borderWidth: 0,
-    backgroundColor: 'transparent',
-  },
-  summaryHeader: {
+  summaryRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
+    minHeight: 40,
   },
-  summaryTitleBlock: {
-    flex: 1,
-    minWidth: 0,
-    gap: 5,
-  },
-  summaryEyebrow: {
-    fontSize: 13,
-    fontFamily: theme.fonts.regular,
-    fontWeight: '400',
-    color: palette.secondaryText,
-  },
-  summaryTitle: {
-    fontSize: 26,
+  summaryCount: {
+    fontSize: 17,
     fontFamily: theme.fonts.semibold,
     fontWeight: '600',
     color: palette.primaryText,
+    fontVariant: ['tabular-nums'],
   },
-  summaryText: {
-    fontSize: 13,
-    fontFamily: theme.fonts.regular,
-    lineHeight: 19,
-    color: palette.secondaryText,
+  manageLink: {
+    minHeight: 40,
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+  },
+  manageLinkText: {
+    fontSize: 14,
+    fontFamily: theme.fonts.medium,
+    fontWeight: '500',
+    color: palette.primary,
   },
   readOnlyPill: {
     flexDirection: 'row',
@@ -404,10 +414,7 @@ const styles = StyleSheet.create({
   },
   filterRow: {
     flexDirection: 'row',
-    gap: 4,
-    padding: 4,
-    borderRadius: radius.full,
-    backgroundColor: palette.surfaceTint,
+    gap: 8,
   },
   searchRow: {
     flexDirection: 'row',
@@ -416,8 +423,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     backgroundColor: palette.surface,
     borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: palette.border,
+    borderWidth: 0,
   },
   iconButton: { width: 44, height: 44 },
   searchInput: {
@@ -432,10 +438,6 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: 48,
     justifyContent: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: radius.full,
-    backgroundColor: 'transparent',
     alignItems: 'center',
   },
   filterChipActive: {
@@ -456,8 +458,7 @@ const styles = StyleSheet.create({
   horseCard: {
     padding: 18,
     gap: 12,
-    borderWidth: 1,
-    borderColor: palette.border,
+    borderWidth: 0,
     borderRadius: radius.xl,
     backgroundColor: palette.surface,
   },

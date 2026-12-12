@@ -1,6 +1,7 @@
 import React from 'react';
 import { useAppData } from '@/context/AppDataContext';
 import { useToast } from '@/components/ToastProvider';
+import { triggerHapticSafe } from '@/lib/haptics';
 
 /**
  * Shared claim/complete handlers for Schema and Idag.
@@ -15,10 +16,12 @@ export function useAssignmentActions() {
 
   const claimAssignment = React.useCallback(async (assignmentId: string) => {
     if (claimingIds.has(assignmentId)) return { success: false as const, reason: 'Passet håller redan på att tas.' };
+    triggerHapticSafe('light');
     setClaimingIds((current) => new Set(current).add(assignmentId));
     try {
       const result = await actions.claimAssignment(assignmentId);
       if (result.success && result.data) {
+        triggerHapticSafe('success');
         toast.showToast(`${result.data.label} ${result.data.time} är nu ditt.`, 'success');
       } else if (!result.success) {
         toast.showToast(result.reason, 'error');
@@ -37,11 +40,13 @@ export function useAssignmentActions() {
     if (savingIdsRef.current.has(assignmentId)) {
       return { success: false as const, reason: 'Passet sparas redan. Vänta ett ögonblick.' };
     }
+    triggerHapticSafe('light');
     savingIdsRef.current.add(assignmentId);
     setSavingIds(new Set(savingIdsRef.current));
     try {
       const result = await actions.completeAssignment(assignmentId);
       if (result.success) {
+        triggerHapticSafe('success');
         toast.showToast('Markerat som klart.', 'success');
       } else {
         toast.showToast(result.reason, 'error');
