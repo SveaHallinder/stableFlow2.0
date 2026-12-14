@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 test.use({ trace: 'off' });
 
-const password = process.env.E2E_QA_PASSWORD ?? 'QaTest1234!';
+const password = process.env.E2E_QA_PASSWORD ?? 'OfflineFixture1234!';
 
 async function login(browser, role) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });

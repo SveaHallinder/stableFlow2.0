@@ -5,7 +5,7 @@ test('chat retains an unsent draft and retries with the same message ID', async 
   await page.route('**/rest/v1/messages*', route => route.fulfill({ json: [] }));
   await page.goto('/');
   await page.getByPlaceholder('namn@exempel.se').fill('stableflow-admin@example.test');
-  await page.getByPlaceholder('Minst 8 tecken').fill(process.env.E2E_QA_PASSWORD ?? 'QaTest1234!');
+  await page.getByPlaceholder('Minst 8 tecken').fill(process.env.E2E_QA_PASSWORD ?? 'OfflineFixture1234!');
   const loaded = page.waitForResponse(response => new URL(response.url()).pathname === '/rest/v1/conversations' && response.request().method() === 'GET');
   await page.getByRole('button', { name: 'Logga in', exact: true }).last().click();
   const conversations = await (await loaded).json();

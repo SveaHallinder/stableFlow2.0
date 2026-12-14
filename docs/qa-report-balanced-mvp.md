@@ -4,7 +4,7 @@
 **Backend:** Supabase (riktig, alla 6 migrationer applicerade)
 **Frontend:** Expo Web på `localhost:8081`
 **Testverktyg:** Playwright (`scripts/e2e/staging-qa.spec.mjs`)
-**Roller:** 5 confirmerade auth-användare seedade via `supabase/seed_qa.sql` (lösenord `QaTest1234!`)
+**Roller:** 5 confirmerade auth-användare seedade via `supabase/seed_qa.sql` (lösenord via `E2E_QA_PASSWORD`)
 
 ## Sammanfattning
 

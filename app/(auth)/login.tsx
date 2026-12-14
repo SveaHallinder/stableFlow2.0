@@ -206,21 +206,9 @@ export default function AuthScreen() {
         return;
       }
 
-      const inviteCheck = await supabase.rpc('validate_invite', {
-        p_email: trimmedEmail,
-        p_code: trimmedInviteCode.length > 0 ? trimmedInviteCode : null,
-      });
-      if (inviteCheck.error) {
-        toast.showToast('Kunde inte verifiera inbjudan. Försök igen.', 'error');
-        setSubmitting(false);
-        return;
-      }
-      if (!inviteCheck.data) {
-        toast.showToast('Ingen giltig inbjudan hittades. Kontrollera e-post och kod, eller be om en ny inbjudan.', 'error');
-        setSubmitting(false);
-        return;
-      }
-
+      // Do not probe validate_invite while anonymous — that RPC is authenticated-only
+      // so invite emails/codes cannot be enumerated with the public anon key.
+      // Membership is claimed after signup via accept_pending_invites / accept_join_code.
       // Hydration can run as soon as signUp returns a session. Store first so that
       // both immediate login and a later email confirmation claim the same draft.
       if (trimmedInviteCode && !(await savePendingJoinCode(trimmedInviteCode, trimmedEmail))) {

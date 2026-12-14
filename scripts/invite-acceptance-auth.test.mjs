@@ -119,7 +119,9 @@ test('signup leaves invite acceptance to hydration when hydration already consum
   const submit = await loadCallback('../app/(auth)/login.tsx', 'handleSubmit', deps);
   await submit();
   assert.equal(calls.some(([name]) => name === 'signout'), false, 'a correctly accepted account must remain signed in');
-  assert.deepEqual(calls.filter(([name]) => name === 'rpc'), [['rpc', 'validate_invite']]);
+  // Anonymous clients must not probe validate_invite; acceptance happens after auth.
+  assert.deepEqual(calls.filter(([name]) => name === 'rpc'), []);
+  assert.equal(calls.some(([name]) => name === 'signup'), true);
 });
 
 test('join signup durably binds the pending code to the email before an immediate auth event', async () => {
@@ -196,13 +198,12 @@ test('login recovers when the installed Auth SDK rejects a session-storage write
   assert.doesNotMatch(JSON.stringify(logs), /private-access-token|recipient@example|SyntheticTest123/);
 });
 
-for (const stage of ['invite lookup', 'owner signup', 'join signup']) {
+for (const stage of ['owner signup', 'join signup']) {
   test(`signup recovers from a rejected ${stage} without losing its draft`, async () => {
     const logs = [];
     const fixture = authFixture({ signupIntent: stage === 'owner signup' ? 'create' : 'join',
       stableName: 'Offline stable', console: { warn: (...args) => logs.push(args) } });
-    if (stage === 'invite lookup') fixture.deps.supabase.rpc = async () => { throw new Error('Synthetic private lookup error'); };
-    else fixture.deps.supabase.auth.signUp = async () => { throw new Error('Synthetic private signup error'); };
+    fixture.deps.supabase.auth.signUp = async () => { throw new Error('Synthetic private signup error'); };
     await (await loadCallback('../app/(auth)/login.tsx', 'handleSubmit', fixture.deps))();
     assert.equal(fixture.busy.at(-1), false);
     assert.equal(fixture.messages.at(-1)?.type, 'error');
@@ -211,7 +212,7 @@ for (const stage of ['invite lookup', 'owner signup', 'join signup']) {
     assert.equal(fixture.deps.name, 'QA Invite');
     assert.equal(fixture.deps.inviteCode, 'INVITE1');
     assert.match(logs.at(-1)?.[0], /^\[auth submit\]/);
-    assert.doesNotMatch(JSON.stringify(logs), /private lookup|private signup|recipient@example|SyntheticTest123/);
+    assert.doesNotMatch(JSON.stringify(logs), /private signup|recipient@example|SyntheticTest123/);
   });
 }
 

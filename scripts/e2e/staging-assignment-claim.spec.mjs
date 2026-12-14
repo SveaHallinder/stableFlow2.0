@@ -2,7 +2,8 @@ import { expect, test } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
 
 const BASE_URL = process.env.E2E_URL ?? 'http://localhost:8081';
-const PASSWORD = process.env.E2E_QA_PASSWORD ?? 'QaTest1234!';
+const PASSWORD = process.env.E2E_QA_PASSWORD;
+if (!PASSWORD) throw new Error('[staging e2e] E2E_QA_PASSWORD måste vara satt.');
 const SCREEN_DIR = process.env.E2E_SCREENS ?? '/tmp/stableflow-e2e-screens';
 const ROLE_EMAILS = {
   admin: 'stableflow-admin@example.test',

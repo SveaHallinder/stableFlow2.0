@@ -6,7 +6,7 @@ test('settings retain intent after failure and preserve another phone’s change
   const loaded = page.waitForResponse(response => new URL(response.url()).pathname === '/rest/v1/stables' && response.request().method() === 'GET');
   await page.goto('/');
   await page.getByPlaceholder('namn@exempel.se').fill('stableflow-admin@example.test');
-  await page.getByPlaceholder('Minst 8 tecken').fill(process.env.E2E_QA_PASSWORD ?? 'QaTest1234!');
+  await page.getByPlaceholder('Minst 8 tecken').fill(process.env.E2E_QA_PASSWORD ?? 'OfflineFixture1234!');
   await page.getByRole('button', { name: 'Logga in', exact: true }).last().click();
   let server = (await (await loaded).json())[0];
   await expect(page.getByText(server.name).first()).toBeVisible({ timeout: 20_000 });

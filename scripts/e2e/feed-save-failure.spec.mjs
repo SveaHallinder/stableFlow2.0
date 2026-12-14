@@ -6,7 +6,7 @@ for (const screen of ['horse', 'today']) {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/');
     await page.getByPlaceholder('namn@exempel.se').fill('stableflow-admin@example.test');
-    await page.getByPlaceholder('Minst 8 tecken').fill(process.env.E2E_QA_PASSWORD ?? 'QaTest1234!');
+    await page.getByPlaceholder('Minst 8 tecken').fill(process.env.E2E_QA_PASSWORD ?? 'OfflineFixture1234!');
     await page.getByRole('button', { name: 'Logga in', exact: true }).last().click();
     await expect(page.getByText('StableFlow QA Stable').first()).toBeVisible({ timeout: 20_000 });
     if (screen === 'horse') {
@@ -54,7 +54,7 @@ for (const screen of ['horse', 'today']) {
 test('a confirmed feed save survives reload in the QA stable', async ({ page }) => {
   await page.goto('/');
   await page.getByPlaceholder('namn@exempel.se').fill('stableflow-admin@example.test');
-  await page.getByPlaceholder('Minst 8 tecken').fill(process.env.E2E_QA_PASSWORD ?? 'QaTest1234!');
+  await page.getByPlaceholder('Minst 8 tecken').fill(process.env.E2E_QA_PASSWORD ?? 'OfflineFixture1234!');
   const loaded = page.waitForResponse((response) =>
     response.url().includes('/rest/v1/feed_checks') && response.request().method() === 'GET',
   );
@@ -116,7 +116,7 @@ test('marking feeding preserves a deviation entered from another phone', async (
   test.setTimeout(90_000);
   await page.goto('/');
   await page.getByPlaceholder('namn@exempel.se').fill('stableflow-admin@example.test');
-  await page.getByPlaceholder('Minst 8 tecken').fill(process.env.E2E_QA_PASSWORD ?? 'QaTest1234!');
+  await page.getByPlaceholder('Minst 8 tecken').fill(process.env.E2E_QA_PASSWORD ?? 'OfflineFixture1234!');
   const loaded = page.waitForResponse((response) =>
     response.url().includes('/rest/v1/feed_checks') && response.request().method() === 'GET',
   );
