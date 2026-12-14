@@ -10,10 +10,12 @@ expo-env.d.ts
 # native
 *.orig.*
 *.jks
+*.keystore
 *.p8
 *.p12
 *.key
 *.mobileprovision
+android/app/debug.keystore
 
 # metro
 .metro-health-check*

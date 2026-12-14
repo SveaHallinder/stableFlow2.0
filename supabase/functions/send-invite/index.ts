@@ -19,6 +19,28 @@ const corsHeaders = {
 const isUuid = (value: unknown): value is string => typeof value === "string" &&
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 
+/** Cap paid provider spend per request and per authenticated owner. */
+const MAX_INVITES_PER_REQUEST = 10;
+const MAX_INVITE_EMAILS_PER_WINDOW = 20;
+const INVITE_EMAIL_WINDOW_MS = 60 * 60 * 1000;
+
+type InviteEmailWindow = { windowStartedAt: number; sendCount: number };
+const inviteEmailWindows = new Map<string, InviteEmailWindow>();
+
+function consumeInviteEmailQuota(actorKey: string, count: number): boolean {
+  if (count < 1) return false;
+  const now = Date.now();
+  const current = inviteEmailWindows.get(actorKey);
+  if (!current || now - current.windowStartedAt >= INVITE_EMAIL_WINDOW_MS) {
+    if (count > MAX_INVITE_EMAILS_PER_WINDOW) return false;
+    inviteEmailWindows.set(actorKey, { windowStartedAt: now, sendCount: count });
+    return true;
+  }
+  if (current.sendCount + count > MAX_INVITE_EMAILS_PER_WINDOW) return false;
+  current.sendCount += count;
+  return true;
+}
+
 interface InviteRecord {
   id: string;
   stable_id: string;
@@ -136,7 +158,8 @@ Deno.serve(async (req) => {
     const legacy = isService && payload.type === "invite" && payload.record && typeof payload.record === "object";
     const ids = legacy ? [(payload.record as Record<string, unknown>).id] : payload.invite_ids;
     if ((!legacy && Object.keys(payload).some((key) => key !== "invite_ids")) || !Array.isArray(ids) ||
-      ids.length < 1 || ids.length > 50 || !ids.every(isUuid) || new Set(ids).size !== ids.length) {
+      ids.length < 1 || ids.length > MAX_INVITES_PER_REQUEST || !ids.every(isUuid) ||
+      new Set(ids).size !== ids.length) {
       return json({ error: "bad_request" }, 400);
     }
     const { data: rows, error: inviteError } = await client.from("stable_invites")
@@ -163,6 +186,10 @@ Deno.serve(async (req) => {
     if (stableError || !Array.isArray(stables) || stableIds.some((id) =>
       !stables.some((stable) => stable.id === id && typeof stable.name === "string" && stable.name.trim()))) {
       throw new Error("Stable lookup failed");
+    }
+    const quotaKey = isService ? "service-role" : actorId!;
+    if (!consumeInviteEmailQuota(quotaKey, ids.length)) {
+      return json({ error: "rate_limited" }, 429);
     }
     const results: EmailResult[] = [];
     for (const id of ids) {
