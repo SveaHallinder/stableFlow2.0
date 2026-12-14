@@ -129,9 +129,12 @@ export default function AuthScreen() {
           if (error.code === 'email_not_confirmed') {
             setPendingConfirmEmail(trimmedEmail);
           }
+          const invalidApiKey = /invalid api key/i.test(error.message ?? '');
           const message =
             error.code === 'email_not_confirmed'
               ? 'Bekräfta din e-post med koden eller länken i mejlet.'
+              : invalidApiKey
+              ? 'Appen saknar giltig Supabase-nyckel. Kontrollera webbmiljöns konfiguration.'
               : error.status === 0 || (error.status ?? 0) >= 500 || error.name === 'AuthRetryableFetchError'
               ? 'Kan inte nå servern. Kontrollera din internetanslutning.'
               : 'Fel e-post eller lösenord.';
