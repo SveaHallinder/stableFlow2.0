@@ -27,6 +27,10 @@ Byggkommando för en godkänd Node-tjänst:
 npm ci && EXPO_NO_DOTENV=1 npm run build:web
 ```
 
+Expo-exporten hamnar i `dist/`. Statiska hostar (t.ex. Vercel) ska använda
+`vercel.json` (`outputDirectory: dist`) så att SPA-rutter och `_expo/`-assets
+hittas; Node-start använder fortfarande `scripts/serve-web.mjs` mot samma mapp.
+
 Startkommando:
 
 ```sh
