@@ -400,6 +400,12 @@ declare
   v_has_code boolean := false;
   v_code text;
 begin
+  -- Block the anon API role even if execute is mistakenly re-granted.
+  -- Local SQL fixtures may call without a JWT (auth.role() is null) and still work.
+  if auth.role() = 'anon' then
+    return false;
+  end if;
+
   v_email := lower(trim(p_email));
   v_code := upper(trim(p_code));
 
@@ -439,7 +445,9 @@ begin
 end;
 $$;
 
-grant execute on function public.validate_invite(text, text) to anon, authenticated;
+revoke execute on function public.validate_invite(text, text) from public;
+revoke execute on function public.validate_invite(text, text) from anon;
+grant execute on function public.validate_invite(text, text) to authenticated;
 
 create or replace function public.accept_join_code(p_code text)
 returns uuid

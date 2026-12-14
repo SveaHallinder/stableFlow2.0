@@ -121,6 +121,25 @@ test('all supplied invite IDs must be unique valid UUIDs before delivery', async
   }
 });
 
+test('invite batches larger than the per-request cap are rejected before the provider', async () => {
+  const ids = Array.from({ length: 11 }, (_, index) => uuid(100 + index));
+  const fixture = await loadHandler({
+    invites: ids.map((id) => ({ ...savedInvite, id, email: `${id}@example.test` })),
+  });
+  assert.equal((await fixture.handler(request({ invite_ids: ids }))).status, 400);
+  assert.equal(fixture.calls.length, 0);
+});
+
+test('an owner cannot exceed the hourly invite-email quota', async () => {
+  const fixture = await loadHandler();
+  for (let index = 0; index < 20; index += 1) {
+    assert.equal((await fixture.handler(request())).status, 200);
+  }
+  const limited = await fixture.handler(request());
+  assert.equal(limited.status, 429);
+  assert.equal((await limited.json()).error, 'rate_limited');
+});
+
 test('accepted, expired and invalid-expiry saved invites cannot be mailed', async () => {
   for (const invite of [{ accepted_at: '2026-01-01T00:00:00Z' }, { expires_at: '2020-01-01T00:00:00Z' }, { expires_at: 'bad-date' }]) {
     const fixture = await loadHandler({ invite });

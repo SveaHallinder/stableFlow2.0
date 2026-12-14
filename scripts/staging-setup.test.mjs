@@ -20,6 +20,8 @@ test('staging database setup is reproducible from repo files', async () => {
   assert.match(schemaSql, /create or replace function public\.validate_invite/i);
   assert.match(schemaSql, /upper\(i\.code\) = v_code/i);
   assert.doesNotMatch(schemaSql, /return v_has_email or v_has_code/i);
+  assert.match(schemaSql, /revoke execute on function public\.validate_invite\(text, text\) from anon/i);
+  assert.doesNotMatch(schemaSql, /grant execute on function public\.validate_invite\(text, text\) to anon/i);
   assert.match(setupSql, /create extension if not exists pg_net/i);
   assert.match(setupSql, /supabase\/schema\.sql/i);
   assert.match(setupSql, /supabase\/storage_policies\.sql/i);
@@ -36,6 +38,13 @@ test('invite validation migration is present for staging rebuilds', async () => 
   assert.match(migrationSql, /create or replace function public\.validate_invite/i);
   assert.match(migrationSql, /upper\(i\.code\) = v_code/i);
   assert.match(migrationSql, /return v_has_code;/i);
+});
+
+test('anon validate_invite execute is revoked for hosted clients', async () => {
+  const migrationSql = await readProjectFile('supabase/migrations/20261214125400_revoke_anon_validate_invite.sql');
+  assert.match(migrationSql, /revoke execute on function public\.validate_invite\(text, text\) from anon/i);
+  assert.match(migrationSql, /grant execute on function public\.validate_invite\(text, text\) to authenticated/i);
+  assert.match(migrationSql, /auth\.role\(\) = 'anon'/i);
 });
 
 test('feed plan migration introduces feed_plans and feed_checks with RLS', async () => {

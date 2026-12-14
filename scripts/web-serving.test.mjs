@@ -7,7 +7,7 @@ import { request } from 'node:http';
 import { join } from 'node:path';
 import test from 'node:test';
 import { URL } from 'node:url';
-import { createWebServer } from './serve-web.mjs';
+import { applyRuntimeWebEnv, createWebServer } from './serve-web.mjs';
 
 const html = '<!doctype html><html><body>synthetic export</body></html>';
 
@@ -62,6 +62,42 @@ async function withServer(run) {
     await rm(files.directory, { recursive: true, force: true });
   }
 }
+
+test('runtime SUPABASE_* env is injected into served HTML without changing export fingerprint', async () => {
+  const previousUrl = process.env.SUPABASE_URL;
+  const previousKey = process.env.SUPABASE_ANON_KEY;
+  const previousExpoUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
+  const previousExpoKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
+  delete process.env.EXPO_PUBLIC_SUPABASE_URL;
+  delete process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
+  process.env.SUPABASE_URL = 'https://runtime.supabase.invalid';
+  process.env.SUPABASE_ANON_KEY = 'runtime-anon-key';
+  try {
+    await withServer(async ({ port }) => {
+      const result = await get(port, '/');
+      assert.equal(result.status, 200);
+      assert.match(result.body.toString(), /window\.__STABLEFLOW_WEB_ENV__/);
+      assert.match(result.body.toString(), /runtime\.supabase\.invalid/);
+      assert.match(result.body.toString(), /runtime-anon-key/);
+      assert.doesNotMatch(result.body.toString(), /SUPABASE_SERVICE/);
+      const health = JSON.parse((await get(port, '/healthz')).body.toString());
+      assert.equal(health.exportIndexSha256, createHash('sha256').update(html).digest('hex'));
+    });
+    assert.equal(
+      applyRuntimeWebEnv(Buffer.from(html), null).toString(),
+      html,
+    );
+  } finally {
+    if (previousUrl === undefined) delete process.env.SUPABASE_URL;
+    else process.env.SUPABASE_URL = previousUrl;
+    if (previousKey === undefined) delete process.env.SUPABASE_ANON_KEY;
+    else process.env.SUPABASE_ANON_KEY = previousKey;
+    if (previousExpoUrl === undefined) delete process.env.EXPO_PUBLIC_SUPABASE_URL;
+    else process.env.EXPO_PUBLIC_SUPABASE_URL = previousExpoUrl;
+    if (previousExpoKey === undefined) delete process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
+    else process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY = previousExpoKey;
+  }
+});
 
 test('exported SPA serves root, auth redirects and direct app routes', async () => {
   await withServer(async ({ port }) => {

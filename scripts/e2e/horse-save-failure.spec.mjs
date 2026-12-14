@@ -7,7 +7,7 @@ for (const mode of ['create', 'edit']) {
     const loaded = page.waitForResponse(response => new URL(response.url()).pathname === '/rest/v1/horses' && response.request().method() === 'GET');
     await page.goto('/');
     await page.getByPlaceholder('namn@exempel.se').fill('stableflow-admin@example.test');
-    await page.getByPlaceholder('Minst 8 tecken').fill(process.env.E2E_QA_PASSWORD ?? 'QaTest1234!');
+    await page.getByPlaceholder('Minst 8 tecken').fill(process.env.E2E_QA_PASSWORD ?? 'OfflineFixture1234!');
     await page.getByRole('button', { name: 'Logga in', exact: true }).last().click();
     const rows = await (await loaded).json();
     const horse = { ...rows.find(row => row.name === 'StableFlow QA Horse'), box_number: '7', can_sleep_inside: true };

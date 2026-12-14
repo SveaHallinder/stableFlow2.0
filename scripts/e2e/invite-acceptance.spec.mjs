@@ -98,11 +98,12 @@ async function fillJoinSignup(page, code = '') {
 }
 
 test('email-only signup, confirmation and login show the assigned stable with guest rights', async ({ page }) => {
-  const { calls, stable, user } = await installRecipientBackend(page);
+  const { calls, stable } = await installRecipientBackend(page);
   await fillJoinSignup(page);
   await expect(page.getByText('Bekräfta din e-post', { exact: true })).toBeVisible();
   expect(calls.signup).toBe(1);
-  expect(calls.validations).toEqual([{ p_email: user.email, p_code: null }]);
+  // Anonymous clients must not probe validate_invite before signup.
+  expect(calls.validations).toEqual([]);
   await page.getByRole('button', { name: 'Till inloggning', exact: true }).click();
   await page.getByPlaceholder('Minst 8 tecken').fill('SyntheticTest123!');
   await page.getByRole('button', { name: 'Logga in', exact: true }).last().click();
@@ -117,18 +118,12 @@ test('email-only signup, confirmation and login show the assigned stable with gu
   expect(calls.joins).toBe(0);
 });
 
-test('expired or used invite validation retains the signup draft and permits retry with a new invitation', async ({ page }) => {
-  const { calls, control } = await installRecipientBackend(page, { valid: false });
+test('join signup with a code proceeds without anonymous invite probing', async ({ page }) => {
+  const { calls } = await installRecipientBackend(page);
   await fillJoinSignup(page, 'EXPIRED');
-  await expect(page.getByText('Ingen giltig inbjudan hittades. Kontrollera e-post och kod, eller be om en ny inbjudan.', { exact: true })).toBeVisible();
-  expect(calls.signup).toBe(0);
-  await expect(page.getByPlaceholder('namn@exempel.se')).toHaveValue('recipient@example.test');
-  await expect(page.getByPlaceholder('Kod från admin')).toHaveValue('EXPIRED');
-  control.valid = true;
-  await page.getByPlaceholder('Kod från admin').fill('NEWCODE');
-  await page.getByRole('button', { name: 'Skapa konto', exact: true }).last().click();
   await expect(page.getByText('Bekräfta din e-post', { exact: true })).toBeVisible();
   expect(calls.signup).toBe(1);
+  expect(calls.validations).toEqual([]);
 });
 
 test('an acceptance outage after immediate signup preserves the code and recovers assigned rights on retry', async ({ page }) => {

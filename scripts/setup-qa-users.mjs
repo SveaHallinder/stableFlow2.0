@@ -3,9 +3,9 @@
 // Kräver SUPABASE_SERVICE_ROLE_KEY (NOT anon key) i miljön.
 //
 // Användning:
-//   SUPABASE_SERVICE_ROLE_KEY=eyJ... node scripts/setup-qa-users.mjs
+//   SUPABASE_SERVICE_ROLE_KEY=... E2E_QA_PASSWORD=... node scripts/setup-qa-users.mjs
 //
-// Lösenord overrideas med E2E_QA_PASSWORD env var (default: QaTest1234!).
+// Lösenordet måste anges via E2E_QA_PASSWORD (ingen default i repot).
 
 import { readFile } from 'node:fs/promises';
 
@@ -26,7 +26,7 @@ async function loadEnv() {
 const env = { ...(await loadEnv()), ...process.env };
 const SUPABASE_URL = env.EXPO_PUBLIC_SUPABASE_URL;
 const SERVICE_KEY = env.SUPABASE_SERVICE_ROLE_KEY;
-const PASSWORD = env.E2E_QA_PASSWORD ?? 'QaTest1234!';
+const PASSWORD = (env.E2E_QA_PASSWORD ?? '').trim();
 
 if (!SUPABASE_URL) {
   console.error('Saknar EXPO_PUBLIC_SUPABASE_URL i .env');
@@ -34,6 +34,10 @@ if (!SUPABASE_URL) {
 }
 if (!SERVICE_KEY) {
   console.error('Sätt SUPABASE_SERVICE_ROLE_KEY i shell-miljön (Settings → API → service_role secret).');
+  process.exit(1);
+}
+if (!PASSWORD || PASSWORD.length < 8) {
+  console.error('Sätt E2E_QA_PASSWORD till ett icke-tomt testlösenord (minst 8 tecken). Ingen default finns i repot.');
   process.exit(1);
 }
 

@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 test('refresh shows another phone’s feed check and preserves it when the next read fails', async ({ page }) => {
   await page.goto('/');
   await page.getByPlaceholder('namn@exempel.se').fill('stableflow-admin@example.test');
-  await page.getByPlaceholder('Minst 8 tecken').fill(process.env.E2E_QA_PASSWORD ?? 'QaTest1234!');
+  await page.getByPlaceholder('Minst 8 tecken').fill(process.env.E2E_QA_PASSWORD ?? 'OfflineFixture1234!');
   await page.getByRole('button', { name: 'Logga in', exact: true }).last().click();
   await expect(page.getByText('StableFlow QA Stable').first()).toBeVisible({ timeout: 20_000 });
   await page.goto('/stable-horses');
@@ -32,7 +32,7 @@ test('refresh shows another phone’s feed check and preserves it when the next 
 test('a failed member read preserves the directory and never reopens default passes', async ({ page }) => {
   await page.goto('/');
   await page.getByPlaceholder('namn@exempel.se').fill('stableflow-admin@example.test');
-  await page.getByPlaceholder('Minst 8 tecken').fill(process.env.E2E_QA_PASSWORD ?? 'QaTest1234!');
+  await page.getByPlaceholder('Minst 8 tecken').fill(process.env.E2E_QA_PASSWORD ?? 'OfflineFixture1234!');
   await page.getByRole('button', { name: 'Logga in', exact: true }).last().click();
   await expect(page.getByText('StableFlow QA Stable').first()).toBeVisible({ timeout: 20_000 });
   let writes = 0;
@@ -56,7 +56,7 @@ test('a failed member read preserves the directory and never reopens default pas
 test('refresh waits for a pending contact save and recovers when it settles', async ({ page }) => {
   await page.goto('/');
   await page.getByPlaceholder('namn@exempel.se').fill('stableflow-admin@example.test');
-  await page.getByPlaceholder('Minst 8 tecken').fill(process.env.E2E_QA_PASSWORD ?? 'QaTest1234!');
+  await page.getByPlaceholder('Minst 8 tecken').fill(process.env.E2E_QA_PASSWORD ?? 'OfflineFixture1234!');
   await page.getByRole('button', { name: 'Logga in', exact: true }).last().click();
   await expect(page.getByText('StableFlow QA Stable').first()).toBeVisible({ timeout: 20_000 });
   await page.goto('/contacts');

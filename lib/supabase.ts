@@ -6,16 +6,32 @@ import { createClient, navigatorLock, processLock, type Session, type SupportedS
 import { createTimeoutFetch } from './requestTimeout';
 
 const extra = Constants.expoConfig?.extra ?? {};
+
+// Node hosts may inject window.__STABLEFLOW_WEB_ENV__ from SUPABASE_* at serve time
+// (EXPO_PUBLIC_* cannot be bound via Cursor app secrets). Prefer that over the
+// Metro-inlined process.env so one export can pick up host-provided client config.
+function readWebRuntimeEnv(name: 'EXPO_PUBLIC_SUPABASE_URL' | 'EXPO_PUBLIC_SUPABASE_ANON_KEY'): string {
+  try {
+    const runtime = (globalThis as { __STABLEFLOW_WEB_ENV__?: Record<string, unknown> }).__STABLEFLOW_WEB_ENV__;
+    const value = runtime?.[name];
+    return typeof value === 'string' ? value.trim() : '';
+  } catch {
+    return '';
+  }
+}
+
 const supabaseUrl =
-  (process.env.EXPO_PUBLIC_SUPABASE_URL ??
-    extra.supabaseUrl ??
-    extra.EXPO_PUBLIC_SUPABASE_URL ??
-    '')?.trim() ?? '';
+  (readWebRuntimeEnv('EXPO_PUBLIC_SUPABASE_URL')
+    || process.env.EXPO_PUBLIC_SUPABASE_URL
+    || extra.supabaseUrl
+    || extra.EXPO_PUBLIC_SUPABASE_URL
+    || '')?.trim() ?? '';
 const supabaseAnonKey =
-  (process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ??
-    extra.supabaseAnonKey ??
-    extra.EXPO_PUBLIC_SUPABASE_ANON_KEY ??
-    '')?.trim() ?? '';
+  (readWebRuntimeEnv('EXPO_PUBLIC_SUPABASE_ANON_KEY')
+    || process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY
+    || extra.supabaseAnonKey
+    || extra.EXPO_PUBLIC_SUPABASE_ANON_KEY
+    || '')?.trim() ?? '';
 
 if (!supabaseUrl || !supabaseAnonKey) {
   if (__DEV__) {
@@ -37,8 +53,17 @@ const secureStore = {
   removeItem: (key: string) => SecureStore.deleteItemAsync(key),
 };
 
+function projectRefFromUrl(url: string): string {
+  try {
+    const host = new URL(url).hostname.split('.')[0];
+    return host || 'unknown';
+  } catch {
+    return 'unknown';
+  }
+}
+
 // Keep the SDK's existing per-project key and browser memory fallback.
-export const authStorageKey = `sb-${new URL(supabaseUrl).hostname.split('.')[0]}-auth-token`;
+export const authStorageKey = `sb-${projectRefFromUrl(supabaseUrl)}-auth-token`;
 function browserStorage(): SupportedStorage {
   try {
     if (typeof window !== 'undefined' && typeof document !== 'undefined' && globalThis.localStorage) {

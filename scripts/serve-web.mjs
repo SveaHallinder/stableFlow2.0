@@ -57,6 +57,28 @@ function respond(request, response, status, body, type = 'text/plain; charset=ut
   response.end(request.method === 'HEAD' ? undefined : body);
 }
 
+export function runtimeWebEnv() {
+  // Only the publish-host aliases. EXPO_PUBLIC_* is already Metro-inlined in the
+  // export; re-injecting it here would rewrite HTML under CI and local Expo env.
+  const url = (process.env.SUPABASE_URL || '').trim();
+  const anon = (process.env.SUPABASE_ANON_KEY || '').trim();
+  const payload = {};
+  if (url) payload.EXPO_PUBLIC_SUPABASE_URL = url;
+  if (anon) payload.EXPO_PUBLIC_SUPABASE_ANON_KEY = anon;
+  return Object.keys(payload).length ? payload : null;
+}
+
+/** Inject host env into exported HTML so Node start can override a baked client config. */
+export function applyRuntimeWebEnv(index, env = runtimeWebEnv()) {
+  if (!env || !index?.length) return index;
+  const script = `<script>window.__STABLEFLOW_WEB_ENV__=${JSON.stringify(env)};</script>`;
+  const html = index.toString('utf8');
+  if (html.includes('</head>')) {
+    return Buffer.from(html.replace('</head>', `${script}</head>`));
+  }
+  return Buffer.from(`${script}${html}`);
+}
+
 export async function createWebServer({ distDirectory = defaultDist, logger = console } = {}) {
   let root, index;
   try {
@@ -67,6 +89,8 @@ export async function createWebServer({ distDirectory = defaultDist, logger = co
   } catch {
     throw new Error('[web serve] Web-export saknas eller kunde inte läsas. Kör npm run build:web före start.');
   }
+
+  const servedIndex = applyRuntimeWebEnv(index);
 
   // Identifies the actual cached entry HTML; it does not claim a Git commit.
   const health = JSON.stringify({
@@ -100,7 +124,7 @@ export async function createWebServer({ distDirectory = defaultDist, logger = co
       return;
     }
     if (pathname === '/' || pathname === '/index.html') {
-      respond(request, response, 200, index, mimeTypes['.html']);
+      respond(request, response, 200, servedIndex, mimeTypes['.html']);
       return;
     }
     try {
@@ -110,7 +134,7 @@ export async function createWebServer({ distDirectory = defaultDist, logger = co
       } else if (extname(pathname) || /^\/(assets|_expo)(\/|$)/.test(pathname)) {
         reject(404, 'asset_not_found', 'Webbfilen hittades inte.');
       } else {
-        respond(request, response, 200, index, mimeTypes['.html']);
+        respond(request, response, 200, servedIndex, mimeTypes['.html']);
       }
     } catch (error) {
       if (error.code === 'WEB_BLOCKED_PATH' || error.code === 'ELOOP') {

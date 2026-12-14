@@ -12,6 +12,11 @@ Ange dessa publika klientvariabler i den valda tjänstens byggmiljö **före exp
 - `EXPO_PUBLIC_SUPABASE_ANON_KEY`: projektets publika anon/publishable-klientnyckel.
 - `EXPO_PUBLIC_QA_DEMO_MODE=0` för den verkliga appen.
 
+Publish-hostar som inte kan binda `EXPO_PUBLIC_*` (t.ex. Cursor app secrets) kan
+sätta aliasen `SUPABASE_URL` och `SUPABASE_ANON_KEY` i stället. `npm run build`
+mappar dem till Expo-variablerna, och `npm start` (`scripts/serve-web.mjs`) kan
+dessutom injicera dem i HTML vid körning.
+
 Expo bäddar in klientvariabler vid byggning. Ändrade runtimevariabler ändrar inte
 en redan byggd `dist`. Servernycklar hör inte hemma bland `EXPO_PUBLIC_*`.
 `EXPO_NO_DOTENV=1` gör att byggningen inte hämtar en utvecklares lokala `.env`.
@@ -21,6 +26,10 @@ Byggkommando för en godkänd Node-tjänst:
 ```sh
 npm ci && EXPO_NO_DOTENV=1 npm run build:web
 ```
+
+Expo-exporten hamnar i `dist/`. Statiska hostar (t.ex. Vercel) ska använda
+`vercel.json` (`outputDirectory: dist`) så att SPA-rutter och `_expo/`-assets
+hittas; Node-start använder fortfarande `scripts/serve-web.mjs` mot samma mapp.
 
 Startkommando:
 

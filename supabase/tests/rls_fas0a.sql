@@ -1,6 +1,6 @@
 -- Fas 0A — RLS-testsvit. Kör mot staging efter migrationer + supabase/seed_qa.sql.
 --
--- Använder seedens 5 roller (lösenord QaTest1234!):
+-- Använder seedens 5 roller (lösenord via E2E_QA_PASSWORD):
 --   admin/owner, staff (access=edit), rider (medryttare), horse owner, guest (view).
 -- Kör som respektive användare genom att sätta request.jwt.claims (Supabase-mönster)
 -- ELLER kör via supabase SQL editor inloggad som varje roll. Nedan: psql-stil med
