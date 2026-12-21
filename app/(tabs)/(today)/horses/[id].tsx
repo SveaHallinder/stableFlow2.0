@@ -1,10 +1,12 @@
+import { SegmentTrack } from '@/components/Motion';
 import React from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import { Card, HeaderIconButton } from '@/components/Primitives';
+import { Card, HeaderIconButton, ItemActions } from '@/components/Primitives';
+import { PrivateImage } from '@/components/PrivateImage';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { DataSyncStatus } from '@/components/DataSyncStatus';
 import { theme } from '@/components/theme';
@@ -21,13 +23,14 @@ import {
   type RideLogEntry,
   type Stable,
 } from '@/context/AppDataContext';
-import { color, radius } from '@/design/tokens';
+import { radius } from '@/design/tokens';
 import { getResponsibleUsersForHorse, getHorseResponsibility } from '@/lib/horseAccess';
-import { toISODate } from '@/lib/schedule';
+import { stockholmScheduleNow } from '@/lib/seasonSchedule';
 import { generateId } from '@/lib/ids';
 import { getHorseAge } from '@/lib/horseAge';
 import { confirmAction } from '@/lib/confirm';
-import { feedSlotLabels } from '@/lib/today';
+import { mobileDate } from '@/lib/mobileDate';
+import { deriveFeedFocus, feedSlotLabels } from '@/lib/today';
 import { getHorsePaddocks, hasUnconfirmedPaddockLinks } from '@/lib/paddockLinks';
 import { useToast } from '@/components/ToastProvider';
 import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
@@ -42,28 +45,30 @@ const palette = theme.colors;
 
 export default function HorseProfileScreen() {
   const router = useRouter();
+  const scroll = React.useRef<ScrollView>(null);
   const isDesktopWeb = useIsDesktopWeb();
   const { state, derived, actions } = useAppData();
   const { user: authUser } = useAuth();
   const toast = useToast();
-  const { id: rawId, from: rawFrom } = useLocalSearchParams<{ id?: string; from?: string }>();
+  const { id: rawId, from: rawFrom, section: initialSection, eventId } = useLocalSearchParams<{ id?: string; from?: string; section?: string; eventId?: string }>();
   const horseId = Array.isArray(rawId) ? rawId[0] : rawId;
   const openedFrom = Array.isArray(rawFrom) ? rawFrom[0] : rawFrom;
   const horse = horseId ? state.horses.find((item) => item.id === horseId) : undefined;
   const horseAge = horse ? getHorseAge(horse) : undefined;
-  const [section, setSection] = React.useState<'overview' | 'feed' | 'riding' | 'care'>('overview');
+  const initialTab = initialSection === 'care' || initialSection === 'riding' ? initialSection : 'overview';
+  const [section, setSection] = React.useState<'overview' | 'feed' | 'riding' | 'care'>(initialTab);
   const sectionBlurredRef = React.useRef(false);
   // Tab stacks keep this screen mounted; reopen from the horse list should land on overview.
   useFocusEffect(
     React.useCallback(() => {
       if (sectionBlurredRef.current) {
-        setSection('overview');
+        setSection(initialTab);
         sectionBlurredRef.current = false;
       }
       return () => {
         sectionBlurredRef.current = true;
       };
-    }, [horseId]),
+    }, [initialTab]),
   );
   const sectionProps = (id: typeof section) => ({
     testID: `horse-section-${id}`,
@@ -71,7 +76,7 @@ export default function HorseProfileScreen() {
     accessibilityElementsHidden: section !== id,
     importantForAccessibility: section === id ? 'auto' as const : 'no-hide-descendants' as const,
   });
-  const todayIso = toISODate(new Date());
+  const todayIso = stockholmScheduleNow().slice(0, 10);
   const stableId = horse?.stableId ?? state.currentStableId;
   const dateTimeScope = JSON.stringify([authUser?.id, state.sessionUserId, state.currentUserId, state.currentStableId, stableId, horseId]);
   const stable = state.stables.find((item) => item.id === stableId);
@@ -92,7 +97,7 @@ export default function HorseProfileScreen() {
     : undefined;
   const rideLogs = horse
     ? state.rideLogs
-        .filter((log) => log.stableId === stableId && log.horseId === horse.id)
+        .filter((log) => log.stableId === stableId && log.horseId === horse.id && log.date <= todayIso)
         .sort((a, b) => b.date.localeCompare(a.date))
         .slice(0, 5)
     : [];
@@ -104,7 +109,7 @@ export default function HorseProfileScreen() {
   const feedChecks = horse
     ? state.feedChecks
         .filter((check) => check.stableId === stableId && check.horseId === horse.id)
-        .sort((a, b) => (b.checkedAt ?? '').localeCompare(a.checkedAt ?? ''))
+        .sort((a, b) => b.date.localeCompare(a.date) || (b.checkedAt ?? '').localeCompare(a.checkedAt ?? ''))
         .slice(0, 6)
     : [];
   const isOwner = Boolean(horse) && horse?.ownerUserId === state.currentUserId;
@@ -114,8 +119,8 @@ export default function HorseProfileScreen() {
 
   const handleBack = React.useCallback(() => {
     // Cross-tab opens (Schema → horse) do not share the Idag stack history.
-    if (openedFrom === 'calendar') {
-      router.replace('/calendar');
+    if (openedFrom === 'calendar' || openedFrom === 'stable-horses') {
+      router.replace(openedFrom === 'calendar' ? '/calendar' : '/stable-horses');
       return;
     }
     if (router.canGoBack()) {
@@ -127,13 +132,13 @@ export default function HorseProfileScreen() {
 
   if (!horse || wrongStable) {
     return (
-      <LinearGradient colors={theme.gradients.background} style={styles.background}>
+      <LinearGradient colors={isDesktopWeb ? theme.gradients.dashboard : theme.gradients.mobileProfile} locations={isDesktopWeb ? [0, 0.18, 1] : [0, 0.18, 0.38, 1]} style={styles.background}>
         <SafeAreaView style={styles.safeArea}>
           <ScreenHeader
             title="Hästar"
             showSearch={false}
             left={
-              <HeaderIconButton accessibilityLabel="Tillbaka" onPress={handleBack}>
+              <HeaderIconButton compact={!isDesktopWeb} accessibilityLabel="Tillbaka" onPress={handleBack}>
                 <Ionicons name="arrow-back" size={18} color={palette.primaryText} />
               </HeaderIconButton>
             }
@@ -164,42 +169,70 @@ export default function HorseProfileScreen() {
     );
   }
 
+  const openSection = (tab: typeof section) => {
+    setSection(tab);
+    scroll.current?.scrollTo({ y: 0, animated: false });
+  };
+  const nextCare = !isDesktopWeb && state.careEvents
+    .filter(event => event.stableId === stableId && event.horseIds.includes(horse.id) && event.status === 'planned' && event.date >= todayIso)
+    .sort((a, b) => `${a.date} ${a.time ?? ''}`.localeCompare(`${b.date} ${b.time ?? ''}`))[0];
+  const meals = isDesktopWeb ? [] : FEED_SLOTS.map(slot =>
+    deriveFeedFocus({ state, currentStableId: stableId, todayIso, slot, horseIds: [horse.id] }),
+  ).filter(meal => meal.plannedCount);
+  const nextMeal = meals.find(meal => !meal.checkedCount);
+  const overview: { label: string; value: string; icon: keyof typeof Ionicons.glyphMap; target: typeof section | 'paddocks' }[] = [
+    { label: 'Senaste ridpass', value: rideLogs[0] ? mobileDate(rideLogs[0].date) : 'Ej loggat',
+      icon: 'fitness-outline', target: 'riding' },
+    { label: 'Nästa vård', value: nextCare ? mobileDate(nextCare.date) : 'Ej planerad',
+      icon: 'medkit-outline', target: 'care' },
+    { label: nextMeal ? 'Kvar att fodra' : 'Dagens foder', value: nextMeal?.label ?? (meals.length ? 'Allt fodrat' : 'Ingen plan'),
+      icon: 'leaf-outline', target: 'feed' },
+    { label: 'Hage dagtid', value: status?.dayStatus === 'out' ? 'Ute' : status?.dayStatus === 'in' ? 'Inne' : 'Ej angivet',
+      icon: 'map-outline', target: 'paddocks' },
+  ];
+
   return (
-    <LinearGradient colors={theme.gradients.background} style={styles.background}>
+    <LinearGradient colors={isDesktopWeb ? theme.gradients.dashboard : theme.gradients.mobileProfile} locations={isDesktopWeb ? [0, 0.18, 1] : [0, 0.18, 0.38, 1]} style={styles.background}>
       <SafeAreaView style={styles.safeArea}>
         <ScreenHeader
+          compact={!isDesktopWeb}
           style={[styles.pageHeader, isDesktopWeb && styles.pageHeaderDesktop]}
-          title={horse.name}
-          subtitle={stable?.name}
+          title="Hästprofil"
+          subtitle={isDesktopWeb ? stable?.name : undefined}
           showSearch={false}
           left={
-            <HeaderIconButton accessibilityLabel="Tillbaka" onPress={handleBack}>
+            <HeaderIconButton compact={!isDesktopWeb} accessibilityLabel="Tillbaka" onPress={handleBack}>
               <Ionicons name="arrow-back" size={18} color={palette.primaryText} />
             </HeaderIconButton>
           }
           primaryAction={
-            <HeaderIconButton accessibilityLabel="Öppna hästlistan" onPress={() => router.replace('/stable-horses')}>
+            <HeaderIconButton compact={!isDesktopWeb} accessibilityLabel="Öppna hästlistan" onPress={() => router.replace('/stable-horses')}>
               <Ionicons name="list-outline" size={18} color={palette.primaryText} />
             </HeaderIconButton>
           }
-        />
+        >
+          {!isDesktopWeb && stable?.name ? <Text numberOfLines={2} style={styles.stableName}>{stable.name}</Text> : null}
+        </ScreenHeader>
         <ScrollView
+          ref={scroll}
           style={styles.scroll}
           contentContainerStyle={[
             styles.scrollContent,
-            isDesktopWeb && styles.scrollContentDesktop,
+            isDesktopWeb ? styles.scrollContentDesktop : styles.mobileContent,
           ]}
           showsVerticalScrollIndicator={false}
         >
           <DataSyncStatus />
           <Card style={styles.heroCard}>
             <View style={styles.heroTop}>
-              <View style={styles.heroIcon}>
-                <HorseIcon />
+              <View style={isDesktopWeb ? styles.heroIcon : styles.mobilePhoto}>
+                {horse.image ? (
+                  <PrivateImage compact source={horse.image} style={isDesktopWeb ? styles.heroIcon : styles.mobileImage} resizeMode="cover" accessibilityLabel={`Foto av ${horse.name}`} />
+                ) : <HorseIcon />}
               </View>
               <View style={styles.heroText}>
-                <Text style={styles.heroTitle}>{horse.name}</Text>
-                <Text style={styles.heroMeta}>
+                <Text accessibilityRole="header" style={[styles.heroTitle, !isDesktopWeb && styles.mobileName]}>{horse.name}</Text>
+                <Text style={[styles.heroMeta, !isDesktopWeb && styles.centerMeta]}>
                   {[horse.boxNumber ? `Box ${horse.boxNumber}` : null, paddockLabel,
                     horse.birthYear !== undefined ? `Född ${horse.birthYear}` : null,
                     horseAge !== undefined ? `${horseAge} år` : null]
@@ -208,10 +241,11 @@ export default function HorseProfileScreen() {
                 </Text>
               </View>
             </View>
-            {horse.note ? <Text style={styles.heroNote}>{horse.note}</Text> : null}
+            {horse.note ? <Text style={[styles.heroNote, !isDesktopWeb && { fontSize: 13 }]}>{horse.note}</Text> : null}
           </Card>
 
-          <View accessibilityRole="tablist" style={styles.profileTabs}>
+          <SegmentTrack underline={isDesktopWeb} accessibilityRole="tablist" style={isDesktopWeb ? styles.profileTabs : styles.mobileTabs}
+            index={['overview', 'feed', 'riding', 'care'].indexOf(section)} count={4}>
             {([
               { id: 'overview', label: 'Översikt' },
               { id: 'feed', label: 'Foder' },
@@ -223,18 +257,20 @@ export default function HorseProfileScreen() {
                 accessibilityRole="tab"
                 accessibilityLabel={tab.label}
                 accessibilityState={{ selected: section === tab.id }}
+                aria-selected={isDesktopWeb ? undefined : section === tab.id}
                 onPress={() => setSection(tab.id)}
-                style={[styles.profileTab, section === tab.id && styles.profileTabActive]}
+                style={styles.profileTab}
               >
-                <Text style={[styles.profileTabText, section === tab.id && styles.profileTabTextActive]}>{tab.label}</Text>
+                <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.profileTabText, section === tab.id && styles.profileTabTextActive]}>{tab.label}</Text>
               </TouchableOpacity>
             ))}
-          </View>
+          </SegmentTrack>
 
           <View {...sectionProps('overview')}>
             <SectionCard title="Dagens status" icon="checkmark-circle-outline">
               {horse ? (
                 <DailyStatusEditor
+                  mobile={!isDesktopWeb}
                   status={status}
                   canEdit={derived.permissions.canUpdateHorseStatus}
                   onUpdate={async (updates) => {
@@ -255,6 +291,16 @@ export default function HorseProfileScreen() {
               ) : null}
             </SectionCard>
 
+            {!isDesktopWeb && <View style={styles.overviewGrid}>
+              {overview.map(item => (
+                <TouchableOpacity key={item.label} accessibilityRole="button" onPress={() => item.target === 'paddocks' ? router.push('/paddocks') : openSection(item.target)}
+                  accessibilityLabel={`${item.label}, ${item.value}`} style={styles.overviewTile} activeOpacity={0.75}>
+                  <View style={styles.overviewIcon}><Ionicons name={item.icon} color={palette.primary} size={17} /></View>
+                  <Text style={styles.overviewValue}>{item.value}</Text>
+                  <Text style={styles.overviewLabel}>{item.label}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>}
             <SectionCard title="Ägare/ansvariga" icon="people-outline">
               <InfoRow label="Ägare" value={owner?.name ?? 'Ingen ägare satt'} />
               {responsibleUsers.length ? (
@@ -272,15 +318,17 @@ export default function HorseProfileScreen() {
                 <Text style={styles.emptyText}>Inga ansvariga är kopplade ännu.</Text>
               )}
             </SectionCard>
-            <View style={styles.overviewActions}>
-              <TouchableOpacity accessibilityRole="button" onPress={() => router.push('/paddocks')} style={styles.outlineAction}>
+            <View style={[styles.overviewActions, !isDesktopWeb && styles.mobileActions]}>
+              <TouchableOpacity accessibilityRole="button" onPress={() => router.push('/paddocks')} style={[styles.outlineAction, !isDesktopWeb && styles.mobileAction]}>
                 <Ionicons name="map-outline" size={16} color={palette.primaryText} />
                 <Text style={styles.primaryButtonText}>Hagar</Text>
+                {!isDesktopWeb && <Ionicons name="chevron-forward" size={17} color={palette.secondaryText} style={{ marginLeft: 'auto' }} />}
               </TouchableOpacity>
               {canEditDefaults ? (
-                <TouchableOpacity accessibilityRole="button" onPress={() => router.push('/stables?section=horses')} style={styles.outlineAction}>
+                <TouchableOpacity accessibilityRole="button" onPress={() => router.push('/stables?section=horses')} style={[styles.outlineAction, !isDesktopWeb && styles.mobileAction]}>
                   <Ionicons name="create-outline" size={16} color={palette.primaryText} />
                   <Text style={styles.primaryButtonText}>Hantera hästar</Text>
+                  {!isDesktopWeb && <Ionicons name="chevron-forward" size={17} color={palette.secondaryText} style={{ marginLeft: 'auto' }} />}
                 </TouchableOpacity>
               ) : null}
             </View>
@@ -314,7 +362,7 @@ export default function HorseProfileScreen() {
                       horseId: horse.id,
                       date: todayIso,
                       slot,
-                      checked: true,
+                      checked: deviationNote ? undefined : true,
                       deviationNote,
                     });
                     if (!result.success) toast.showToast(result.reason, 'error');
@@ -339,10 +387,10 @@ export default function HorseProfileScreen() {
                   {feedChecks.map((check) => (
                     <View key={check.id} style={styles.feedHistoryRow}>
                       <Text style={styles.feedHistoryLabel}>
-                        {`${check.date} · ${feedSlotLabels[check.slot]}`}
+                        {`${isDesktopWeb ? check.date : mobileDate(check.date)} · ${feedSlotLabels[check.slot]}`}
                       </Text>
                       <Text style={styles.feedHistoryValue}>
-                        {check.checkedAt ? 'Klart' : 'Ej klart'}
+                        {check.checkedAt ? 'Klart' : check.deviationNote ? 'Avvikelse' : 'Ej klart'}
                         {check.deviationNote ? ` · ${check.deviationNote}` : ''}
                       </Text>
                     </View>
@@ -420,6 +468,7 @@ export default function HorseProfileScreen() {
             <SectionCard title="Vård" icon="heart-outline">
               {horse ? (
                 <CareEventsEditor
+                  focusEventId={eventId}
                   scopeKey={dateTimeScope}
                   stableId={stableId}
                   horseId={horse.id}
@@ -469,13 +518,14 @@ function SectionCard({
   children: React.ReactNode;
   inGrid?: boolean;
 }) {
+  const isDesktopWeb = useIsDesktopWeb();
   return (
-    <Card style={[styles.sectionCard, inGrid ? styles.sectionCardInGrid : null]}>
+    <Card style={[styles.sectionCard, inGrid ? styles.sectionCardInGrid : null, !isDesktopWeb && styles.mobileSection]}>
       <View style={styles.sectionHeader}>
-        <View style={styles.sectionIcon}>
+        <View style={[styles.sectionIcon, !isDesktopWeb && styles.mobileSectionIcon]}>
           <Ionicons name={icon} size={16} color={palette.primary} />
         </View>
-        <Text style={styles.sectionTitle}>{title}</Text>
+        <Text style={[styles.sectionTitle, !isDesktopWeb && { fontSize: 17 }]}>{title}</Text>
       </View>
       <View style={styles.sectionBody}>{children}</View>
     </Card>
@@ -492,12 +542,13 @@ function InfoRow({ label, value }: { label: string; value: string }) {
 }
 
 type DailyStatusEditorProps = {
+  mobile?: boolean;
   status?: HorseDayStatus;
   canEdit: boolean;
   onUpdate: (updates: Partial<Pick<HorseDayStatus, 'dayStatus' | 'nightStatus' | 'checked' | 'water' | 'hay'>>) => Promise<boolean>;
 };
 
-function DailyStatusEditor({ status, canEdit, onUpdate }: DailyStatusEditorProps) {
+function DailyStatusEditor({ status, canEdit, onUpdate, mobile }: DailyStatusEditorProps) {
   const savingRef = React.useRef(false);
   const [saving, setSaving] = React.useState(false);
   const [failed, setFailed] = React.useState(false);
@@ -520,7 +571,8 @@ function DailyStatusEditor({ status, canEdit, onUpdate }: DailyStatusEditorProps
   ) => (
     <View style={styles.statusEditorRow}>
       <Text style={styles.statusEditorLabel}>{label}</Text>
-      <View style={styles.statusEditorButtons}>
+      <View style={[styles.statusEditorButtons, mobile && styles.clear]}>
+        {mobile && <View pointerEvents="none" style={styles.mobileTrack} />}
         {(['in', 'out'] as const).map((option) => {
           const active = value === option;
           return (
@@ -536,9 +588,11 @@ function DailyStatusEditor({ status, canEdit, onUpdate }: DailyStatusEditorProps
               style={[
                 styles.statusEditorButton,
                 active && styles.statusEditorButtonActive,
+                mobile && styles.clear,
                 !canEdit && styles.statusEditorButtonDisabled,
               ]}
             >
+              {mobile && active && <View testID="selected-surface" pointerEvents="none" style={styles.mobileChoice} />}
               <Text
                 style={[
                   styles.statusEditorButtonText,
@@ -559,46 +613,47 @@ function DailyStatusEditor({ status, canEdit, onUpdate }: DailyStatusEditorProps
     value: boolean | undefined,
     field: 'hay' | 'water' | 'checked',
   ) => (
-    <View style={styles.statusEditorRow}>
-      <Text style={styles.statusEditorLabel}>{label}</Text>
-      <TouchableOpacity
-        disabled={!canEdit || saving}
-        onPress={() => update({ [field]: !value })}
-        accessibilityRole="checkbox"
-        accessibilityLabel={label}
-        accessibilityState={{ checked: Boolean(value), disabled: !canEdit || saving }}
-        aria-checked={Boolean(value)}
-        activeOpacity={0.85}
+    <TouchableOpacity
+      disabled={!canEdit || saving}
+      onPress={() => update({ [field]: !value })}
+      accessibilityRole="checkbox"
+      accessibilityLabel={label}
+      accessibilityState={{ checked: Boolean(value), disabled: !canEdit || saving }}
+      aria-checked={Boolean(value)}
+      activeOpacity={0.85}
+      style={[
+        styles.statusCheck,
+        !mobile && value && styles.statusEditorDone,
+        mobile && styles.mobileCheck,
+        !canEdit && styles.statusEditorButtonDisabled,
+      ]}
+    >
+      {mobile && <View pointerEvents="none" style={[styles.checkSurface, value && styles.statusEditorDone]} />}
+      <Ionicons
+        name={value ? 'checkmark-circle-outline' : 'ellipse-outline'}
+        size={mobile ? 16 : 18}
+        color={value ? palette.success : palette.secondaryText}
+      />
+      <Text
         style={[
-          styles.statusEditorButton,
-          value && styles.statusEditorButtonActive,
-          !canEdit && styles.statusEditorButtonDisabled,
+          styles.statusEditorButtonText,
+          value && styles.statusEditorDoneText,
         ]}
       >
-        <Ionicons
-          name={value ? 'checkmark-circle-outline' : 'ellipse-outline'}
-          size={14}
-          color={palette.primaryText}
-        />
-        <Text
-          style={[
-            styles.statusEditorButtonText,
-            value && styles.statusEditorButtonTextActive,
-          ]}
-        >
-          {value ? 'Klart' : 'Markera'}
-        </Text>
-      </TouchableOpacity>
-    </View>
+        {label}
+      </Text>
+    </TouchableOpacity>
   );
 
   return (
-    <View style={{ gap: 8 }}>
+    <View style={{ gap: 6 }}>
       {renderInOutToggle('Dag', status?.dayStatus, 'dayStatus')}
       {renderInOutToggle('Natt', status?.nightStatus, 'nightStatus')}
-      {renderToggle('Hö', status?.hay, 'hay')}
-      {renderToggle('Vatten', status?.water, 'water')}
-      {renderToggle('Kollad', status?.checked, 'checked')}
+      <View style={styles.statusChecks}>
+        {renderToggle('Hö', status?.hay, 'hay')}
+        {renderToggle('Vatten', status?.water, 'water')}
+        {renderToggle('Kollad', status?.checked, 'checked')}
+      </View>
       {saving ? <Text accessibilityLiveRegion="polite" style={styles.emptyText}>Sparar status…</Text> : null}
       {failed ? (
         <Text style={{ color: palette.error }}>Häststatus kunde inte sparas. Försök igen.</Text>
@@ -637,6 +692,8 @@ function FeedPlanList({
   onDelete,
   onCheck,
 }: FeedPlanListProps) {
+  const mobile = !useIsDesktopWeb();
+  const [managedSlot, setManagedSlot] = React.useState<FeedSlot | null>(null);
   const [editing, setEditing] = React.useState<{ slot: FeedSlot; mode: 'override' | 'default' } | null>(null);
   const planWritePending = React.useRef(false);
   const [planPending, setPlanPending] = React.useState<{ slot: FeedSlot; action: 'save' | 'delete'; mode: 'override' | 'default' } | null>(null);
@@ -705,23 +762,38 @@ function FeedPlanList({
         const isEditingOverride = editing?.slot === slot && editing.mode === 'override';
         const isEditingDefault = editing?.slot === slot && editing.mode === 'default';
         const showDeviation = deviationFor === slot;
+        const showManagement = !mobile || managedSlot === slot;
 
         return (
           <View key={slot} style={styles.feedSlotBlock}>
-            <View style={styles.feedSlotHeader}>
-              <Text style={styles.feedSlotTitle}>{feedSlotLabels[slot]}</Text>
-              {check?.checkedAt ? (
-                <View style={styles.feedSlotPillSuccess}>
-                  <Text style={styles.feedSlotPillText}>Klart idag</Text>
+            <View style={[styles.feedSlotHeader, mobile && styles.mealHeader]}>
+              <Text style={[styles.feedSlotTitle, mobile && { flexShrink: 1 }]}>{feedSlotLabels[slot]}</Text>
+              {active && check?.checkedAt ? (
+                <View style={[styles.feedSlotPillSuccess, mobile && styles.checkedPill]}>
+                  <Text style={[styles.feedSlotPillText, mobile && { color: '#23644A' }]}>Klart idag</Text>
                 </View>
               ) : null}
+              {mobile && (canEditDefaults || canEditOverrides) && (
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel={`Hantera ${feedSlotLabels[slot].toLowerCase()}`}
+                  accessibilityState={{ expanded: showManagement, disabled: !!planPending }}
+                  aria-expanded={showManagement}
+                  disabled={!!planPending}
+                  style={styles.manageFeed}
+                  onPress={() => setManagedSlot(showManagement ? null : slot)}
+                >
+                  <Text style={styles.manageFeedLabel}>Hantera</Text>
+                  <Ionicons name={showManagement ? 'chevron-up' : 'chevron-down'} size={14} color={palette.primary} />
+                </TouchableOpacity>
+              )}
             </View>
             {active ? (
               <View style={styles.feedSlotBody}>
-                <Text style={styles.feedSlotLabel}>{active.label}</Text>
+                {(!mobile || active.label.trim() !== feedSlotLabels[slot]) && <Text style={styles.feedSlotLabel}>{active.label}</Text>}
                 {active.amount ? <Text style={styles.feedSlotMeta}>{active.amount}</Text> : null}
                 {active.note ? <Text style={styles.feedSlotMeta}>{active.note}</Text> : null}
-                <Text style={styles.feedSlotKind}>
+                <Text style={[styles.feedSlotKind, mobile && styles.mealOrigin]}>
                   {override ? 'Egen plan för hästen' : 'Stallets standardplan'}
                 </Text>
               </View>
@@ -729,12 +801,15 @@ function FeedPlanList({
               <Text style={styles.feedSlotEmpty}>Ingen foderplan satt för {feedSlotLabels[slot].toLowerCase()}.</Text>
             )}
 
+            {!active && check?.checkedAt ? <Text style={styles.feedSlotMeta}>Avprickat utan aktuell plan</Text> : null}
+            {check?.deviationNote ? <Text style={styles.feedSlotMeta}>Avvikelse · {check.deviationNote}</Text> : null}
             <View style={styles.feedSlotActions}>
-              {canCheck ? (
+              {canCheck && active ? (
                 <TouchableOpacity
                   style={[
                     styles.feedActionButton,
                     check?.checkedAt ? styles.feedActionButtonMuted : styles.feedActionButtonPrimary,
+                    mobile && styles.mealCheck,
                   ]}
                   onPress={() => handleCheck(slot)}
                   disabled={savingSlot !== null}
@@ -758,7 +833,8 @@ function FeedPlanList({
               ) : null}
               {canCheck ? (
                 <TouchableOpacity
-                  style={[styles.feedActionButton, styles.feedActionButtonSecondary]}
+                  accessibilityRole="button"
+                  style={[styles.feedActionButton, styles.feedActionButtonSecondary, mobile && styles.mealTool]}
                   disabled={savingSlot !== null}
                   onPress={() => {
                     setDeviationFor(showDeviation ? null : slot);
@@ -770,9 +846,9 @@ function FeedPlanList({
                   <Text style={styles.feedActionButtonTextSecondary}>Avvikelse</Text>
                 </TouchableOpacity>
               ) : null}
-              {canEditOverrides ? (
+              {showManagement && canEditOverrides ? (
                 <TouchableOpacity
-                  style={[styles.feedActionButton, styles.feedActionButtonSecondary]}
+                  style={[styles.feedActionButton, styles.feedActionButtonSecondary, mobile && styles.mealTool]}
                   disabled={planPending !== null}
                   accessibilityRole="button"
                   onPress={() =>
@@ -790,9 +866,9 @@ function FeedPlanList({
                   </Text>
                 </TouchableOpacity>
               ) : null}
-              {canEditDefaults ? (
+              {showManagement && canEditDefaults ? (
                 <TouchableOpacity
-                  style={[styles.feedActionButton, styles.feedActionButtonSecondary]}
+                  style={[styles.feedActionButton, styles.feedActionButtonSecondary, mobile && styles.mealTool]}
                   disabled={planPending !== null}
                   accessibilityRole="button"
                   onPress={() =>
@@ -810,9 +886,9 @@ function FeedPlanList({
                   </Text>
                 </TouchableOpacity>
               ) : null}
-              {canEditDefaults && fallback ? (
+              {showManagement && canEditDefaults && fallback ? (
                 <TouchableOpacity
-                  style={[styles.feedActionButton, styles.feedActionButtonDanger]}
+                  style={[styles.feedActionButton, styles.feedActionButtonDanger, mobile && styles.mealTool]}
                   disabled={planPending !== null}
                   accessibilityRole="button"
                   accessibilityLabel={planPending?.slot === slot && planPending.action === 'delete' && planPending.mode === 'default' ? 'Tar bort stallplan…' : 'Ta bort stallplan'}
@@ -834,9 +910,9 @@ function FeedPlanList({
                   </Text>
                 </TouchableOpacity>
               ) : null}
-              {canEditOverrides && override ? (
+              {showManagement && canEditOverrides && override ? (
                 <TouchableOpacity
-                  style={[styles.feedActionButton, styles.feedActionButtonDanger]}
+                  style={[styles.feedActionButton, styles.feedActionButtonDanger, mobile && styles.mealTool]}
                   disabled={planPending !== null}
                   accessibilityRole="button"
                   accessibilityState={{ disabled: planPending !== null, busy: planPending?.slot === slot && planPending.action === 'delete' && planPending.mode === 'override' }}
@@ -851,7 +927,7 @@ function FeedPlanList({
               ) : null}
             </View>
 
-            {canEditDefaults && fallback ? (
+            {showManagement && canEditDefaults && fallback ? (
               <Text style={styles.feedSlotMeta}>Stallplanen gäller alla hästar utan egen plan.</Text>
             ) : null}
             {planError?.slot === slot ? (
@@ -889,10 +965,10 @@ function FeedPlanList({
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={[styles.feedActionButton, styles.feedActionButtonPrimary]}
-                    disabled={savingSlot !== null}
+                    disabled={savingSlot !== null || !deviationText.trim()}
                     accessibilityRole="button"
                     onPress={async () => {
-                      if (await handleCheck(slot, deviationText.trim() || undefined)) {
+                      if (await handleCheck(slot, deviationText.trim())) {
                         setDeviationFor(null);
                         setDeviationText('');
                       }
@@ -1094,6 +1170,8 @@ function PlannedRidesEditor({
     }
   };
   const isBusy = completionSaving || rideSaving !== null;
+  const mobile = !useIsDesktopWeb();
+  const today = stockholmScheduleNow().slice(0, 10);
   const sortedRides = React.useMemo(
     () =>
       [...rides].sort((a, b) => {
@@ -1114,13 +1192,13 @@ function PlannedRidesEditor({
           const isCompleting = completing?.id === ride.id;
           const savedLog = logs.find((log) => log.id === (ride.completedRideLogId ?? ride.id));
           return (
-            <View key={ride.id} style={styles.plannedRideCard}>
+            <View key={ride.id} style={[styles.plannedRideCard, mobile && styles.mobileEvent]}>
               <View style={styles.plannedRideHeader}>
                 <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text style={styles.plannedRideTitle}>
-                    {`${ride.date}${ride.time ? ` · ${ride.time}` : ''}`}
+                  <Text style={[styles.plannedRideTitle, mobile && { fontSize: 16, lineHeight: 23 }]}>
+                    {`${mobile ? mobileDate(ride.date) : ride.date}${ride.time ? ` · ${ride.time}` : ''}`}
                   </Text>
-                  <Text style={styles.plannedRideMeta}>
+                  <Text style={[styles.plannedRideMeta, mobile && styles.mobileEventMeta]}>
                     {[rideType?.label ?? 'Ridpass', ride.note]
                       .filter(Boolean)
                       .join(' · ')}
@@ -1139,7 +1217,8 @@ function PlannedRidesEditor({
               </View>
               {canEdit && ride.status !== 'done' ? (
                 <View style={styles.plannedRideActions}>
-                  {canComplete ? <TouchableOpacity
+                  {canComplete && ride.date > today ? <Text style={[styles.plannedRideMeta, mobile && styles.mobileEventMeta]}>Kan slutföras på passdagen.</Text> : null}
+                  {canComplete && ride.date <= today ? <TouchableOpacity
                     style={[styles.feedActionButton, styles.feedActionButtonPrimary]}
                     disabled={isBusy}
                     onPress={() => {
@@ -1153,23 +1232,25 @@ function PlannedRidesEditor({
                     <Ionicons name="checkmark" size={14} color={palette.primaryText} />
                     <Text style={styles.feedActionButtonText}>Slutför ridpass</Text>
                   </TouchableOpacity> : null}
-                  <TouchableOpacity
-                    style={[styles.feedActionButton, styles.feedActionButtonSecondary]}
-                    disabled={isBusy}
-                    onPress={() => handleRideWrite(() => onUpdate({ id: ride.id, updates: { status: 'cancelled' } }), ride.id)}
-                    activeOpacity={0.85}
-                  >
-                    <Text style={styles.feedActionButtonTextSecondary}>Avboka</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[styles.feedActionButton, styles.feedActionButtonDanger]}
-                    disabled={isBusy}
-                    onPress={() => handleRideWrite(() => onDelete(ride.id), ride.id, true)}
-                    activeOpacity={0.85}
-                  >
-                    <Ionicons name="trash-outline" size={14} color={palette.error} />
-                    <Text style={[styles.feedActionButtonText, { color: palette.error }]}>Ta bort</Text>
-                  </TouchableOpacity>
+                  <ItemActions label={`Hantera ridpass ${ride.date}`}>
+                    <TouchableOpacity
+                      style={[styles.feedActionButton, styles.feedActionButtonSecondary]}
+                      disabled={isBusy}
+                      onPress={() => handleRideWrite(() => onUpdate({ id: ride.id, updates: { status: 'cancelled' } }), ride.id)}
+                      activeOpacity={0.85}
+                    >
+                      <Text style={styles.feedActionButtonTextSecondary}>Avboka</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[styles.feedActionButton, styles.feedActionButtonDanger, mobile && styles.mealTool]}
+                      disabled={isBusy}
+                      onPress={() => handleRideWrite(() => onDelete(ride.id), ride.id, true)}
+                      activeOpacity={0.85}
+                    >
+                      <Ionicons name="trash-outline" size={14} color={palette.error} />
+                      <Text style={[styles.feedActionButtonText, { color: palette.error }]}>Ta bort</Text>
+                    </TouchableOpacity>
+                  </ItemActions>
                 </View>
               ) : null}
               {rideSaving?.id === ride.id ? (
@@ -1377,6 +1458,7 @@ const careEventTypeOrder: CareEventType[] = [
 ];
 
 type CareEventsEditorProps = {
+  focusEventId?: string;
   scopeKey: string;
   stableId: string;
   horseId: string;
@@ -1391,6 +1473,7 @@ type CareEventsEditorProps = {
 };
 
 function CareEventsEditor({
+  focusEventId,
   scopeKey,
   stableId,
   horseId,
@@ -1427,6 +1510,9 @@ function CareEventsEditor({
     }
   };
   const [completingId, setCompletingId] = React.useState<string | null>(null);
+  const mobile = !useIsDesktopWeb();
+  const today = stockholmScheduleNow().slice(0, 10);
+  const [performedDate, setPerformedDate] = React.useState('');
   const [completeNote, setCompleteNote] = React.useState('');
   const [draft, setDraft] = React.useState<{
     type: CareEventType;
@@ -1436,25 +1522,26 @@ function CareEventsEditor({
     contactId: string;
     note: string;
   }>(() => ({ type: 'farrier', title: '', date: '', time: '', contactId: '', note: '' }));
+  const focused = events.find((event) => event.id === focusEventId);
   const upcoming = events
-    .filter((event) => event.status === 'planned')
+    .filter((event) => event !== focused && event.status === 'planned')
     .sort((a, b) => `${a.date} ${a.time ?? ''}`.localeCompare(`${b.date} ${b.time ?? ''}`));
   const history = events
-    .filter((event) => event.status !== 'planned')
+    .filter((event) => event !== focused && event.status !== 'planned')
     .sort((a, b) =>
-      (b.completedAt ?? b.date).localeCompare(a.completedAt ?? a.date),
+      b.date.localeCompare(a.date) || (b.completedAt ?? '').localeCompare(a.completedAt ?? ''),
     );
   const renderEvent = (event: CareEvent) => {
     const contact = contacts.find((entry) => entry.id === event.contactId);
     const isCompleting = completingId === event.id;
     return (
-      <View key={event.id} style={styles.plannedRideCard}>
+      <View key={event.id} style={[styles.plannedRideCard, mobile && styles.mobileEvent]}>
         <View style={styles.plannedRideHeader}>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={styles.plannedRideTitle}>
-              {`${event.date}${event.time ? ` · ${event.time}` : ''} · ${careEventTypeLabels[event.type]}`}
+            <Text style={[styles.plannedRideTitle, mobile && { fontSize: 16, lineHeight: 23 }]}>
+              {`${mobile ? mobileDate(event.date) : event.date}${event.time ? ` · ${event.time}` : ''} · ${careEventTypeLabels[event.type]}`}
             </Text>
-            <Text style={styles.plannedRideMeta}>
+            <Text style={[styles.plannedRideMeta, mobile && styles.mobileEventMeta]}>
               {[event.title, contact?.name, event.note].filter(Boolean).join(' · ')}
             </Text>
           </View>
@@ -1475,7 +1562,9 @@ function CareEventsEditor({
         </View>
         {canEdit && event.status === 'planned' ? (
           <View style={styles.plannedRideActions}>
-            <TouchableOpacity
+            {event.date > today ? (
+              <Text style={[styles.plannedRideMeta, mobile && styles.mobileEventMeta]}>Kan slutföras från {mobile ? mobileDate(event.date) : event.date}.</Text>
+            ) : <TouchableOpacity
               disabled={saving !== null}
               accessibilityRole="button"
               style={[styles.feedActionButton, styles.feedActionButtonPrimary]}
@@ -1485,6 +1574,7 @@ function CareEventsEditor({
                   setCompleteNote('');
                 } else {
                   setCompletingId(event.id);
+                  setPerformedDate(event.date);
                   setCompleteNote(event.note ?? '');
                 }
               }}
@@ -1492,26 +1582,28 @@ function CareEventsEditor({
             >
               <Ionicons name="checkmark" size={14} color={palette.primaryText} />
               <Text style={styles.feedActionButtonText}>Slutför vård</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              disabled={saving !== null}
-              accessibilityRole="button"
-              style={[styles.feedActionButton, styles.feedActionButtonSecondary]}
-              onPress={() => handleWrite(() => onCancel(event.id), event.id)}
-              activeOpacity={0.85}
-            >
-              <Text style={styles.feedActionButtonTextSecondary}>Avboka</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              disabled={saving !== null}
-              accessibilityRole="button"
-              style={[styles.feedActionButton, styles.feedActionButtonDanger]}
-              onPress={() => handleWrite(() => onDelete(event.id), event.id, true)}
-              activeOpacity={0.85}
-            >
-              <Ionicons name="trash-outline" size={14} color={palette.error} />
-              <Text style={[styles.feedActionButtonText, { color: palette.error }]}>Ta bort</Text>
-            </TouchableOpacity>
+            </TouchableOpacity>}
+            <ItemActions label={`Hantera vård ${event.date}`}>
+              <TouchableOpacity
+                disabled={saving !== null}
+                accessibilityRole="button"
+                style={[styles.feedActionButton, styles.feedActionButtonSecondary]}
+                onPress={() => handleWrite(() => onCancel(event.id), event.id)}
+                activeOpacity={0.85}
+              >
+                <Text style={styles.feedActionButtonTextSecondary}>Avboka</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                disabled={saving !== null}
+                accessibilityRole="button"
+                style={[styles.feedActionButton, styles.feedActionButtonDanger, mobile && styles.mealTool]}
+                onPress={() => handleWrite(() => onDelete(event.id), event.id, true)}
+                activeOpacity={0.85}
+              >
+                <Ionicons name="trash-outline" size={14} color={palette.error} />
+                <Text style={[styles.feedActionButtonText, { color: palette.error }]}>Ta bort</Text>
+              </TouchableOpacity>
+            </ItemActions>
           </View>
         ) : null}
         <CareReminder event={event} horseId={horseId} horseName={horseName} />
@@ -1523,6 +1615,18 @@ function CareEventsEditor({
         ) : null}
         {isCompleting ? (
           <View style={styles.feedFormBlock}>
+            <Text style={styles.feedFormLabel}>Utförandedatum</Text>
+            <DateTimeField
+              mode="date"
+              label="Utförandedatum"
+              scopeKey={scopeKey}
+              editable={saving === null}
+              value={performedDate}
+              onChangeText={setPerformedDate}
+              placeholder="ÅÅÅÅ-MM-DD"
+              placeholderTextColor={palette.secondaryText}
+              style={styles.feedFormInput}
+            />
             <Text style={styles.feedFormLabel}>Slutkommentar</Text>
             <TextInput
               editable={saving === null}
@@ -1552,6 +1656,7 @@ function CareEventsEditor({
                 onPress={async () => {
                   if (await handleWrite(() => onComplete({
                     id: event.id,
+                    performedDate,
                     note: completeNote.trim() || undefined,
                   }), event.id)) {
                     setCompletingId(null);
@@ -1571,8 +1676,14 @@ function CareEventsEditor({
 
   return (
     <View style={{ gap: 10 }}>
-      {upcoming.length || history.length ? (
+      {focused || upcoming.length || history.length ? (
         <>
+          {focused ? (
+            <View style={{ gap: 10 }}>
+              <Text style={styles.feedHistoryTitle}>Vald vårdhändelse</Text>
+              {renderEvent(focused)}
+            </View>
+          ) : null}
           {upcoming.length ? (
             <View style={{ gap: 10 }}>
               <Text style={styles.feedHistoryTitle}>Kommande vård</Text>
@@ -1775,21 +1886,50 @@ function CareEventsEditor({
 }
 
 const styles = StyleSheet.create({
+  mobileEvent: { backgroundColor: '#F6F8FB', padding: 14, gap: 12, borderRadius: 16 },
+  mobileEventMeta: { fontSize: 14, lineHeight: 20 },
+  overviewGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  overviewTile: { flexBasis: '45%', flexGrow: 1, backgroundColor: palette.surface, borderRadius: 18, padding: 14 },
+  overviewIcon: { width: 34, height: 34, borderRadius: 17, backgroundColor: '#E9F4FF', alignItems: 'center', justifyContent: 'center', marginBottom: 14 },
+  overviewValue: { fontFamily: theme.fonts.medium, fontSize: 16, lineHeight: 22, color: palette.primaryText },
+  overviewLabel: { fontFamily: theme.fonts.regular, fontSize: 13, lineHeight: 20, color: palette.secondaryText },
+  mealHeader: { flexWrap: 'wrap', justifyContent: 'flex-start', columnGap: 10, rowGap: 4 },
+  manageFeed: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 4 },
+  manageFeedLabel: { fontFamily: theme.fonts.medium, fontSize: 13, color: palette.primary },
+  checkedPill: { backgroundColor: '#E4F6EE' },
+  mealOrigin: { fontSize: 13, textTransform: 'none', color: palette.secondaryText, fontFamily: theme.fonts.regular },
+  mealTool: { minHeight: 44, paddingHorizontal: 6, backgroundColor: 'transparent', borderWidth: 0 },
+  mealCheck: { minHeight: 44, backgroundColor: '#E8F4FF', borderWidth: 0 },
+  stableName: { textAlign: 'center', fontFamily: theme.fonts.medium, fontSize: 14, color: palette.secondaryText },
+  mobileContent: { paddingHorizontal: '5%', gap: 18, paddingBottom: 40 },
+  mobilePhoto: { width: '27%', minWidth: 76, maxWidth: 92, aspectRatio: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 46, overflow: 'hidden', backgroundColor: palette.surfaceTint },
+  mobileImage: { width: '100%', height: '100%', borderRadius: 46 },
+  mobileName: { fontSize: 22, lineHeight: 27, letterSpacing: -0.35 },
+  clear: { backgroundColor: 'transparent', borderWidth: 0 },
+  mobileTrack: { position: 'absolute', left: 0, right: 0, top: 5, bottom: 5, backgroundColor: '#F1F4F8', borderRadius: 20 },
+  mobileChoice: { position: 'absolute', left: 2, right: 2, top: 8, bottom: 8, backgroundColor: palette.surface, borderRadius: 16 },
+  mobileCheck: { minHeight: 44, backgroundColor: 'transparent', gap: 3 },
+  checkSurface: { position: 'absolute', left: 0, right: 0, top: 4, bottom: 4, backgroundColor: '#F5F7FA', borderRadius: 12 },
+  centerMeta: { textAlign: 'center', fontSize: 14 },
+  mobileTabs: { backgroundColor: '#ECF1F6', borderRadius: 24 },
+  mobileSection: { borderRadius: 18, padding: 16, gap: 12 },
+  mobileSectionIcon: { width: 28, height: 28, borderRadius: 14 },
+  mobileActions: { flexDirection: 'column', flexWrap: 'nowrap', gap: 0, borderRadius: 18, overflow: 'hidden', paddingHorizontal: 14, backgroundColor: palette.surface },
+  mobileAction: { paddingHorizontal: 2, minHeight: 52, borderRadius: 0, borderBottomWidth: 0, justifyContent: 'flex-start', gap: 12 },
   profilePanel: { gap: 18 },
   hiddenPanel: { display: 'none' },
-  profileTabs: { flexDirection: 'row', padding: 4, borderRadius: 16, backgroundColor: palette.surfaceMuted },
-  profileTab: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 12 },
-  profileTabActive: { backgroundColor: palette.surface },
-  profileTabText: { fontSize: 14, fontFamily: theme.fonts.medium, color: palette.secondaryText },
-  profileTabTextActive: { fontFamily: theme.fonts.semibold, color: palette.primaryText },
+  profileTabs: { flexDirection: 'row', borderRadius: 0, borderBottomWidth: 1, borderBottomColor: palette.border },
+  profileTab: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  profileTabText: { fontFamily: theme.fonts.regular, fontSize: 13, color: palette.secondaryText },
+  profileTabTextActive: { fontFamily: theme.fonts.medium, color: palette.primaryText },
   overviewActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  outlineAction: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 44, paddingHorizontal: 16, borderWidth: 1, borderColor: palette.border, borderRadius: 14, backgroundColor: palette.surface },
+  outlineAction: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 48, paddingHorizontal: 16, borderWidth: 0, borderColor: palette.border, borderRadius: 14, backgroundColor: palette.surface },
   background: {
     flex: 1,
   },
   safeArea: {
     flex: 1,
-    backgroundColor: color.bg,
+    backgroundColor: 'transparent',
   },
   pageHeader: {
     marginBottom: 0,
@@ -1804,71 +1944,45 @@ const styles = StyleSheet.create({
   scroll: {
     flex: 1,
   },
-  scrollContent: {
-    paddingHorizontal: 21,
-    paddingTop: 24,
-    paddingBottom: 120,
-    gap: 20,
-  },
+  scrollContent: { paddingHorizontal: 16, paddingTop: 0, paddingBottom: 24, gap: 10 },
   scrollContentDesktop: {
     maxWidth: 1100,
     width: '100%',
     alignSelf: 'center',
-    paddingHorizontal: 36,
+    paddingHorizontal: 32,
     paddingTop: 0,
     paddingBottom: 40,
   },
-  heroCard: {
-    padding: 22,
-    gap: 14,
-    borderRadius: radius.xl,
-    backgroundColor: palette.surface,
-  },
-  heroTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-  },
+  heroCard: { paddingHorizontal: 12, paddingVertical: 0, gap: 6, elevation: 0, shadowOpacity: 0, backgroundColor: 'transparent' },
+  heroTop: { alignItems: 'center', gap: 8 },
   heroIcon: {
-    width: 52,
-    height: 52,
+    width: 88,
+    height: 88,
     borderRadius: radius.full,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: palette.surfaceTint,
   },
-  heroText: {
-    flex: 1,
-    minWidth: 0,
-    gap: 4,
-  },
-  heroTitle: {
-    fontSize: 25,
-    fontFamily: theme.fonts.semibold,
-    fontWeight: '600',
-    color: palette.primaryText,
-  },
+  heroText: { alignItems: 'center', gap: 4 },
+  heroTitle: { fontFamily: theme.fonts.medium, fontSize: 24, letterSpacing: -0.65, lineHeight: 29, color: palette.primaryText },
   heroMeta: {
     fontSize: 12,
     fontFamily: theme.fonts.regular,
     lineHeight: 18,
     color: palette.secondaryText,
   },
-  heroNote: {
-    fontSize: 15,
-    fontFamily: theme.fonts.regular,
-    lineHeight: 22,
-    color: palette.primaryText,
-  },
+  heroNote: { fontSize: 14, fontFamily: theme.fonts.regular, lineHeight: 20, color: palette.primaryText, textAlign: 'center' },
   sectionGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 14,
   },
   sectionCard: {
-    padding: 20,
+    padding: 16,
     gap: 12,
-    borderRadius: radius.xl,
+    elevation: 0,
+    shadowOpacity: 0,
+    borderRadius: 22,
     backgroundColor: palette.surface,
   },
   sectionCardInGrid: {
@@ -1881,16 +1995,17 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   sectionIcon: {
-    width: 20,
-    height: 20,
+    width: 34,
+    height: 34,
+    backgroundColor: '#E5F3FF',
     borderRadius: radius.full,
     alignItems: 'center',
     justifyContent: 'center',
   },
   sectionTitle: {
     fontSize: 18,
-    fontFamily: theme.fonts.semibold,
-    fontWeight: '600',
+    fontFamily: theme.fonts.medium,
+    fontWeight: '500',
     color: palette.primaryText,
   },
   sectionBody: {
@@ -1966,9 +2081,9 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 420,
     alignItems: 'center',
-    padding: 24,
-    gap: 12,
-    borderRadius: radius.xl,
+    padding: 16,
+    gap: 16,
+    borderRadius: 16,
   },
   emptyTitle: {
     fontSize: 17,
@@ -1978,13 +2093,13 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   primaryButton: {
-    minHeight: 44,
+    minHeight: 48,
     paddingHorizontal: 18,
     borderRadius: radius.full,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: palette.surface,
-    borderWidth: 1,
+    borderWidth: 0,
     borderColor: palette.border,
   },
   primaryButtonText: {
@@ -2062,7 +2177,7 @@ const styles = StyleSheet.create({
   feedActionButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: 44,
+    minHeight: 48,
     gap: 6,
     paddingHorizontal: 12,
     paddingVertical: 8,
@@ -2117,7 +2232,7 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
   },
   feedFormInput: {
-    minHeight: 44,
+    minHeight: 48,
     paddingHorizontal: 12,
     paddingVertical: 10,
     borderRadius: radius.md,
@@ -2162,6 +2277,8 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     textAlign: 'right',
   },
+  statusChecks: { flexDirection: 'row', gap: 6, paddingTop: 8 },
+  statusCheck: { flex: 1, minHeight: 48, borderRadius: 14, gap: 4, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: '#F5F7FA' },
   statusEditorRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -2174,27 +2291,13 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     color: palette.primaryText,
   },
-  statusEditorButtons: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  statusEditorButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    minHeight: 44,
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: radius.full,
-    backgroundColor: palette.surfaceTint,
-  },
-  statusEditorButtonActive: {
-    backgroundColor: palette.surface,
-    borderWidth: 1,
-    borderColor: palette.primaryText,
-  },
+  statusEditorButtons: { flexDirection: 'row', paddingHorizontal: 1, borderRadius: 22, backgroundColor: '#F1F4F8' },
+  statusEditorButton: { justifyContent: 'center', alignItems: 'center', minWidth: 64, minHeight: 44, borderRadius: 22, borderWidth: 3, borderColor: '#F1F4F8' },
+  statusEditorButtonActive: { backgroundColor: palette.surface },
+  statusEditorDone: { backgroundColor: '#EBF8F1' },
+  statusEditorDoneText: { color: palette.success },
   statusEditorButtonDisabled: {
-    opacity: 0.5,
+    opacity: 0.85,
   },
   statusEditorButtonText: {
     fontSize: 12,
@@ -2202,9 +2305,7 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     color: palette.primaryText,
   },
-  statusEditorButtonTextActive: {
-    color: palette.primaryText,
-  },
+  statusEditorButtonTextActive: { color: palette.primary },
   rideHistoryBlock: {
     marginTop: 14,
     gap: 8,

@@ -1,8 +1,9 @@
+import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
 import React from 'react';
 import { ActivityIndicator, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { OnboardingShell } from '@/components/OnboardingShell';
-import { Card } from '@/components/Primitives';
+import { mobileUI, Card } from '@/components/Primitives';
 import { theme } from '@/components/theme';
 import { radius } from '@/design/tokens';
 import { useAppData } from '@/context/AppDataContext';
@@ -29,6 +30,7 @@ function formatDate(value?: string | null) {
 }
 
 export default function JoinStableScreen() {
+  const mobile = !useIsDesktopWeb();
   const router = useRouter();
   const toast = useToast();
   const { actions, refreshing, state } = useAppData();
@@ -197,6 +199,7 @@ export default function JoinStableScreen() {
     router.replace('/');
   }, [actions, loadInvites, pendingInvites.length, resolveJoinedStableId, router, state.stables, toast]);
 
+  const alreadyMember = Boolean(state.users[state.currentUserId]?.membership.length);
   const isBusy = submitting || acceptingInvites || refreshing;
   const inviteButtonDisabled = acceptingInvites || submitting || refreshing || loadingInvites;
   const hasPendingInvites = pendingInvites.length > 0;
@@ -204,6 +207,9 @@ export default function JoinStableScreen() {
   return (
     <OnboardingShell
       title="Gå med i stall"
+      headerBack={alreadyMember ? () => router.canGoBack() ? router.back() : router.replace('/') : undefined}
+      allowExit={!alreadyMember}
+      disableNext={isBusy}
       subtitle="Ange inbjudningskod eller acceptera en väntande inbjudan."
       step={1}
       total={1}
@@ -223,12 +229,12 @@ export default function JoinStableScreen() {
         />
         {error ? <Text accessibilityRole="alert" style={styles.errorText}>{error}</Text> : null}
         <TouchableOpacity
-          style={[styles.primaryButton, isBusy && styles.primaryButtonDisabled]}
+          style={[styles.primaryButton, mobile && mobileUI.primary, isBusy && styles.primaryButtonDisabled]}
           onPress={handleJoin}
           activeOpacity={0.9}
           disabled={isBusy}
         >
-          {isBusy ? <ActivityIndicator color={palette.inverseText} /> : <Text style={styles.primaryButtonText}>Gå med</Text>}
+          {isBusy ? <ActivityIndicator color={palette.inverseText} /> : <Text style={[styles.primaryButtonText, mobile && mobileUI.primaryLabel]}>Gå med</Text>}
         </TouchableOpacity>
       </Card>
 
@@ -261,8 +267,8 @@ export default function JoinStableScreen() {
         ) : null}
         {loadingInvites ? (
           <ActivityIndicator color={palette.primary} />
-        ) : pendingInvites.length === 0 ? (
-          <Text style={styles.helperText}>Inga väntande inbjudningar hittades.</Text>
+        ) : !hasPendingInvites ? (
+          !invitesError && <Text style={styles.helperText}>Inga väntande inbjudningar hittades.</Text>
         ) : (
           <View style={styles.inviteList}>
             {pendingInvites.map((invite) => {
@@ -323,7 +329,7 @@ const styles = StyleSheet.create({
   },
   primaryButtonText: {
     fontSize: 14,
-    fontWeight: '700',
+    fontWeight: '500',
     color: palette.primaryText,
   },
   errorText: {
@@ -346,7 +352,7 @@ const styles = StyleSheet.create({
   },
   acceptAllText: {
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '500',
     color: palette.primaryText,
   },
   sectionHeader: {
@@ -370,7 +376,7 @@ const styles = StyleSheet.create({
   },
   inviteTitle: {
     fontSize: 14,
-    fontWeight: '600',
+    fontWeight: '500',
     color: palette.primaryText,
   },
   inviteMeta: {
@@ -388,7 +394,7 @@ const styles = StyleSheet.create({
   },
   inlineButtonText: {
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '500',
     color: palette.primary,
   },
 });

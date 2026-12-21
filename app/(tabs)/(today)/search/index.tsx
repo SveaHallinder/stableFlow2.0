@@ -16,7 +16,8 @@ import { Card, HeaderIconButton, SearchBar } from '@/components/Primitives';
 import { useAppData } from '@/context/AppDataContext';
 import { radius } from '@/design/tokens';
 import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
-import { roleLabels } from '@/lib/roleLabels';
+import { sourceTab } from '@/lib/todayNavigation';
+import { accessLabels, memberHorseNames, riderLabels, roleLabels } from '@/lib/roleLabels';
 import { getPaddockHorses, getPaddockHorseNames, hasUnconfirmedPaddockLinks } from '@/lib/paddockLinks';
 
 const palette = theme.colors;
@@ -176,7 +177,7 @@ function ResultRow({
   onPress: () => void;
 }) {
   return (
-    <TouchableOpacity style={styles.resultRow} onPress={onPress} activeOpacity={0.85}>
+    <TouchableOpacity accessibilityRole="button" style={styles.resultRow} onPress={onPress} activeOpacity={0.85}>
       <View style={styles.resultIcon}>{icon}</View>
       <View style={styles.resultBody}>
         <Text style={styles.resultTitle}>{title}</Text>
@@ -188,7 +189,7 @@ function ResultRow({
 
 export default function SearchScreen() {
   const router = useRouter();
-  const { q } = useLocalSearchParams<{ q?: string | string[] }>();
+  const { q, from } = useLocalSearchParams<{ q?: string | string[]; from?: string }>();
   const { state, actions } = useAppData();
   const isDesktopWeb = useIsDesktopWeb();
 
@@ -289,14 +290,6 @@ export default function SearchScreen() {
       }, {}),
     [state.users],
   );
-  const horseNamesByUser = React.useMemo(() => {
-    return state.horses.reduce<Record<string, string[]>>((acc, horse) => {
-      if (horse.ownerUserId) {
-        acc[horse.ownerUserId] = [...(acc[horse.ownerUserId] ?? []), horse.name];
-      }
-      return acc;
-    }, {});
-  }, [state.horses]);
   const horseNameById = React.useMemo(
     () =>
       state.horses.reduce<Record<string, string>>((acc, horse) => {
@@ -362,7 +355,10 @@ export default function SearchScreen() {
           user.phone,
           stableName,
           roleLabel,
-          ...(horseNamesByUser[user.id] ?? []),
+          roleLabels[membership.role],
+          membership.role === 'rider' && membership.riderRole && riderLabels[membership.riderRole],
+          membership.access && accessLabels[membership.access],
+          ...memberHorseNames(state.horses, user.id, membership),
         ]
           .filter(Boolean)
           .join(' ')
@@ -386,7 +382,7 @@ export default function SearchScreen() {
     return { items: items.slice(0, MAX_RESULTS), total: items.length };
   }, [
     hasQuery,
-    horseNamesByUser,
+    state.horses,
     memberStableIds,
     normalizedQuery,
     stableNameById,
@@ -860,7 +856,47 @@ export default function SearchScreen() {
     return { items: items.slice(0, MAX_RESULTS), total: items.length };
   }, [hasMembership, hasQuery, normalizedQuery, state.messages, hasStableAccess]);
 
-  const hasAnyResults =
+  const stableResultsByType = React.useMemo(() => {
+    if (!hasQuery || !hasMembership) return [];
+    const matches = (...values: (string | undefined)[]) =>
+      values.some((value) => value?.toLowerCase().includes(normalizedQuery));
+    const contacts = state.externalContacts.filter((contact) => hasStableAccess(contact.stableId, 'view'));
+    const contactNames = new Map(contacts.map((contact) => [contact.id, contact.name]));
+    return [
+      {
+        title: 'Kontakter', icon: 'phone' as const,
+        rows: contacts.filter((contact) => matches(contact.name, contact.phone, contact.email)).map((contact) => ({
+          id: contact.id, title: contact.name,
+          subtitle: [stableNameById[contact.stableId], contact.phone ?? contact.email].filter(Boolean).join(' · '),
+          open: () => openStableRoute(contact.stableId, '/contacts', { q: contact.name }),
+        })),
+      },
+      {
+        title: 'Vård', icon: 'heart' as const,
+        rows: state.careEvents.filter((event) => hasStableAccess(event.stableId, 'view') &&
+          matches(event.title, event.note, event.date, contactNames.get(event.contactId ?? ''), ...event.horseIds.map((id) => horseNameById[id])))
+          .map((event) => ({
+            id: event.id, title: event.title,
+            subtitle: [stableNameById[event.stableId], event.horseIds.map((id) => horseNameById[id]).join(', '), formatShortDate(event.date)].filter(Boolean).join(' · '),
+            open: () => event.horseIds.length === 1 && horseNameById[event.horseIds[0]]
+              ? openStableRoute(event.stableId, '/horses/[id]', { id: event.horseIds[0], section: 'care', eventId: event.id })
+              : openStableRoute(event.stableId, '/calendar', { section: 'care' }),
+          })),
+      },
+      {
+        title: 'Aktiva stallvarningar', icon: 'alert-triangle' as const,
+        rows: state.stableAlerts.filter((alert) => hasStableAccess(alert.stableId, 'view') &&
+          !alert.resolvedAt && alert.severity !== 'info' && matches(alert.title, alert.body)).map((alert) => ({
+          id: alert.id, title: alert.title,
+          subtitle: [stableNameById[alert.stableId], alert.body].filter(Boolean).join(' · '),
+          open: () => openStableRoute(alert.stableId, '/', { alertId: alert.id }),
+        })),
+      },
+    ];
+  }, [hasMembership, hasQuery, hasStableAccess, horseNameById, normalizedQuery, openStableRoute,
+    stableNameById, state.careEvents, state.externalContacts, state.stableAlerts]);
+
+  const hasAnyResults = stableResultsByType.some((group) => group.rows.length > 0) ||
     memberResults.total +
       horseResults.total +
       paddockResults.total +
@@ -878,12 +914,17 @@ export default function SearchScreen() {
     0;
 
   const handleBack = React.useCallback(() => {
+    const tab = sourceTab(from);
+    if (tab) {
+      router.replace(tab);
+      return;
+    }
     if (router.canGoBack()) {
       router.back();
       return;
     }
     router.replace('/');
-  }, [router]);
+  }, [from, router]);
 
   const handleOpenMember = React.useCallback(
     (member: MemberResult) => {
@@ -1056,8 +1097,8 @@ export default function SearchScreen() {
 
 
   return (
-    <LinearGradient colors={theme.gradients.background} style={styles.background}>
-      <SafeAreaView style={styles.safeArea}>
+    <LinearGradient colors={isDesktopWeb ? theme.gradients.background : theme.gradients.mobileDashboard} locations={isDesktopWeb ? undefined : [0, 0.1, 0.24, 1]} style={styles.background}>
+      <SafeAreaView style={[styles.safeArea, !isDesktopWeb && { backgroundColor: 'transparent' }]}>
         <>
             <ScreenHeader
               title="Sök"
@@ -1068,9 +1109,9 @@ export default function SearchScreen() {
                   accessibilityRole="button"
                   accessibilityLabel="Tillbaka"
                   onPress={handleBack}
-                  style={styles.headerIconButton}
+                  style={isDesktopWeb ? styles.headerIconButton : undefined}
                 >
-                  <Text style={styles.headerIcon}>‹</Text>
+                  {isDesktopWeb ? <Text style={styles.headerIcon}>‹</Text> : <Feather name="arrow-left" size={18} color={palette.primaryText} />}
                 </HeaderIconButton>
               }
             />
@@ -1080,12 +1121,13 @@ export default function SearchScreen() {
               showsVerticalScrollIndicator={false}
             >
               <SearchBar
-                placeholder="Sök personer, hästar, pass, loggar..."
+                accessibilityLabel="Sök i stallet"
+                placeholder={isDesktopWeb ? 'Sök personer, hästar, pass, loggar...' : 'Sök i stallet'}
                 value={query}
                 onChangeText={setQuery}
                 returnKeyType="search"
                 autoFocus
-                style={styles.searchBar}
+                style={[styles.searchBar, !isDesktopWeb && { borderRadius: 24, minHeight: 48, borderWidth: 0, paddingVertical: 12 }]}
               />
 
               {!hasQuery ? (
@@ -1101,7 +1143,7 @@ export default function SearchScreen() {
                   <Card tone="muted" style={styles.hintCard}>
                     <Text style={styles.hintTitle}>Sök överallt</Text>
                     <Text style={styles.hintText}>
-                      Vi söker i medlemmar, hästar, hagar, stall, gårdar, pass, ridlogg, ridhus, händelser, notiser, inlägg och meddelanden du har behörighet till.
+                      Sök bland annat efter personer, kontakter, hästar, vård, aktiva stallvarningar, pass och meddelanden i dina stall.
                     </Text>
                   </Card>
                 </>
@@ -1268,6 +1310,19 @@ export default function SearchScreen() {
                     </Card>
                   ) : null}
 
+                  {stableResultsByType.map((group) => group.rows.length ? (
+                    <Card key={group.title} tone="muted" style={styles.sectionCard}>
+                      <Text style={styles.sectionTitle}>{group.title}</Text>
+                      <View style={styles.resultList}>
+                        {group.rows.slice(0, MAX_RESULTS).map((row) => (
+                          <ResultRow key={row.id}
+                            icon={<Feather name={group.icon} size={16} color={palette.primary} />}
+                            title={row.title} subtitle={row.subtitle} onPress={row.open} />
+                        ))}
+                      </View>
+                      {group.rows.length > MAX_RESULTS ? <Text style={styles.resultSubtitle}>Visar {MAX_RESULTS} av {group.rows.length}. Förfina sökningen för fler träffar.</Text> : null}
+                    </Card>
+                  ) : null)}
                   {dayEventResults.total ? (
                     <Card tone="muted" style={styles.sectionCard}>
                       <View style={styles.sectionHeader}>
@@ -1472,12 +1527,12 @@ const styles = StyleSheet.create({
   contentDesktop: { paddingHorizontal: 0, maxWidth: 1400, width: '100%', alignSelf: 'center' },
   searchBar: { marginTop: 4 },
   hintCard: { padding: 16, gap: 8 },
-  hintTitle: { fontSize: 16, fontWeight: '700', color: palette.primaryText },
+  hintTitle: { fontSize: 16, fontWeight: '500', color: palette.primaryText },
   hintText: { fontSize: 13, color: palette.secondaryText, lineHeight: 18 },
   sectionCard: { padding: 16, gap: 12 },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  sectionTitle: { fontSize: 16, fontWeight: '700', color: palette.primaryText },
-  sectionAction: { fontSize: 13, fontWeight: '600', color: palette.primary },
+  sectionTitle: { fontSize: 16, fontWeight: '500', color: palette.primaryText },
+  sectionAction: { fontSize: 13, fontWeight: '500', color: palette.primary },
   resultList: { gap: 10 },
   resultRow: {
     flexDirection: 'row',
@@ -1498,7 +1553,7 @@ const styles = StyleSheet.create({
     backgroundColor: palette.surfaceTint,
   },
   resultBody: { flex: 1, gap: 2 },
-  resultTitle: { fontSize: 14, fontWeight: '700', color: palette.primaryText },
+  resultTitle: { fontSize: 14, fontWeight: '500', color: palette.primaryText },
   resultSubtitle: { fontSize: 12, color: palette.secondaryText },
   headerIconButton: {
     width: 36,

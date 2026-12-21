@@ -2,6 +2,7 @@ import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useAppData, type InviteConfirmation, type UserRole } from '@/context/AppDataContext';
 import { useAuth } from '@/context/AuthContext';
+import { mobileDate } from '@/lib/mobileDate';
 import { isQaDemoMode } from '@/lib/qaDemo';
 import { roleLabels } from '@/lib/roleLabels';
 import { demoStableInvites, fetchStableInvites, MAX_STABLE_INVITES, stableInviteStatus, type StableInviteListResult } from '@/lib/stableInvites';
@@ -11,12 +12,13 @@ import { theme } from './theme';
 type InviteScope = { authUserId: string | undefined; viewerId: string; stableId: string; canRead: boolean };
 type ListState = { scope: InviteScope; status: 'loading' | 'ready' | 'error'; result?: StableInviteListResult };
 
-function formatDate(value: string | null) {
-  const date = value ? new Date(value) : null;
-  return date && Number.isFinite(date.getTime()) ? date.toLocaleDateString('sv-SE') : 'Datum saknas';
-}
+export function StableInviteList({ confirmation, mobile = false }: { confirmation: InviteConfirmation | null; mobile?: boolean }) {
+  function formatDate(value: string | null) {
+    const date = value ? new Date(value) : null;
+    if (!date || !Number.isFinite(date.getTime())) return 'Datum saknas';
+    return mobile ? mobileDate(date) : date.toLocaleDateString('sv-SE');
+  }
 
-export function StableInviteList({ confirmation }: { confirmation: InviteConfirmation | null }) {
   const { state } = useAppData();
   const { user, loading: authLoading, pendingAccountDeletionId } = useAuth();
   const stableId = state.currentStableId;
@@ -95,11 +97,11 @@ export function StableInviteList({ confirmation }: { confirmation: InviteConfirm
 
 const styles = StyleSheet.create({
   card: { padding: 18, gap: 12 },
-  title: { fontSize: 18, fontWeight: '700', color: theme.colors.primaryText },
+  title: { fontSize: 18, fontWeight: '500', color: theme.colors.primaryText },
   hint: { fontSize: 14, lineHeight: 20, color: theme.colors.secondaryText },
-  recipient: { fontSize: 14, lineHeight: 20, fontWeight: '600', color: theme.colors.primaryText, flexShrink: 1 },
+  recipient: { fontSize: 14, lineHeight: 20, fontWeight: '500', color: theme.colors.primaryText, flexShrink: 1 },
   row: { paddingVertical: 12, gap: 4, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.colors.border },
   error: { fontSize: 14, lineHeight: 20, color: theme.colors.error },
   button: { minHeight: 44, paddingHorizontal: 12, justifyContent: 'center', alignSelf: 'flex-start' },
-  buttonText: { fontSize: 14, fontWeight: '600', color: theme.colors.primary },
+  buttonText: { fontSize: 14, fontWeight: '500', color: theme.colors.primary },
 });

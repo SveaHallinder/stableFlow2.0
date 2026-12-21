@@ -15,3 +15,16 @@ export function requestTodayHome() {
   }
   return false;
 }
+
+// These destinations share the Idag stack, even when opened from another tab.
+export function sourceTab(from?: string | string[]) {
+  const tab = Array.isArray(from) ? from[0] : from;
+  switch (tab) {
+    case 'stable-horses': return '/stable-horses';
+    case 'calendar': return '/calendar';
+    case 'feed': return '/feed';
+    case 'messages': return '/messages';
+    case 'profile': return '/profile';
+    default: return undefined;
+  }
+}

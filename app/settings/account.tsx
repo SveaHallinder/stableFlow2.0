@@ -13,7 +13,7 @@ import { Feather } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { theme } from '@/components/theme';
 import { ScreenHeader } from '@/components/ScreenHeader';
-import { Card, HeaderIconButton } from '@/components/Primitives';
+import { mobileUI, Card, HeaderIconButton } from '@/components/Primitives';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/components/ToastProvider';
 import { useAppData } from '@/context/AppDataContext';
@@ -517,8 +517,8 @@ export default function AccountSettingsScreen() {
   }, [actions, currentUser, draft.location, draft.name, draft.phone, toast, user?.id]);
 
   return (
-    <LinearGradient colors={theme.gradients.background} style={styles.background}>
-      <SafeAreaView style={styles.safeArea}>
+    <LinearGradient colors={isDesktopWeb ? theme.gradients.background : theme.gradients.mobileDashboard} locations={isDesktopWeb ? undefined : [0, 0.1, 0.24, 1]} style={styles.background}>
+      <SafeAreaView style={[styles.safeArea, !isDesktopWeb && { backgroundColor: 'transparent' }]}>
         <ScreenHeader
           style={[styles.pageHeader, isDesktopWeb && styles.pageHeaderDesktop]}
           title="Konto"
@@ -535,7 +535,7 @@ export default function AccountSettingsScreen() {
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
-          <Card tone="muted" style={styles.card}>
+          <Card tone="muted" style={[styles.card, !isDesktopWeb && mobileUI.panel]}>
             <View style={styles.sectionHeader}>
               <Text style={styles.sectionTitle}>Kontouppgifter</Text>
             </View>
@@ -547,7 +547,7 @@ export default function AccountSettingsScreen() {
                 value={draft.name}
                 editable={!savingProfile}
                 onChangeText={(text) => { dirtyProfileRef.current.add('name'); setDraft((prev) => ({ ...prev, name: text })); }}
-                style={styles.input}
+                style={[styles.input, !isDesktopWeb && { minHeight: 48, fontSize: 16, borderRadius: 15 }]}
               />
             </View>
             <View style={styles.field}>
@@ -562,7 +562,7 @@ export default function AccountSettingsScreen() {
                 value={draft.phone}
                 editable={!savingProfile}
                 onChangeText={(text) => { dirtyProfileRef.current.add('phone'); setDraft((prev) => ({ ...prev, phone: text })); }}
-                style={styles.input}
+                style={[styles.input, !isDesktopWeb && { minHeight: 48, fontSize: 16, borderRadius: 15 }]}
                 keyboardType="phone-pad"
               />
             </View>
@@ -574,24 +574,24 @@ export default function AccountSettingsScreen() {
                 value={draft.location}
                 editable={!savingProfile}
                 onChangeText={(text) => { dirtyProfileRef.current.add('location'); setDraft((prev) => ({ ...prev, location: text })); }}
-                style={styles.input}
+                style={[styles.input, !isDesktopWeb && { minHeight: 48, fontSize: 16, borderRadius: 15 }]}
               />
             </View>
             {profileError ? <Text accessibilityRole="alert" style={{ color: palette.error }}>{profileError}</Text> : null}
             <TouchableOpacity
-              style={[styles.saveButton, !canSave && styles.saveButtonDisabled]}
+              style={[styles.saveButton, !isDesktopWeb && mobileUI.primary, !canSave && styles.saveButtonDisabled]}
               onPress={handleSave}
               activeOpacity={0.85}
               disabled={!canSave}
             >
-              <Text style={[styles.saveButtonText, !canSave && styles.saveButtonTextDisabled]}>
+              <Text style={[styles.saveButtonText, !isDesktopWeb && mobileUI.primaryLabel, !canSave && styles.saveButtonTextDisabled]}>
                 {savingProfile ? 'Sparar profil…' : 'Spara ändringar'}
               </Text>
             </TouchableOpacity>
             <Text style={styles.sectionHint}>E-post och lösenord ändras under Säkerhet nedan.</Text>
           </Card>
 
-          <Card tone="muted" style={styles.card}>
+          <Card tone="muted" style={[styles.card, !isDesktopWeb && mobileUI.panel]}>
             <View style={styles.sectionHeader}>
               <Text style={styles.sectionTitle}>Säkerhet</Text>
             </View>
@@ -602,7 +602,7 @@ export default function AccountSettingsScreen() {
                 placeholderTextColor={palette.mutedText}
                 value={security.newPassword}
                 onChangeText={(text) => setSecurity((prev) => ({ ...prev, newPassword: text }))}
-                style={styles.input}
+                style={[styles.input, !isDesktopWeb && { minHeight: 48, fontSize: 16, borderRadius: 15 }]}
                 secureTextEntry
               />
             </View>
@@ -613,13 +613,13 @@ export default function AccountSettingsScreen() {
                 placeholderTextColor={palette.mutedText}
                 value={security.confirmPassword}
                 onChangeText={(text) => setSecurity((prev) => ({ ...prev, confirmPassword: text }))}
-                style={styles.input}
+                style={[styles.input, !isDesktopWeb && { minHeight: 48, fontSize: 16, borderRadius: 15 }]}
                 secureTextEntry
               />
             </View>
             <TouchableOpacity
               style={[
-                styles.saveButton,
+                styles.saveButton, !isDesktopWeb && mobileUI.primary,
                 (savingPassword || !security.newPassword || !security.confirmPassword) &&
                   styles.saveButtonDisabled,
               ]}
@@ -631,7 +631,7 @@ export default function AccountSettingsScreen() {
             >
               <Text
                 style={[
-                  styles.saveButtonText,
+                  styles.saveButtonText, !isDesktopWeb && mobileUI.primaryLabel,
                   (savingPassword || !security.newPassword || !security.confirmPassword) &&
                     styles.saveButtonTextDisabled,
                 ]}
@@ -647,13 +647,13 @@ export default function AccountSettingsScreen() {
                 placeholderTextColor={palette.mutedText}
                 value={security.newEmail}
                 onChangeText={(text) => setSecurity((prev) => ({ ...prev, newEmail: text }))}
-                style={styles.input}
+                style={[styles.input, !isDesktopWeb && { minHeight: 48, fontSize: 16, borderRadius: 15 }]}
                 autoCapitalize="none"
                 keyboardType="email-address"
               />
             </View>
             <TouchableOpacity
-              style={[styles.saveButton, (savingEmail || !security.newEmail) && styles.saveButtonDisabled]}
+              style={[styles.saveButton, !isDesktopWeb && mobileUI.primary, (savingEmail || !security.newEmail) && styles.saveButtonDisabled]}
               onPress={handleChangeEmail}
               activeOpacity={0.85}
               disabled={savingEmail || !security.newEmail}
@@ -662,7 +662,7 @@ export default function AccountSettingsScreen() {
             >
               <Text
                 style={[
-                  styles.saveButtonText,
+                  styles.saveButtonText, !isDesktopWeb && mobileUI.primaryLabel,
                   (savingEmail || !security.newEmail) && styles.saveButtonTextDisabled,
                 ]}
               >
@@ -674,7 +674,7 @@ export default function AccountSettingsScreen() {
             </Text>
           </Card>
 
-          <Card tone="muted" style={styles.card}>
+          <Card tone="muted" style={[styles.card, !isDesktopWeb && mobileUI.panel]}>
             <View style={styles.sectionHeader}>
               <Text style={styles.sectionTitle}>Session</Text>
             </View>
@@ -694,7 +694,7 @@ export default function AccountSettingsScreen() {
             <Text style={styles.sectionHint}>Du kommer tillbaka till inloggningen.</Text>
           </Card>
 
-          <Card tone="muted" style={styles.card}>
+          <Card tone="muted" style={[styles.card, !isDesktopWeb && mobileUI.panel]}>
             <View style={styles.sectionHeader}>
               <Text style={styles.sectionTitle}>Radera konto</Text>
             </View>
@@ -838,7 +838,7 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontSize: 16,
-    fontWeight: '600',
+    fontWeight: '500',
     color: palette.primaryText,
   },
   sectionHint: {
@@ -854,7 +854,7 @@ const styles = StyleSheet.create({
   },
   infoValue: {
     fontSize: 14,
-    fontWeight: '600',
+    fontWeight: '500',
     color: palette.primaryText,
   },
   input: {
@@ -878,7 +878,7 @@ const styles = StyleSheet.create({
   },
   saveButtonText: {
     fontSize: 14,
-    fontWeight: '700',
+    fontWeight: '500',
     color: palette.inverseText,
   },
   saveButtonTextDisabled: {
@@ -897,7 +897,7 @@ const styles = StyleSheet.create({
   },
   logoutText: {
     fontSize: 14,
-    fontWeight: '700',
+    fontWeight: '500',
     color: palette.error,
   },
   logoutTextDisabled: {
@@ -911,7 +911,7 @@ const styles = StyleSheet.create({
   },
   dangerText: {
     fontSize: 14,
-    fontWeight: '700',
+    fontWeight: '500',
     color: palette.inverseText,
   },
 });

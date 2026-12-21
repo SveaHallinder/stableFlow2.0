@@ -1,5 +1,6 @@
+import { MotionModal as Modal } from '@/components/Motion';
 import React from 'react';
-import { Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import type { Assignment } from '@/context/AppDataContext';
 import { DateTimeField } from '@/components/DateTimeField';
 import { theme } from '@/components/theme';
@@ -105,14 +106,14 @@ const styles = StyleSheet.create({
   overlay: { flex: 1, justifyContent: 'center', padding: 16, backgroundColor: 'rgba(0,0,0,0.4)' },
   sheet: { backgroundColor: theme.colors.background, borderRadius: 18, maxHeight: '90%', width: '100%', maxWidth: 560, alignSelf: 'center' },
   content: { padding: 20, gap: 12 },
-  eyebrow: { fontFamily: theme.fonts.semibold, fontSize: 11, letterSpacing: 1.3, color: theme.colors.secondaryText },
-  title: { fontFamily: theme.fonts.semibold, fontSize: 24, fontWeight: '700', color: theme.colors.primaryText },
-  heading: { fontFamily: theme.fonts.medium, fontSize: 15, fontWeight: '600', color: theme.colors.primaryText },
+  eyebrow: { fontFamily: theme.fonts.medium, fontSize: 11, letterSpacing: 1.3, color: theme.colors.secondaryText },
+  title: { fontFamily: theme.fonts.medium, fontSize: 24, fontWeight: '500', color: theme.colors.primaryText },
+  heading: { fontFamily: theme.fonts.medium, fontSize: 15, fontWeight: '500', color: theme.colors.primaryText },
   hint: { fontFamily: theme.fonts.regular, fontSize: 14, lineHeight: 21, color: theme.colors.secondaryText },
   input: { minHeight: 48, fontFamily: theme.fonts.regular, fontSize: 16, borderWidth: 1, borderColor: theme.colors.border, borderRadius: 10, padding: 12, color: theme.colors.primaryText },
   option: { minHeight: 44, justifyContent: 'center', borderWidth: 1, borderColor: theme.colors.border, borderRadius: 10, padding: 12 },
   selected: { borderColor: theme.colors.primaryText, backgroundColor: theme.colors.surfaceMuted },
   error: { color: theme.colors.error, fontSize: 14, lineHeight: 21 },
   button: { backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.border, borderRadius: 10, padding: 14, alignItems: 'center' },
-  buttonText: { fontFamily: theme.fonts.semibold, color: theme.colors.primaryText, fontWeight: '600' },
+  buttonText: { fontFamily: theme.fonts.medium, color: theme.colors.primaryText, fontWeight: '500' },
 });

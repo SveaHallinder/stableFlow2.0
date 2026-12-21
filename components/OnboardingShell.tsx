@@ -1,13 +1,15 @@
+import { MotionButton } from '@/components/Motion';
 import React from 'react';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
+import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { theme } from '@/components/theme';
 import { radius } from '@/design/tokens';
 import { useAppData } from '@/context/AppDataContext';
-import { HeaderIconButton } from '@/components/Primitives';
+import { mobileUI, HeaderIconButton } from '@/components/Primitives';
 import { ONBOARDING_FINISH_ROUTE, OWNER_ONBOARDING_STEPS } from '@/lib/onboarding-flow';
 
 type OnboardingShellProps = {
@@ -16,6 +18,7 @@ type OnboardingShellProps = {
   step: number;
   total: number;
   children: React.ReactNode;
+  headerBack?: () => void;
   onBack?: () => void;
   onNext?: () => void;
   onSkip?: () => void;
@@ -35,6 +38,7 @@ export function OnboardingShell({
   step,
   total,
   children,
+  headerBack,
   onBack,
   onNext,
   onSkip,
@@ -47,10 +51,11 @@ export function OnboardingShell({
 }: OnboardingShellProps) {
   const router = useRouter();
   const { actions } = useAppData();
-  const progress = total > 0 ? (step / total) * 100 : 0;
+  const progress = Math.min(1, Math.max(1, step) / Math.max(1, total)) * 100;
   const showExit = Boolean(onExit || allowExit);
   const showFooter = Boolean(onNext || onBack || onSkip);
   const exitAriaLabel = exitLabel === 'Gör senare' ? 'Stäng onboarding' : exitLabel;
+  const mobile = !useIsDesktopWeb();
   const exitRoute = ONBOARDING_FINISH_ROUTE;
 
   const handleExit = React.useCallback(() => {
@@ -72,7 +77,12 @@ export function OnboardingShell({
     <View style={styles.background}>
       <SafeAreaView style={styles.safeArea}>
         <ScreenHeader
-          title="Onboarding"
+          title={headerBack ? title : mobile ? 'Kom igång' : 'Onboarding'}
+          left={headerBack ? (
+            <HeaderIconButton accessibilityLabel="Tillbaka" onPress={headerBack} disabled={disableNext}>
+              <Feather name="arrow-left" size={20} color={palette.primaryText} />
+            </HeaderIconButton>
+          ) : undefined}
           showLogo={false}
           showSearch={false}
           right={
@@ -93,13 +103,13 @@ export function OnboardingShell({
             <View style={styles.main}>
               <View style={styles.header}>
                 {showProgress ? (
-                  <Text style={styles.stepLabel}>Steg {step} av {total}{total === 4 ? ` · ${OWNER_ONBOARDING_STEPS[step - 1]}` : ''}</Text>
+                  <Text style={[styles.stepLabel, mobile && styles.mobileStep]}>Steg {step} av {total}{total === 4 ? ` · ${OWNER_ONBOARDING_STEPS[step - 1]}` : ''}</Text>
                 ) : null}
-                <Text style={styles.title}>{title}</Text>
+                {!headerBack ? <Text style={[styles.title, mobile && styles.mobileTitle]}>{title}</Text> : null}
                 {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
                 {showProgress ? (
-                  <View style={styles.progressTrack}>
-                    <View style={[styles.progressFill, { width: `${progress}%` }]} />
+                  <View accessibilityRole="progressbar" accessibilityLabel="Onboarding" accessibilityValue={{ min: 0, max: total, now: step }} style={[styles.progressTrack, mobile && styles.mobileTrack]}>
+                    <View style={[styles.progressFill, mobile && { backgroundColor: palette.primary }, { width: `${progress}%` }]} />
                   </View>
                 ) : null}
               </View>
@@ -121,17 +131,17 @@ export function OnboardingShell({
                     ) : null}
                   </View>
                   {onNext ? (
-                    <TouchableOpacity
+                    <MotionButton
                       accessibilityRole="button"
                       accessibilityLabel={nextLabel}
                       accessibilityState={{ disabled: Boolean(disableNext) }}
-                      style={[styles.primaryButton, disableNext && styles.primaryButtonDisabled]}
+                      style={[styles.primaryButton, mobile && mobileUI.primary, disableNext && styles.primaryButtonDisabled]}
                       onPress={onNext}
                       activeOpacity={0.9}
                       disabled={disableNext}
                     >
-                      <Text style={styles.primaryLabel}>{nextLabel}</Text>
-                    </TouchableOpacity>
+                      <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.primaryLabel, mobile && mobileUI.primaryLabel]}>{nextLabel}</Text>
+                    </MotionButton>
                   ) : null}
                 </View>
               ) : null}
@@ -157,17 +167,20 @@ export function OnboardingShell({
 }
 
 const styles = StyleSheet.create({
+  mobileTitle: { fontSize: 23, letterSpacing: -0.5, lineHeight: 30 },
+  mobileStep: { textTransform: 'none', color: palette.primary },
+  mobileTrack: { height: 4, backgroundColor: '#EAF1F8' },
   background: { flex: 1, backgroundColor: palette.background },
   safeArea: { flex: 1, backgroundColor: palette.background },
-  content: { paddingHorizontal: 24, paddingTop: 12, paddingBottom: 32, flexGrow: 1, width: '100%', maxWidth: 680, alignSelf: 'center' },
-  stack: { flexGrow: 1, justifyContent: 'space-between', gap: 20 },
-  main: { gap: 20 },
+  content: { paddingHorizontal: 24, paddingTop: 16, paddingBottom: 32, flexGrow: 1, width: '100%', maxWidth: 680, alignSelf: 'center' },
+  stack: { flexGrow: 1, justifyContent: 'space-between', gap: 24 },
+  main: { gap: 24 },
   header: { gap: 8 },
   stepLabel: { fontSize: 12, color: palette.secondaryText, textTransform: 'uppercase', letterSpacing: 0.4 },
-  title: { fontSize: 30, fontFamily: 'Inter-SemiBold', color: palette.primaryText, letterSpacing: -0.8, lineHeight: 36 },
+  title: { fontSize: 30, fontFamily: 'Inter-Medium', color: palette.primaryText, letterSpacing: -0.8, lineHeight: 36 },
   subtitle: { fontSize: 15, color: palette.secondaryText, lineHeight: 20 },
   progressTrack: {
-    height: 3,
+    height: 8,
     borderRadius: radius.full,
     backgroundColor: palette.surfaceMuted,
     overflow: 'hidden',
@@ -178,64 +191,64 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
   },
   body: { gap: 16 },
-  footer: { gap: 12, marginTop: 8 },
-  footerRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  footer: { gap: 16, marginTop: 8 },
+  footerRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   exitIconButton: {
-    width: 44,
-    height: 44,
+    width: 48,
+    height: 48,
     borderRadius: radius.full,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: palette.surface,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 0,
     borderColor: palette.border,
   },
   exitFooter: {
     alignItems: 'center',
-    paddingTop: 12,
-    paddingBottom: 4,
+    paddingTop: 16,
+    paddingBottom: 8,
   },
-  exitButton: {
+  exitButton: { minHeight: 48,
     width: '100%',
-    paddingVertical: 12,
+    paddingVertical: 16,
     borderRadius: radius.full,
     alignItems: 'center',
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 0,
     borderColor: palette.border,
     backgroundColor: palette.surface,
   },
   exitButtonLabel: {
     color: palette.primaryText,
-    fontWeight: '600',
+    fontWeight: '500',
     fontSize: 14,
   },
   primaryButton: {
     backgroundColor: palette.surface,
     borderWidth: 1,
     borderColor: palette.border,
-    minHeight: 50,
+    minHeight: 56,
     justifyContent: 'center',
-    paddingVertical: 12,
-    borderRadius: radius.full,
+    paddingVertical: 16,
+    borderRadius: radius.sm,
     alignItems: 'center',
   },
   primaryButtonDisabled: {
     opacity: 0.5,
   },
-  primaryLabel: { color: palette.primaryText, fontWeight: '600', fontSize: 15 },
+  primaryLabel: { color: palette.primaryText, fontWeight: '500', fontSize: 16},
   secondaryButton: {
-    minHeight: 44, justifyContent: 'center',
-    paddingVertical: 10,
+    minHeight: 48, justifyContent: 'center',
+    paddingVertical: 8,
     paddingHorizontal: 16,
     borderRadius: radius.full,
     backgroundColor: palette.surfaceMuted,
   },
-  secondaryLabel: { color: palette.primaryText, fontWeight: '600' },
+  secondaryLabel: { color: palette.primaryText, fontWeight: '500' },
   ghostButton: {
-    minHeight: 44, justifyContent: 'center',
-    paddingVertical: 10,
-    paddingHorizontal: 12,
+    minHeight: 48, justifyContent: 'center',
+    paddingVertical: 8,
+    paddingHorizontal: 16,
     borderRadius: radius.full,
   },
-  ghostLabel: { color: palette.secondaryText, fontWeight: '600' },
+  ghostLabel: { color: palette.secondaryText, fontWeight: '500' },
 });

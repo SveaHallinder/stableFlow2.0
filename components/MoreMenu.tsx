@@ -1,6 +1,6 @@
+import { MotionModal as Modal } from '@/components/Motion';
 import React from 'react';
 import {
-  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -10,7 +10,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter, type Href } from 'expo-router';
+import { usePathname, useRouter, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppIcon } from '@/components/AppIcon';
 import { Avatar } from '@/components/Avatar';
@@ -30,7 +30,7 @@ type MoreItem = {
 };
 
 const stableItems: MoreItem[] = [
-  { title: 'Medlemmar', description: 'Hitta personer, kontaktuppgifter och privat chatt', route: '/members', icon: 'people-outline' },
+  { title: 'Medlemmar', description: 'Kontaktuppgifter och privat chatt', route: '/members', icon: 'people-outline' },
   { title: 'Hagar', description: 'Se vilka hästar som går tillsammans', route: '/paddocks', icon: 'map-outline' },
   { title: 'Kontakter', description: 'Veterinär, hovslagare och andra kontakter', route: '/contacts', icon: 'call-outline' },
 ];
@@ -79,6 +79,7 @@ export function useMoreMenuOptional() {
 
 function MoreSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const router = useRouter();
+  const pathname = usePathname();
   const insets = useSafeAreaInsets();
   const feedback = useFeedbackOptional();
   const { state, derived } = useAppData();
@@ -88,9 +89,13 @@ function MoreSheet({ visible, onClose }: { visible: boolean; onClose: () => void
   const navigate = React.useCallback((route: Href) => {
     onClose();
     requestAnimationFrame(() => {
-      router.push(route);
+      if (pathname !== '/' && (route === '/members' || route === '/contacts' || route === '/paddocks')) {
+        router.push({ pathname: route, params: { from: pathname.slice(1) } });
+      } else {
+        router.push(route);
+      }
     });
-  }, [onClose, router]);
+  }, [onClose, pathname, router]);
 
   const openFeedback = React.useCallback(() => {
     onClose();
@@ -138,7 +143,6 @@ function MoreSheet({ visible, onClose }: { visible: boolean; onClose: () => void
           <View style={styles.handle} />
           <View style={styles.header}>
             <Text accessibilityRole="header" style={styles.title}>Mer</Text>
-            <Text style={styles.subtitle}>Sekundära sidor och konto</Text>
           </View>
           <ScrollView
             style={styles.scroll}
@@ -199,9 +203,9 @@ const styles = StyleSheet.create({
     backgroundColor: palette.surface,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 0,
     borderColor: palette.border,
-    paddingTop: 10,
+    paddingTop: 8,
     ...Platform.select({
       ios: {
         shadowColor: '#0F172A',
@@ -219,45 +223,44 @@ const styles = StyleSheet.create({
     height: 4,
     borderRadius: 999,
     backgroundColor: palette.border,
-    marginBottom: 10,
+    marginBottom: 8,
   },
-  header: { paddingHorizontal: 20, paddingBottom: 12, gap: 4 },
-  title: { fontFamily: theme.fonts.semibold, fontSize: 22, lineHeight: 28, letterSpacing: -0.4, color: palette.primaryText },
-  subtitle: { fontFamily: theme.fonts.regular, fontSize: 13, lineHeight: 19, color: palette.secondaryText },
+  header: { paddingHorizontal: 24, paddingBottom: 16, gap: 8 },
+  title: { fontFamily: theme.fonts.medium, fontSize: 22, lineHeight: 28, letterSpacing: -0.4, color: palette.primaryText },
   scroll: { flexGrow: 0 },
-  content: { paddingHorizontal: 20, paddingBottom: 12, gap: 22 },
+  content: { paddingHorizontal: 24, paddingBottom: 16, gap: 24 },
   profile: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 16,
     minHeight: 72,
-    padding: 14,
-    borderWidth: 1,
+    padding: 16,
+    borderWidth: 0,
     borderColor: palette.border,
-    borderRadius: 18,
+    borderRadius: 16,
     backgroundColor: palette.surfaceTint,
   },
   avatar: { width: 40, height: 40, borderRadius: 20 },
-  section: { gap: 10 },
-  sectionTitle: { fontFamily: theme.fonts.semibold, fontSize: 15, lineHeight: 22, color: palette.primaryText },
+  section: { gap: 8 },
+  sectionTitle: { fontFamily: theme.fonts.medium, fontSize: 15, lineHeight: 22, color: palette.primaryText },
   list: {
-    borderWidth: 1,
+    borderWidth: 0,
     borderColor: palette.border,
     borderRadius: 18,
-    paddingHorizontal: 14,
+    paddingHorizontal: 0,
     backgroundColor: palette.surface,
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 16,
     minHeight: 68,
-    paddingVertical: 13,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingVertical: 16,
+    borderBottomWidth: 0,
     borderBottomColor: palette.border,
   },
   icon: { width: 28, alignItems: 'center' },
   rowText: { flex: 1, minWidth: 0, gap: 3 },
-  rowTitle: { fontFamily: theme.fonts.semibold, fontSize: 15, lineHeight: 21, color: palette.primaryText },
+  rowTitle: { fontFamily: theme.fonts.medium, fontSize: 15, lineHeight: 21, color: palette.primaryText },
   description: { fontFamily: theme.fonts.regular, fontSize: 12, lineHeight: 17, color: palette.secondaryText },
 });

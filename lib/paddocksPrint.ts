@@ -116,7 +116,7 @@ export function createPaddocksPrintHtml(paddocks: readonly Paddock[], horses: re
         h1 {
           margin: 0;
           font-size: 22px;
-          font-weight: 700;
+          font-weight: 500;
         }
 
         .generated {
@@ -148,7 +148,7 @@ export function createPaddocksPrintHtml(paddocks: readonly Paddock[], horses: re
         .paddockTitle {
           margin: 0;
           font-size: 16px;
-          font-weight: 700;
+          font-weight: 500;
         }
 
         .paddockMeta {

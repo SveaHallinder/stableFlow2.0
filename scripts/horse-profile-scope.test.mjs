@@ -59,7 +59,7 @@ function screenHarness(horseStableCanEdit, hasHorseStableAccess = true) {
     if (name === '@/lib/horseAccess') return { getResponsibleUsersForHorse: () => [] };
     if (name === '@/lib/paddockLinks') return { getHorsePaddocks: () => [], hasUnconfirmedPaddockLinks: () => false };
     if (name === '@/lib/horseAge') return { getHorseAge: () => 7 };
-    if (name === '@/lib/schedule') return { toISODate: () => '2026-10-30' };
+    if (name === '@/lib/seasonSchedule') return { stockholmScheduleNow: () => '2026-10-30' };
     return new Proxy({}, { get: (_, key) => key });
   };
   const module = { exports: {} };

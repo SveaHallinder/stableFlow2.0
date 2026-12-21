@@ -84,10 +84,11 @@ test('Idag and Mina pass agree on the current stable', async ({ page }, testInfo
   await page.goto('/?qaDemo=1');
   await expect(page.getByRole('heading', { name: 'Dagen i stallet', exact: true })).toBeVisible();
   await loadFixture(page, 'other-stable');
-  const nextPass = page.getByRole('heading', { name: 'Mitt närmaste pass', exact: true }).locator('../..');
+  const mobile = page.viewportSize().width < 1024;
+  const nextPass = page.getByRole('heading', { name: mobile ? 'Dagen i stallet' : 'Mitt närmaste pass', exact: true }).locator('../..');
   const next = nextPass.getByText('Lunch i valt stall', { exact: true });
   await expect(next).toBeVisible();
-  await expect(nextPass.getByText('Idag · 12:00', { exact: true })).toBeVisible();
+  await expect(nextPass.getByText(mobile ? '12:00 · Ditt pass' : 'Idag · 12:00', { exact: true })).toBeVisible();
   await expect(page.getByText('Morgon i annat stall', { exact: true })).toHaveCount(0);
   await next.scrollIntoViewIfNeeded();
   await page.screenshot({ path: testInfo.outputPath('today-current-stable.png') });
@@ -95,6 +96,17 @@ test('Idag and Mina pass agree on the current stable', async ({ page }, testInfo
   await expect(page.getByText('Lunch i valt stall', { exact: true }).filter({ visible: true })
     .and(page.locator(':not([aria-hidden="true"] *)'))).toBeVisible();
   await expect(page.getByText('Morgon i annat stall', { exact: true })).toHaveCount(0);
+});
+
+test('Idag and Schema both find openings beyond seven staffed days', async ({ page }) => {
+  await page.goto('/?qaDemo=1');
+  await expect(page.getByRole('heading', { name: 'Dagen i stallet', exact: true })).toBeVisible();
+  await loadFixture(page, 'open');
+  const shortcut = page.getByRole('button', { name: 'Lediga pass', exact: true });
+  await expect(shortcut).toContainText('7 lediga pass');
+  await expect(shortcut).toContainText('Nästa: 13 okt');
+  await shortcut.click();
+  await expect(page.getByText('QA matchande pass dag 8', { exact: true })).toBeVisible();
 });
 
 for (const view of ['mine', 'open']) {
@@ -115,6 +127,7 @@ for (const view of ['mine', 'open']) {
 
 test('guest has no claim, complete, release or manage buttons', async ({ page }, testInfo) => {
   await page.goto('/calendar?qaDemo=1');
+  if (page.viewportSize().width < 1024) await page.getByRole('button', { name: 'Planera', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Redigera återkommande pass', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Ta Lunchfodring', exact: true })).toBeVisible();
   await loadFixture(page, 'guest');

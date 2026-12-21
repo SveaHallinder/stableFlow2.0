@@ -1,7 +1,9 @@
+import { mobileDate } from '@/lib/mobileDate';
+import { MotionModal as Modal } from '@/components/Motion';
+import { sourceTab } from '@/lib/todayNavigation';
 import React from 'react';
 import {
   KeyboardAvoidingView,
-  Modal,
   Platform,
   ScrollView,
   StyleSheet,
@@ -158,8 +160,9 @@ export default function PaddocksScreen() {
     if (diffDays === 0) return 'Idag';
     if (diffDays === -1) return 'Igår';
     if (diffDays === 1) return 'Imorgon';
+    if (!isDesktopWeb) return target.toLocaleDateString('sv-SE', { weekday: 'long' });
     return target.toLocaleDateString('sv-SE', { weekday: 'short', day: 'numeric', month: 'short' });
-  }, [statusDate]);
+  }, [statusDate, isDesktopWeb]);
   const paddocks = React.useMemo(
     () => state.paddocks.filter((paddock) => paddock.stableId === state.currentStableId),
     [state.paddocks, state.currentStableId],
@@ -331,7 +334,7 @@ export default function PaddocksScreen() {
     try {
       const confirmed = await confirmAction({
         title: 'Ta bort hage?', message: 'Detta går inte att ångra.',
-        confirmLabel: 'Ta bort', destructive: true,
+        confirmLabel: 'Ta bort hage', destructive: true,
       });
       if (!confirmed) return;
       setPaddockPending('delete');
@@ -495,8 +498,13 @@ export default function PaddocksScreen() {
     // workflow should return to the horse list, not revive the profile screen.
     // Opening Hagar from the Hästar tab also sets from=stable-horses because the
     // nested stack often only has Idag index underneath after leaving a profile.
-    if (from === 'stable-horses' || previous?.name?.startsWith('horses/')) {
+    if (previous?.name?.startsWith('horses/')) {
       router.replace('/stable-horses');
+      return;
+    }
+    const tab = sourceTab(from);
+    if (tab) {
+      router.replace(tab);
       return;
     }
     if (router.canGoBack()) {
@@ -507,8 +515,8 @@ export default function PaddocksScreen() {
   }, [from, navigation, router]);
 
   return (
-    <LinearGradient colors={theme.gradients.background} style={styles.background}>
-      <SafeAreaView style={styles.safeArea}>
+    <LinearGradient colors={isDesktopWeb ? theme.gradients.background : theme.gradients.mobileDashboard} locations={isDesktopWeb ? undefined : [0, 0.1, 0.24, 1]} style={styles.background}>
+      <SafeAreaView style={[styles.safeArea, !isDesktopWeb && { backgroundColor: 'transparent' }]}>
         <>
             <ScreenHeader
               title="Hagar"
@@ -518,9 +526,9 @@ export default function PaddocksScreen() {
                   accessibilityRole="button"
                   accessibilityLabel="Tillbaka"
                   onPress={handleBack}
-                  style={styles.headerIconButton}
+                  style={isDesktopWeb ? styles.headerIconButton : undefined}
                 >
-                  <Text style={styles.headerIcon}>‹</Text>
+                  {isDesktopWeb ? <Text style={styles.headerIcon}>‹</Text> : <Feather name="arrow-left" size={18} color={palette.primaryText} />}
                 </HeaderIconButton>
               }
               right={
@@ -528,14 +536,14 @@ export default function PaddocksScreen() {
                   accessibilityRole="button"
                   accessibilityLabel="Skriv ut haglista"
                   onPress={handlePrint}
-                  style={styles.headerIconButton}
+                  style={isDesktopWeb ? styles.headerIconButton : undefined}
                 >
                   <Feather name="printer" size={18} color={palette.icon} />
                 </HeaderIconButton>
               }
               showLogo={false}
               showSearch={false}
-              subtitle="Hästar i hagar"
+              subtitle={isDesktopWeb ? 'Hästar i hagar' : undefined}
             />
             {!isDesktopWeb ? <StableSwitcher /> : null}
 
@@ -550,49 +558,53 @@ export default function PaddocksScreen() {
               <DataSyncStatus />
               <View style={[styles.desktopLayout, isDesktopWeb && styles.desktopLayoutDesktop]}>
                 <View style={[styles.desktopPanel, isDesktopWeb && styles.desktopPanelDesktop, stickyPanelStyle]}>
-                  <Card tone="muted" style={styles.infoCard}>
+                  {(isDesktopWeb || !paddocks.length) && <Card tone="muted" style={styles.infoCard}>
                     <Text style={styles.infoTitle}>Översikt</Text>
                     <Text style={styles.infoText}>
                       Lägg in vilka hästar som går i vilka hagar och koppla en bild (t.ex. hagkarta eller
                       skylt) så kan du skriva ut en tydlig lista.
                     </Text>
-                  </Card>
+                  </Card>}
 
                   {!state.paddockLinksReady ? (
                     <Text style={styles.infoText}>Hästkopplingarna är inte aktiverade ännu. Hagar kan inte skapas, ändras eller tas bort.</Text>
                   ) : null}
 
                   {canManagePaddocks && state.paddockLinksReady ? (
-                    <TouchableOpacity style={styles.addButton} onPress={openCreate} activeOpacity={0.9}>
+                    <TouchableOpacity style={[styles.addButton, !isDesktopWeb && styles.addPaddock]} accessibilityRole="button" accessibilityLabel="Lägg till hage" onPress={openCreate} activeOpacity={0.9}>
                       <Feather name="plus" size={16} color={palette.inverseText} />
                       <Text style={styles.addButtonLabel}>Lägg till hage</Text>
                     </TouchableOpacity>
                   ) : null}
                 </View>
 
-                <View style={[styles.desktopList, isDesktopWeb && styles.desktopListDesktop]}>
-                  <Card tone="muted" style={[styles.statusCard, isDesktopWeb && styles.statusCardDesktop]}>
-                    <View style={styles.statusHeaderRow}>
+                <View style={[styles.desktopList, isDesktopWeb ? styles.desktopListDesktop : styles.mobileList]}>
+                  <Card padded={isDesktopWeb} tone="muted" style={[styles.statusCard, isDesktopWeb ? styles.statusCardDesktop : styles.dailyStatus]}>
+                    <View style={[styles.statusHeaderRow, !isDesktopWeb && styles.statusHeaderMobile]}>
                       <View>
                         <Text style={styles.statusTitle}>Hästar per dag</Text>
                         <Text style={styles.statusSubtitle}>
                           {isLoose ? 'Lösdrift · kollad + vatten/hö' : 'Boxhästar · inne/ute dag & natt'}
                         </Text>
                       </View>
-                      <View style={styles.statusDateControl}>
+                      <View style={[styles.statusDateControl, !isDesktopWeb && styles.mobileDate]}>
                         <TouchableOpacity
                           style={styles.statusDateButton}
+                          accessibilityRole="button"
+                          accessibilityLabel="Föregående dag"
                           onPress={() => shiftStatusDate(-1)}
                           activeOpacity={0.85}
                         >
                           <Feather name="chevron-left" size={16} color={palette.secondaryText} />
                         </TouchableOpacity>
                         <View>
-                          <Text style={styles.statusDateLabel}>{statusLabel}</Text>
-                          <Text style={styles.statusDateMeta}>{statusIso}</Text>
+                          <Text style={[styles.statusDateLabel, !isDesktopWeb && { fontSize: 14 }]}>{statusLabel}</Text>
+                          <Text style={[styles.statusDateMeta, !isDesktopWeb && { fontSize: 13 }]}>{isDesktopWeb ? statusIso : mobileDate(statusIso)}</Text>
                         </View>
                         <TouchableOpacity
                           style={styles.statusDateButton}
+                          accessibilityRole="button"
+                          accessibilityLabel="Nästa dag"
                           onPress={() => shiftStatusDate(1)}
                           activeOpacity={0.85}
                         >
@@ -615,16 +627,17 @@ export default function PaddocksScreen() {
                             const isSaving = savingStatusIds.has(horse.id);
                             const statusHorseLabel = formatStatusHorseLabel(horse, activeHorses, state.users);
                             return (
-                              <View key={horse.id} style={styles.statusHorseRow}>
-                                <View>
-                                  <Text style={styles.statusHorseName}>{statusHorseLabel}</Text>
+                              <View key={horse.id} style={[styles.statusHorseRow, !isDesktopWeb && styles.mobileHorse]}>
+                                <View style={!isDesktopWeb && styles.horseHeading}>
+                                  {!isDesktopWeb && horse.image && <PrivateImage compact source={horse.image} resizeMode="cover" style={styles.horsePhoto} accessibilityLabel={`Foto av ${horse.name}`} />}
+                                  <Text style={[styles.statusHorseName, !isDesktopWeb && { flexShrink: 1 }]}>{statusHorseLabel}</Text>
                                   {isSaving ? <Text accessibilityLiveRegion="polite">Sparar status…</Text> : null}
                                   {statusErrors[horse.id] ? (
                                     <Text style={{ color: palette.error }}>{statusErrors[horse.id]}</Text>
                                   ) : null}
                                 </View>
                                 {isLoose ? (
-                                  <View style={styles.statusToggleGroup}>
+                                  <View style={isDesktopWeb ? styles.statusToggleGroup : styles.mobileGroup}>
                                     {([
                                       { id: 'checked', label: 'Kollad' },
                                       { id: 'water', label: 'Vatten' },
@@ -635,8 +648,8 @@ export default function PaddocksScreen() {
                                         <TouchableOpacity
                                           key={option.id}
                                           style={[
-                                            styles.statusChip,
-                                            active && styles.statusChipActive,
+                                            styles.statusChip, !isDesktopWeb && styles.mobileOption,
+                                            active && (isDesktopWeb ? styles.statusChipActive : styles.selectedOption),
                                             !canUpdateHorseStatus && styles.statusChipDisabled,
                                           ]}
                                           onPress={() =>
@@ -649,7 +662,7 @@ export default function PaddocksScreen() {
                                           accessibilityState={{ checked: Boolean(active), disabled: !canUpdateHorseStatus || isSaving }}
                                           aria-checked={Boolean(active)}
                                         >
-                                          <Text style={[styles.statusChipText, active && styles.statusChipTextActive]}>
+                                          <Text style={[styles.statusChipText, !isDesktopWeb && styles.optionText, active && styles.statusChipTextActive]}>
                                             {option.label}
                                           </Text>
                                         </TouchableOpacity>
@@ -657,9 +670,9 @@ export default function PaddocksScreen() {
                                     })}
                                   </View>
                                 ) : (
-                                  <View style={styles.statusToggleGroup}>
+                                  <View style={isDesktopWeb ? styles.statusToggleGroup : styles.mobileGroup}>
                                     <View style={styles.statusToggleBlock}>
-                                      <Text style={styles.statusToggleLabel}>Dag</Text>
+                                      <Text style={[styles.statusToggleLabel, !isDesktopWeb && styles.mobileLabel]}>Dag</Text>
                                       <View style={styles.statusToggleRow}>
                                         {(['in', 'out'] as const).map((value) => {
                                           const active = status?.dayStatus === value;
@@ -667,8 +680,8 @@ export default function PaddocksScreen() {
                                             <TouchableOpacity
                                               key={`day-${value}`}
                                               style={[
-                                                styles.statusChip,
-                                                active && styles.statusChipActive,
+                                                styles.statusChip, !isDesktopWeb && styles.mobileOption,
+                                                active && (isDesktopWeb ? styles.statusChipActive : styles.selectedOption),
                                                 !canUpdateHorseStatus && styles.statusChipDisabled,
                                               ]}
                                               onPress={() =>
@@ -682,7 +695,7 @@ export default function PaddocksScreen() {
                                               aria-pressed={active}
                                               accessibilityState={{ selected: active, disabled: !canUpdateHorseStatus || isSaving }}
                                             >
-                                              <Text style={[styles.statusChipText, active && styles.statusChipTextActive]}>
+                                              <Text style={[styles.statusChipText, !isDesktopWeb && styles.optionText, active && styles.statusChipTextActive]}>
                                                 {value === 'in' ? 'Inne' : 'Ute'}
                                               </Text>
                                             </TouchableOpacity>
@@ -691,7 +704,7 @@ export default function PaddocksScreen() {
                                       </View>
                                     </View>
                                     <View style={styles.statusToggleBlock}>
-                                      <Text style={styles.statusToggleLabel}>Natt</Text>
+                                      <Text style={[styles.statusToggleLabel, !isDesktopWeb && styles.mobileLabel]}>Natt</Text>
                                       <View style={styles.statusToggleRow}>
                                         {(['in', 'out'] as const).map((value) => {
                                           const active = status?.nightStatus === value;
@@ -699,8 +712,8 @@ export default function PaddocksScreen() {
                                             <TouchableOpacity
                                               key={`night-${value}`}
                                               style={[
-                                                styles.statusChip,
-                                                active && styles.statusChipActive,
+                                                styles.statusChip, !isDesktopWeb && styles.mobileOption,
+                                                active && (isDesktopWeb ? styles.statusChipActive : styles.selectedOption),
                                                 !canUpdateHorseStatus && styles.statusChipDisabled,
                                               ]}
                                               onPress={() =>
@@ -714,7 +727,7 @@ export default function PaddocksScreen() {
                                               aria-pressed={active}
                                               accessibilityState={{ selected: active, disabled: !canUpdateHorseStatus || isSaving }}
                                             >
-                                              <Text style={[styles.statusChipText, active && styles.statusChipTextActive]}>
+                                              <Text style={[styles.statusChipText, !isDesktopWeb && styles.optionText, active && styles.statusChipTextActive]}>
                                                 {value === 'in' ? 'Inne' : 'Ute'}
                                               </Text>
                                             </TouchableOpacity>
@@ -1018,6 +1031,18 @@ export default function PaddocksScreen() {
 }
 
 const styles = StyleSheet.create({
+  mobileDate: { backgroundColor: '#F3F7FB', paddingVertical: 2, borderWidth: 0 },
+  addPaddock: { backgroundColor: palette.primaryText, paddingVertical: 10, paddingHorizontal: 18, minHeight: 44, alignSelf: 'flex-end' },
+  mobileList: { gap: 20 },
+  dailyStatus: { backgroundColor: 'transparent', paddingHorizontal: 0, paddingVertical: 0, gap: 18 },
+  mobileHorse: { flexDirection: 'column', gap: 10, paddingVertical: 6 },
+  horseHeading: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 },
+  horsePhoto: { width: 40, height: 40, borderRadius: 20 },
+  mobileGroup: { flexDirection: 'row', flexWrap: 'wrap', alignSelf: 'stretch', justifyContent: 'space-between', gap: 10 },
+  mobileLabel: { fontSize: 13, marginBottom: 3 },
+  mobileOption: { minWidth: 54, minHeight: 44, borderWidth: 0, backgroundColor: '#F3F6F9', justifyContent: 'center', alignItems: 'center' },
+  selectedOption: { backgroundColor: '#DCEEFF' },
+  optionText: { fontSize: 13 },
   background: {
     flex: 1,
   },
@@ -1108,7 +1133,7 @@ const styles = StyleSheet.create({
   },
   infoTitle: {
     fontSize: 15,
-    fontWeight: '700',
+    fontWeight: '500',
     color: palette.primaryText,
     marginBottom: 6,
   },
@@ -1128,7 +1153,7 @@ const styles = StyleSheet.create({
   },
   addButtonLabel: {
     fontSize: 15,
-    fontWeight: '600',
+    fontWeight: '500',
     color: palette.inverseText,
   },
   statusCard: {
@@ -1146,10 +1171,12 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 10,
   },
-  statusTitle: { fontSize: 16, fontWeight: '700', color: palette.primaryText },
+  statusHeaderMobile: { flexDirection: 'column', alignItems: 'stretch' },
+  statusTitle: { fontSize: 16, fontWeight: '500', color: palette.primaryText },
   statusSubtitle: { fontSize: 12, color: palette.secondaryText },
   statusDateControl: {
     flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
     gap: 6,
     paddingHorizontal: 8,
@@ -1160,13 +1187,13 @@ const styles = StyleSheet.create({
     borderColor: palette.border,
   },
   statusDateButton: {
-    width: 24,
-    height: 24,
+    width: 44,
+    height: 44,
     borderRadius: radius.full,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  statusDateLabel: { fontSize: 12, fontWeight: '600', color: palette.primaryText },
+  statusDateLabel: { fontSize: 12, fontWeight: '500', color: palette.primaryText },
   statusDateMeta: { fontSize: 10, color: palette.secondaryText },
   statusGroup: { gap: 10 },
   statusGroupDivider: {
@@ -1174,14 +1201,14 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     borderColor: palette.border,
   },
-  statusGroupTitle: { fontSize: 13, fontWeight: '600', color: palette.primaryText },
+  statusGroupTitle: { fontSize: 13, fontWeight: '500', color: palette.primaryText },
   statusHorseRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
     gap: 12,
   },
-  statusHorseName: { fontSize: 14, fontWeight: '600', color: palette.primaryText, minWidth: 88 },
+  statusHorseName: { fontSize: 14, fontWeight: '500', color: palette.primaryText, minWidth: 88 },
   statusToggleGroup: {
     flex: 1,
     flexDirection: 'row',
@@ -1205,7 +1232,7 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(62,155,95,0.3)',
   },
   statusChipDisabled: { opacity: 0.5 },
-  statusChipText: { fontSize: 11, fontWeight: '600', color: palette.primaryText },
+  statusChipText: { fontSize: 11, fontWeight: '500', color: palette.primaryText },
   statusChipTextActive: { color: palette.primary },
   list: {
     gap: 10,
@@ -1254,7 +1281,7 @@ const styles = StyleSheet.create({
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   paddockName: {
     fontSize: 16,
-    fontWeight: '700',
+    fontWeight: '500',
     color: palette.primaryText,
     flexShrink: 1,
   },
@@ -1262,7 +1289,7 @@ const styles = StyleSheet.create({
     minWidth: 24,
     textAlign: 'right',
     fontSize: 14,
-    fontWeight: '700',
+    fontWeight: '500',
     color: palette.primary,
   },
   seasonPill: {
@@ -1271,7 +1298,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 4,
   },
-  seasonText: { fontSize: 11, fontWeight: '600', color: palette.secondaryText },
+  seasonText: { fontSize: 11, fontWeight: '500', color: palette.secondaryText },
   paddockCaption: {
     fontSize: 13,
     color: palette.secondaryText,
@@ -1311,7 +1338,7 @@ const styles = StyleSheet.create({
   },
   modalTitle: {
     fontSize: 20,
-    fontWeight: '700',
+    fontWeight: '500',
     color: palette.primaryText,
   },
   formSection: {
@@ -1319,7 +1346,7 @@ const styles = StyleSheet.create({
   },
   formLabel: {
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '500',
     color: palette.primaryText,
   },
   formHint: {
@@ -1339,7 +1366,7 @@ const styles = StyleSheet.create({
     backgroundColor: theme.tints.primary,
     borderColor: palette.primary,
   },
-  chipLabel: { fontSize: 12, fontWeight: '600', color: palette.primaryText },
+  chipLabel: { fontSize: 12, fontWeight: '500', color: palette.primaryText },
   chipLabelActive: { color: palette.primary },
   textInput: {
     borderRadius: radius.lg,
@@ -1393,7 +1420,7 @@ const styles = StyleSheet.create({
   },
   imageButtonLabel: {
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '500',
     color: palette.primaryText,
   },
   imageButtonDisabled: {
@@ -1412,7 +1439,7 @@ const styles = StyleSheet.create({
   },
   imageButtonDangerLabel: {
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '500',
     color: palette.error,
   },
   deleteButton: {
@@ -1420,7 +1447,7 @@ const styles = StyleSheet.create({
   },
   deleteButtonLabel: {
     fontSize: 14,
-    fontWeight: '700',
+    fontWeight: '500',
     color: palette.error,
     textAlign: 'center',
   },
@@ -1436,7 +1463,7 @@ const styles = StyleSheet.create({
   },
   secondaryButtonLabel: {
     fontSize: 15,
-    fontWeight: '600',
+    fontWeight: '500',
     color: palette.primary,
   },
   primaryButton: {
@@ -1453,7 +1480,7 @@ const styles = StyleSheet.create({
   },
   primaryButtonLabel: {
     fontSize: 15,
-    fontWeight: '700',
+    fontWeight: '500',
     color: palette.inverseText,
   },
 });

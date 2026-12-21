@@ -1,3 +1,5 @@
+import { useReducedMotion } from '@/components/Motion';
+import { Feather } from '@expo/vector-icons';
 import React from 'react';
 import { AccessibilityInfo, Animated, StyleSheet, Text, View, Easing, Platform } from 'react-native';
 import { color, radius, space } from '@/design/tokens';
@@ -90,57 +92,34 @@ function ToastViewport({ toasts, dismissing }: { toasts: ToastRecord[]; dismissi
 }
 
 function ToastItem({ toast, isDismissing }: { toast: ToastRecord; isDismissing: boolean }) {
-  const translateY = React.useMemo(() => new Animated.Value(-60), []);
-  const opacity = React.useMemo(() => new Animated.Value(0), []);
-
-  // Enter animation
+  const reduced = useReducedMotion();
+  const [progress] = React.useState(() => new Animated.Value(reduced ? 1 : 0));
   React.useEffect(() => {
-    Animated.parallel([
-      Animated.timing(translateY, {
-        toValue: 0,
-        duration: 160,
-        easing: Easing.out(Easing.quad),
-        useNativeDriver: true,
-      }),
-      Animated.timing(opacity, {
-        toValue: 1,
-        duration: 160,
-        easing: Easing.out(Easing.quad),
-        useNativeDriver: true,
-      }),
-    ]).start();
-  }, [translateY, opacity]);
-
-  // Exit animation when dismissing
-  React.useEffect(() => {
-    if (!isDismissing) return;
-    Animated.parallel([
-      Animated.timing(translateY, {
-        toValue: -60,
-        duration: 180,
-        easing: Easing.in(Easing.quad),
-        useNativeDriver: true,
-      }),
-      Animated.timing(opacity, {
-        toValue: 0,
-        duration: 180,
-        easing: Easing.in(Easing.quad),
-        useNativeDriver: true,
-      }),
-    ]).start();
-  }, [isDismissing, translateY, opacity]);
+    const animation = Animated.timing(progress, {
+      toValue: isDismissing ? 0 : 1,
+      duration: reduced ? 0 : isDismissing ? 160 : 200,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: Platform.OS !== 'web',
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [progress, reduced, isDismissing]);
 
   return (
     <Animated.View
       style={[
         styles.toast,
-        styles[toast.type],
         {
-          transform: [{ translateY }],
-          opacity,
+          transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [-16, 0] }) }],
+          opacity: progress,
         },
       ]}
     >
+      <Feather
+        name={toast.type === 'success' ? 'check-circle' : toast.type === 'error' ? 'alert-circle' : 'info'}
+        size={20}
+        color={systemPalette[toast.type]}
+      />
       <Text style={styles.toastText}>{toast.message}</Text>
     </Animated.View>
   );
@@ -156,8 +135,11 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   toast: {
-    borderRadius: radius.lg,
-    paddingVertical: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderRadius: radius.md,
+    paddingVertical: 16,
     paddingHorizontal: 16,
     backgroundColor: color.card,
     shadowColor: 'rgba(16,22,34,0.18)',
@@ -170,20 +152,9 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   toastText: {
-    fontSize: 13,
+    flex: 1,
+    fontSize: 14,
+    lineHeight: 20,
     color: color.text,
-    textAlign: 'center',
-  },
-  success: {
-    borderWidth: 1,
-    borderColor: systemPalette.success,
-  },
-  info: {
-    borderWidth: 1,
-    borderColor: systemPalette.info,
-  },
-  error: {
-    borderWidth: 1,
-    borderColor: systemPalette.error,
   },
 });

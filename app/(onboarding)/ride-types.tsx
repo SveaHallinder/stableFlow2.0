@@ -1,10 +1,11 @@
+import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
 import { DataSyncStatus } from '@/components/DataSyncStatus';
 import React from 'react';
 import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { OnboardingShell } from '@/components/OnboardingShell';
-import { Card } from '@/components/Primitives';
+import { mobileUI, Card } from '@/components/Primitives';
 import { theme } from '@/components/theme';
 import { radius } from '@/design/tokens';
 import { useAppData, type RideType } from '@/context/AppDataContext';
@@ -14,6 +15,7 @@ import { generateId } from '@/lib/ids';
 const palette = theme.colors;
 
 export default function OnboardingRideTypes() {
+  const mobile = !useIsDesktopWeb();
   const router = useRouter();
   const toast = useToast();
   const params = useLocalSearchParams();
@@ -188,8 +190,8 @@ export default function OnboardingRideTypes() {
           onChangeText={(text) => setDraft((prev) => ({ ...prev, description: text }))}
           style={styles.input}
         />
-        <TouchableOpacity disabled={saving} style={styles.primaryButton} onPress={handleAddRideType} activeOpacity={0.9}>
-          <Text style={styles.primaryLabel}>Lägg till</Text>
+        <TouchableOpacity disabled={saving} style={[styles.primaryButton, mobile && mobileUI.primary]} onPress={handleAddRideType} activeOpacity={0.9}>
+          <Text style={[styles.primaryLabel, mobile && mobileUI.primaryLabel]}>Lägg till</Text>
         </TouchableOpacity>
       </Card>
 
@@ -226,7 +228,7 @@ export default function OnboardingRideTypes() {
 
 const styles = StyleSheet.create({
   card: { padding: 16, gap: 12, borderRadius: radius.lg },
-  sectionTitle: { fontSize: 16, fontWeight: '700', color: palette.primaryText },
+  sectionTitle: { fontSize: 16, fontWeight: '500', color: palette.primaryText },
   input: {
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: palette.border,
@@ -248,7 +250,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
     alignItems: 'center',
   },
-  primaryLabel: { color: palette.primaryText, fontWeight: '600' },
+  primaryLabel: { color: palette.primaryText, fontWeight: '500' },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: {
     paddingVertical: 6,
@@ -260,7 +262,7 @@ const styles = StyleSheet.create({
   },
   chipActive: { backgroundColor: palette.surface, borderColor: palette.primaryText },
   chipText: { fontSize: 12, color: palette.primaryText },
-  chipTextActive: { color: palette.primaryText, fontWeight: '600' },
+  chipTextActive: { color: palette.primaryText, fontWeight: '500' },
   list: { gap: 10 },
   listRow: {
     flexDirection: 'row',
@@ -272,7 +274,7 @@ const styles = StyleSheet.create({
     borderColor: palette.border,
     backgroundColor: palette.surface,
   },
-  listTitle: { fontSize: 14, fontWeight: '600', color: palette.primaryText },
+  listTitle: { fontSize: 14, fontWeight: '500', color: palette.primaryText },
   listMeta: { fontSize: 12, color: palette.secondaryText, marginTop: 4 },
   iconButton: {
     width: 32,

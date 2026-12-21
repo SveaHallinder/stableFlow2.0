@@ -1,7 +1,10 @@
+import { stackLayout } from '@/components/StackTransition';
 import { Stack, useGlobalSearchParams, useRootNavigationState, useRouter, useSegments } from 'expo-router';
 import { useFrameworkReady } from '@/hooks/useFrameworkReady';
 import React from 'react';
-import { ActivityIndicator, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { MotionProvider, useReducedMotion } from '@/components/Motion';
+import { BrandSplash, LoadingOverlay } from '@/components/Loading';
+import { StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { AppDataProvider, useAppData } from '@/context/AppDataContext';
 import { ToastProvider } from '@/components/ToastProvider';
 import { MoreMenuProvider } from '@/components/MoreMenu';
@@ -16,8 +19,6 @@ export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
     Inter: require('@/assets/fonts/Inter-Regular.ttf'),
     'Inter-Medium': require('@/assets/fonts/Inter-Medium.ttf'),
-    'Inter-SemiBold': require('@/assets/fonts/Inter-SemiBold.ttf'),
-    'Inter-Bold': require('@/assets/fonts/Inter-Bold.ttf'),
   });
 
   React.useEffect(() => {
@@ -25,34 +26,43 @@ export default function RootLayout() {
   }, [fontError]);
 
   if (!fontsLoaded && !fontError) {
-    return <View style={loadingStyles.container}><ActivityIndicator color={systemPalette.accentBright} /></View>;
+    return <BrandSplash />;
   }
 
   return (
     <ErrorBoundary>
       <StatusBar barStyle="dark-content" backgroundColor={systemPalette.background} />
-      <ToastProvider>
-        <AuthProvider>
-          <AuthGate>
-            <NotificationBootstrap />
-            <AppDataProvider>
-              <FeedbackProvider>
-                <MoreMenuProvider>
-                  <OnboardingGate>
-                    <Stack screenOptions={{ headerShown: false }}>
-                      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-                      <Stack.Screen name="(auth)" options={{ headerShown: false }} />
-                      <Stack.Screen name="(onboarding)" options={{ headerShown: false }} />
-                      <Stack.Screen name="+not-found" />
-                    </Stack>
-                  </OnboardingGate>
-                </MoreMenuProvider>
-              </FeedbackProvider>
-            </AppDataProvider>
-          </AuthGate>
-        </AuthProvider>
-      </ToastProvider>
+      <MotionProvider>
+        <ToastProvider>
+          <AuthProvider>
+            <AuthGate>
+              <NotificationBootstrap />
+              <AppDataProvider>
+                <FeedbackProvider>
+                  <MoreMenuProvider>
+                    <OnboardingGate>
+                      <AppStack />
+                    </OnboardingGate>
+                  </MoreMenuProvider>
+                </FeedbackProvider>
+              </AppDataProvider>
+            </AuthGate>
+          </AuthProvider>
+        </ToastProvider>
+      </MotionProvider>
     </ErrorBoundary>
+  );
+}
+
+function AppStack() {
+  const reduced = useReducedMotion();
+  return (
+    <Stack screenLayout={stackLayout} screenOptions={{ headerShown: false, animation: reduced ? 'none' : 'slide_from_right', animationDuration: 220 }}>
+      <Stack.Screen name="(tabs)" options={{ animation: reduced ? 'none' : 'fade' }} />
+      <Stack.Screen name="(auth)" options={{ animation: reduced ? 'none' : 'fade' }} />
+      <Stack.Screen name="(onboarding)" />
+      <Stack.Screen name="+not-found" />
+    </Stack>
   );
 }
 
@@ -100,7 +110,7 @@ const errorStyles = StyleSheet.create({
   },
   title: {
     fontSize: 20,
-    fontWeight: '700',
+    fontWeight: '500',
     color: '#1C2439',
     marginBottom: 8,
   },
@@ -119,7 +129,7 @@ const errorStyles = StyleSheet.create({
   },
   buttonText: {
     fontSize: 14,
-    fontWeight: '600',
+    fontWeight: '500',
     color: '#FFFFFF',
   },
 });
@@ -154,12 +164,7 @@ function AuthGate({ children }: { children: React.ReactNode }) {
   }, [loading, initializationError, router, segments, session, isResetRoute]);
 
   if (loading) {
-    return (
-      <View style={loadingStyles.container}>
-        <ActivityIndicator size="large" color={systemPalette.primary} />
-        <Text style={loadingStyles.text}>Laddar...</Text>
-      </View>
-    );
+    return <BrandSplash label="Laddar..." />;
   }
 
   if (initializationError) {
@@ -182,13 +187,6 @@ function AuthGate({ children }: { children: React.ReactNode }) {
 }
 
 const loadingStyles = StyleSheet.create({
-  container: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: systemPalette.background,
-    gap: 12,
-  },
   text: {
     fontSize: 14,
     color: '#5A6785',
@@ -272,13 +270,10 @@ function OnboardingGate({ children }: { children: React.ReactNode }) {
   const waitingForStable = Boolean(session && hydrating && !state.currentUserId && !isResetRoute && !isSettingsRoute);
   return (
     <View style={{ flex: 1 }}>
-      <View style={{ flex: 1 }} pointerEvents={waitingForStable ? 'none' : 'auto'}>{children}</View>
-      {waitingForStable && (
-        <View style={[StyleSheet.absoluteFill, loadingStyles.container]}>
-          <ActivityIndicator size="large" color={systemPalette.primary} />
-          <Text style={loadingStyles.text}>Hämtar ditt stall…</Text>
-        </View>
-      )}
+      <View style={{ flex: 1 }} aria-hidden={waitingForStable} pointerEvents={waitingForStable ? 'none' : 'auto'}>{children}</View>
+      <LoadingOverlay visible={waitingForStable}>
+        {waitingForStable && <Text style={loadingStyles.text}>Hämtar ditt stall…</Text>}
+      </LoadingOverlay>
     </View>
   );
 }

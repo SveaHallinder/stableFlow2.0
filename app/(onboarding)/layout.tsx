@@ -60,7 +60,7 @@ export default function OnboardingLayoutChoice() {
 
 const styles = StyleSheet.create({
   card: { padding: 16, gap: 12, borderRadius: radius.lg },
-  sectionTitle: { fontSize: 16, fontWeight: '700', color: palette.primaryText },
+  sectionTitle: { fontSize: 16, fontWeight: '500', color: palette.primaryText },
   stack: { gap: 12 },
   description: { fontSize: 14, color: palette.secondaryText, lineHeight: 21 },
   primaryButton: {
@@ -71,7 +71,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
     alignItems: 'center',
   },
-  primaryLabel: { color: palette.primaryText, fontWeight: '600' },
+  primaryLabel: { color: palette.primaryText, fontWeight: '500' },
   secondaryButton: {
     backgroundColor: palette.surface,
     borderWidth: 1, borderColor: palette.border, gap: 6, paddingHorizontal: 16, minHeight: 100,
@@ -79,5 +79,5 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
     alignItems: 'center',
   },
-  secondaryLabel: { color: palette.primaryText, fontWeight: '600' },
+  secondaryLabel: { color: palette.primaryText, fontWeight: '500' },
 });

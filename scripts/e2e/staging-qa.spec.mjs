@@ -309,9 +309,10 @@ test.describe('Staging QA — Balanced MVP plan steg 1-9', () => {
 
     // Lös alert (säkerställ att det försvinner från Idag)
     await page.goto(`${BASE_URL}/`);
-    const last = page.getByText('Löst', { exact: true }).last();
-    await last.scrollIntoViewIfNeeded();
-    await last.click();
+    const resolve = page.getByRole('button', { name: 'Markera QA akut: testlarm som löst', exact: true });
+    page.once('dialog', dialog => dialog.accept());
+    await resolve.click();
+    await expect(resolve).toHaveCount(0);
     await context.close();
   });
 

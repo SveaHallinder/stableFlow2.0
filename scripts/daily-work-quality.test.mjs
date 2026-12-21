@@ -64,7 +64,7 @@ for (const passView of ['mine', 'open']) {
     const select = await loadScreenCallback('app/(tabs)/calendar.tsx', 'upcomingDayGroups', {
       groupedDays, passView, currentUserId: 'user', todayIso: '2026-10-06',
     });
-    const days = select();
+    const days = select(passView);
     assert.equal(days.length, 7);
     assert.equal(days[0].isoDate, '2026-10-13');
     assert.equal(days[6].isoDate, '2026-10-19');

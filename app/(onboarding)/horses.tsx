@@ -1,3 +1,4 @@
+import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
 import { InviteReceipt } from '@/components/InviteReceipt';
 import type { InviteConfirmation } from '@/context/AppDataContext';
 import React from 'react';
@@ -8,7 +9,7 @@ import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-nativ
 import { Feather } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { OnboardingShell } from '@/components/OnboardingShell';
-import { Card } from '@/components/Primitives';
+import { mobileUI, Card } from '@/components/Primitives';
 import { theme } from '@/components/theme';
 import { radius } from '@/design/tokens';
 import { useAppData, type Horse } from '@/context/AppDataContext';
@@ -24,6 +25,7 @@ const genderOptions: { id: NonNullable<Horse['gender']>; label: string }[] = [
 ];
 
 export default function OnboardingHorses() {
+  const mobile = !useIsDesktopWeb();
   const router = useRouter();
   const toast = useToast();
   const params = useLocalSearchParams();
@@ -340,8 +342,8 @@ export default function OnboardingHorses() {
         <InviteReceipt confirmation={inviteReceipt} />
         {inviteReceipt && <Text style={{ color: palette.secondaryText }}>När personen gått med kan du välja medlemmen som ägare under Hantera hästar.</Text>}
         {horseSaveError && <Text accessibilityRole="alert" style={{ color: palette.error }}>{horseSaveError}</Text>}
-        <TouchableOpacity disabled={savingHorse} style={styles.primaryButton} onPress={handleAddHorse} activeOpacity={0.9}>
-          <Text style={styles.primaryLabel}>{savingHorse ? 'Sparar…' : 'Lägg till häst'}</Text>
+        <TouchableOpacity disabled={savingHorse} style={[styles.primaryButton, mobile && mobileUI.primary]} onPress={handleAddHorse} activeOpacity={0.9}>
+          <Text style={[styles.primaryLabel, mobile && mobileUI.primaryLabel]}>{savingHorse ? 'Sparar…' : 'Lägg till häst'}</Text>
         </TouchableOpacity>
       </Card>
 
@@ -386,8 +388,8 @@ export default function OnboardingHorses() {
 
 const styles = StyleSheet.create({
   card: { padding: 16, gap: 12, borderRadius: radius.lg },
-  sectionTitle: { fontSize: 16, fontWeight: '700', color: palette.primaryText },
-  sectionLabel: { fontSize: 13, fontWeight: '600', color: palette.primaryText },
+  sectionTitle: { fontSize: 16, fontWeight: '500', color: palette.primaryText },
+  sectionLabel: { fontSize: 13, fontWeight: '500', color: palette.primaryText },
   input: {
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: palette.border,
@@ -415,7 +417,7 @@ const styles = StyleSheet.create({
   },
   toggleChipActive: { backgroundColor: palette.surface, borderColor: palette.primaryText },
   toggleText: { fontSize: 12, color: palette.primaryText },
-  toggleTextActive: { color: palette.primaryText, fontWeight: '600' },
+  toggleTextActive: { color: palette.primaryText, fontWeight: '500' },
   primaryButton: {
     minHeight: 48, justifyContent: 'center', borderWidth: 1, borderColor: palette.border,
     backgroundColor: palette.surface,
@@ -423,7 +425,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
     alignItems: 'center',
   },
-  primaryLabel: { color: palette.primaryText, fontWeight: '600' },
+  primaryLabel: { color: palette.primaryText, fontWeight: '500' },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: {
     paddingVertical: 6,
@@ -435,7 +437,7 @@ const styles = StyleSheet.create({
   },
   chipActive: { backgroundColor: palette.surface, borderColor: palette.primaryText },
   chipText: { fontSize: 12, color: palette.primaryText },
-  chipTextActive: { color: palette.primaryText, fontWeight: '600' },
+  chipTextActive: { color: palette.primaryText, fontWeight: '500' },
   list: { gap: 10 },
   listRow: {
     flexDirection: 'row',
@@ -447,7 +449,7 @@ const styles = StyleSheet.create({
     borderColor: palette.border,
     backgroundColor: palette.surface,
   },
-  listTitle: { fontSize: 14, fontWeight: '600', color: palette.primaryText },
+  listTitle: { fontSize: 14, fontWeight: '500', color: palette.primaryText },
   listMeta: { fontSize: 12, color: palette.secondaryText, marginTop: 4 },
   iconButton: {
     width: 32,

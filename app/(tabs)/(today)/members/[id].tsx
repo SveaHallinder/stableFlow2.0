@@ -13,7 +13,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { theme } from '@/components/theme';
 import { ScreenHeader } from '@/components/ScreenHeader';
-import { Card, HeaderIconButton, Pill } from '@/components/Primitives';
+import { Card, HeaderIconButton, ItemActions, Pill } from '@/components/Primitives';
 import { Avatar } from '@/components/Avatar';
 import { useAppData } from '@/context/AppDataContext';
 import { useToast } from '@/components/ToastProvider';
@@ -251,7 +251,7 @@ export default function MemberProfileScreen() {
     try {
       const confirmed = await confirmAction({
         title: 'Ta bort medlem?', message: 'Medlemmen förlorar åtkomst till stallet.',
-        confirmLabel: 'Ta bort', destructive: true,
+        confirmLabel: 'Ta bort medlem', destructive: true,
       });
       if (!confirmed || memberScopeRef.current !== scope) return;
       if (await runMemberChange(() => actions.removeMemberFromStable(member.id, stableId))) {
@@ -267,8 +267,8 @@ export default function MemberProfileScreen() {
 
   if (!member) {
     return (
-      <LinearGradient colors={theme.gradients.background} style={styles.background}>
-        <SafeAreaView style={styles.safeArea}>
+      <LinearGradient colors={isDesktopWeb ? theme.gradients.background : theme.gradients.mobileDashboard} locations={isDesktopWeb ? undefined : [0, 0.1, 0.24, 1]} style={styles.background}>
+        <SafeAreaView style={[styles.safeArea, !isDesktopWeb && { backgroundColor: 'transparent' }]}>
           <ScreenHeader
             title="Medlem"
             showLogo={false}
@@ -321,26 +321,28 @@ export default function MemberProfileScreen() {
           </TouchableOpacity>
         ) : null}
         {!isSelf ? (
-          <TouchableOpacity
-            style={styles.blockActionButton}
-            onPress={handleToggleBlock}
-            activeOpacity={0.85}
-            accessibilityRole="button"
-            disabled={memberSaving}
-            accessibilityState={{ disabled: memberSaving, busy: memberSaving }}
-            accessibilityLabel={isBlocked ? 'Avblockera användare' : 'Blockera användare'}
-          >
-            <Feather
-              name={isBlocked ? 'user-check' : 'slash'}
-              size={16}
-              color={isBlocked ? palette.secondaryText : palette.error}
-            />
-            <Text
-              style={[styles.blockActionLabel, { color: isBlocked ? palette.secondaryText : palette.error }]}
+          <ItemActions label="Fler medlemsval">
+            <TouchableOpacity
+              style={styles.blockActionButton}
+              onPress={handleToggleBlock}
+              activeOpacity={0.85}
+              accessibilityRole="button"
+              disabled={memberSaving}
+              accessibilityState={{ disabled: memberSaving, busy: memberSaving }}
+              accessibilityLabel={isBlocked ? 'Avblockera användare' : 'Blockera användare'}
             >
-              {isBlocked ? 'Avblockera' : 'Blockera'}
-            </Text>
-          </TouchableOpacity>
+              <Feather
+                name={isBlocked ? 'user-check' : 'slash'}
+                size={16}
+                color={isBlocked ? palette.secondaryText : palette.error}
+              />
+              <Text
+                style={[styles.blockActionLabel, { color: isBlocked ? palette.secondaryText : palette.error }]}
+              >
+                {isBlocked ? 'Avblockera' : 'Blockera'}
+              </Text>
+            </TouchableOpacity>
+          </ItemActions>
         ) : null}
       </View>
     </Card>
@@ -368,7 +370,7 @@ export default function MemberProfileScreen() {
       <Text style={styles.sectionTitle}>Hästar</Text>
       {stableHorses.length ? (
         <>
-          {canManageMembers ? <Text style={styles.sectionHint}>Tryck för att koppla hästar.</Text> : null}
+          {canManageMembers ? <Text style={styles.sectionHint}>Tryck på en häst för att koppla den till medlemmen eller ta bort kopplingen.</Text> : null}
           <View style={styles.chipRow}>
             {stableHorses.map((horse) => {
               const isOwner = ownerHorseIds.has(horse.id);
@@ -387,11 +389,13 @@ export default function MemberProfileScreen() {
                     active={isAssigned}
                     style={[
                       styles.chip,
+                      isAssigned && styles.assignedChip,
                       isOwner && styles.ownerChip,
                       (!canManageMembers || isOwner) && styles.disabledChip,
                     ]}
                   >
                     <View style={styles.chipContent}>
+                      {isAssigned ? <Feather name="check" size={14} color={palette.primary} /> : null}
                       <Text
                         style={[
                           styles.chipText,
@@ -445,7 +449,7 @@ export default function MemberProfileScreen() {
                       aria-pressed={active}
                       activeOpacity={0.85}
                     >
-                      <Pill active={active} style={[styles.defaultPassChip, { width: '100%' }]}>
+                      <Pill active={active} style={[styles.defaultPassChip, active && styles.defaultPassChipActive, { width: '100%' }]}>
                         <Text
                           style={[
                             styles.defaultPassChipText,
@@ -457,7 +461,7 @@ export default function MemberProfileScreen() {
                       </Pill>
                     </TouchableOpacity>
                   ) : (
-                    <Pill key={`${slot.value}-${day.value}`} active={active} style={styles.defaultPassChip}>
+                    <Pill key={`${slot.value}-${day.value}`} active={active} style={[styles.defaultPassChip, active && styles.defaultPassChipActive]}>
                       <Text
                         style={[
                           styles.defaultPassChipText,
@@ -530,13 +534,13 @@ export default function MemberProfileScreen() {
     ) : null;
 
   return (
-    <LinearGradient colors={theme.gradients.background} style={styles.background}>
-      <SafeAreaView style={styles.safeArea}>
+    <LinearGradient colors={isDesktopWeb ? theme.gradients.background : theme.gradients.mobileDashboard} locations={isDesktopWeb ? undefined : [0, 0.1, 0.24, 1]} style={styles.background}>
+      <SafeAreaView style={[styles.safeArea, !isDesktopWeb && { backgroundColor: 'transparent' }]}>
         <>
             <ScreenHeader
-              title={member.name}
-              subtitle={stable?.name ?? 'Stall'}
-              meta={roleLabel}
+              title={isDesktopWeb ? member.name : 'Medlemsprofil'}
+              subtitle={isDesktopWeb ? stable?.name ?? 'Stall' : undefined}
+              meta={isDesktopWeb ? roleLabel : undefined}
               showLogo={false}
               showSearch={false}
               left={
@@ -546,7 +550,7 @@ export default function MemberProfileScreen() {
                   onPress={handleBack}
                   style={styles.backButton}
                 >
-                  <Text style={styles.backIcon}>‹</Text>
+                  {isDesktopWeb ? <Text style={styles.backIcon}>‹</Text> : <Feather name="arrow-left" size={18} color={palette.primaryText} />}
                 </HeaderIconButton>
               }
             />
@@ -663,8 +667,8 @@ const styles = StyleSheet.create({
   heroRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   avatar: { width: 64, height: 64, borderRadius: radius.full },
   heroText: { flex: 1, gap: 4 },
-  heroName: { fontSize: 20, fontWeight: '700', color: palette.primaryText },
-  heroMeta: { fontSize: 13, fontWeight: '600', color: palette.secondaryText },
+  heroName: { fontSize: 20, fontWeight: '500', color: palette.primaryText },
+  heroMeta: { fontSize: 13, fontWeight: '500', color: palette.secondaryText },
   heroStable: { fontSize: 12, color: palette.secondaryText },
   heroActions: { flexDirection: 'row', gap: 10, alignItems: 'center', flexWrap: 'wrap' },
   primaryActionButton: {
@@ -678,7 +682,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: palette.border,
   },
-  primaryActionLabel: { fontSize: 13, fontWeight: '600', color: palette.primaryText },
+  primaryActionLabel: { fontSize: 13, fontWeight: '500', color: palette.primaryText },
   secondaryActionButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -688,7 +692,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
     backgroundColor: palette.accentSoft,
   },
-  secondaryActionLabel: { fontSize: 13, fontWeight: '600', color: palette.primary },
+  secondaryActionLabel: { fontSize: 13, fontWeight: '500', color: palette.primary },
   blockActionButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -698,14 +702,14 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
     backgroundColor: palette.surfaceMuted,
   },
-  blockActionLabel: { fontSize: 13, fontWeight: '600' },
+  blockActionLabel: { fontSize: 13, fontWeight: '500' },
   sectionCard: {
     paddingHorizontal: 18,
     paddingVertical: 16,
     borderWidth: 0,
     gap: 12,
   },
-  sectionTitle: { fontSize: 15, fontWeight: '700', color: palette.primaryText },
+  sectionTitle: { fontSize: 15, fontWeight: '500', color: palette.primaryText },
   sectionHint: { fontSize: 12, color: palette.secondaryText },
   sectionText: { fontSize: 13, color: palette.secondaryText },
   detailList: { gap: 8 },
@@ -713,12 +717,13 @@ const styles = StyleSheet.create({
   detailText: { fontSize: 13, color: palette.primaryText },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { backgroundColor: palette.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: palette.border },
+  assignedChip: { borderColor: palette.primary },
   chipContent: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  chipText: { fontSize: 12, fontWeight: '600', color: palette.primaryText },
+  chipText: { fontSize: 12, fontWeight: '500', color: palette.primaryText },
   chipTextActive: { color: palette.primary },
   chipBadge: {
     fontSize: 10,
-    fontWeight: '600',
+    fontWeight: '500',
     color: palette.secondaryText,
     backgroundColor: palette.surfaceTint,
     paddingHorizontal: 6,
@@ -734,14 +739,15 @@ const styles = StyleSheet.create({
   },
   defaultPassGrid: { gap: 12 },
   defaultPassRow: { gap: 8 },
-  defaultPassRowLabel: { fontSize: 13, fontWeight: '600', color: palette.secondaryText },
+  defaultPassRowLabel: { fontSize: 13, fontWeight: '500', color: palette.secondaryText },
   defaultPassRowChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  defaultPassChip: { paddingHorizontal: 10, paddingVertical: 6, minWidth: 44, minHeight: 44, justifyContent: 'center', alignItems: 'center' },
-  defaultPassChipText: { fontSize: 11, fontWeight: '600', color: palette.secondaryText },
+  defaultPassChip: { paddingHorizontal: 8, paddingVertical: 8, minWidth: 48, minHeight: 48, justifyContent: 'center', alignItems: 'center' },
+  defaultPassChipActive: { backgroundColor: palette.primaryText },
+  defaultPassChipText: { fontSize: 11, fontWeight: '500', color: palette.secondaryText },
   defaultPassChipTextActive: { color: palette.inverseText },
   awayList: { gap: 10 },
   awayItem: { gap: 4, paddingBottom: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: palette.border },
-  awayRange: { fontSize: 13, fontWeight: '600', color: palette.primaryText },
+  awayRange: { fontSize: 13, fontWeight: '500', color: palette.primaryText },
   awayNote: { fontSize: 12, color: palette.secondaryText },
   adminActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   adminButton: {
@@ -752,7 +758,7 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: palette.border,
   },
-  adminButtonText: { fontSize: 12, fontWeight: '600', color: palette.primaryText },
+  adminButtonText: { fontSize: 12, fontWeight: '500', color: palette.primaryText },
   adminButtonDisabled: { opacity: 0.5 },
   removeButton: {
     paddingHorizontal: 14,
@@ -762,8 +768,8 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: 'rgba(249, 95, 95, 0.22)',
   },
-  removeButtonText: { fontSize: 12, fontWeight: '600', color: palette.error },
+  removeButtonText: { fontSize: 12, fontWeight: '500', color: palette.error },
   emptyState: { paddingHorizontal: 20, paddingTop: 40, gap: 6 },
-  emptyTitle: { fontSize: 18, fontWeight: '700', color: palette.primaryText },
+  emptyTitle: { fontSize: 18, fontWeight: '500', color: palette.primaryText },
   emptyText: { fontSize: 13, color: palette.secondaryText },
 });

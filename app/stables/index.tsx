@@ -25,7 +25,7 @@ import * as Clipboard from 'expo-clipboard';
 import { theme } from '@/components/theme';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { DesktopNav } from '@/components/DesktopNav';
-import { Card } from '@/components/Primitives';
+import { mobileUI, Card } from '@/components/Primitives';
 import { color, radius } from '@/design/tokens';
 import { useAppData, resolveStableSettings } from '@/context/AppDataContext';
 import { useToast } from '@/components/ToastProvider';
@@ -834,7 +834,7 @@ export default function StablesScreen() {
     if (expectedRevision === null || (paddockDraft.id === id && !paddockDraft.linksReady)) return;
     savingPaddockRef.current = true;
     try {
-      const confirmed = await confirmAction({ title: 'Ta bort hage?', message: 'Detta går inte att ångra.', confirmLabel: 'Ta bort', destructive: true });
+      const confirmed = await confirmAction({ title: 'Ta bort hage?', message: 'Detta går inte att ångra.', confirmLabel: 'Ta bort hage', destructive: true });
       if (!confirmed) return;
       setPaddockPending('delete');
       setPaddockError(null);
@@ -1057,8 +1057,8 @@ export default function StablesScreen() {
     );
 
     return (
-      <LinearGradient colors={theme.gradients.background} style={styles.background}>
-        <SafeAreaView style={styles.safeArea}>
+      <LinearGradient colors={isDesktopWeb ? theme.gradients.background : theme.gradients.mobileDashboard} locations={isDesktopWeb ? undefined : [0, 0.1, 0.24, 1]} style={styles.background}>
+        <SafeAreaView style={[styles.safeArea, !isDesktopWeb && { backgroundColor: 'transparent' }]}>
           {wrapDesktop(restrictedContent)}
         </SafeAreaView>
       </LinearGradient>
@@ -1066,8 +1066,8 @@ export default function StablesScreen() {
   }
 
   return (
-    <LinearGradient colors={theme.gradients.background} style={styles.background}>
-      <SafeAreaView style={styles.safeArea}>
+    <LinearGradient colors={isDesktopWeb ? theme.gradients.background : theme.gradients.mobileDashboard} locations={isDesktopWeb ? undefined : [0, 0.1, 0.24, 1]} style={styles.background}>
+      <SafeAreaView style={[styles.safeArea, !isDesktopWeb && { backgroundColor: 'transparent' }]}>
         {wrapDesktop(
           <>
             <ScreenHeader
@@ -1194,12 +1194,12 @@ export default function StablesScreen() {
                       editable={isOwner && !savingFarm}
                     />
                     <TouchableOpacity
-                      style={[styles.primaryButton, !isOwner && styles.primaryButtonDisabled]}
+                      style={[styles.primaryButton, !isDesktopWeb && mobileUI.primary, !isOwner && styles.primaryButtonDisabled]}
                       onPress={handleCreateFarm}
                       activeOpacity={0.9}
                       disabled={!isOwner || savingFarm}
                     >
-                      <Text style={styles.primaryButtonText}>Spara gård</Text>
+                      <Text style={[styles.primaryButtonText, !isDesktopWeb && mobileUI.primaryLabel]}>Spara gård</Text>
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -1286,12 +1286,12 @@ export default function StablesScreen() {
                         </>
                       ) : null}
                       <TouchableOpacity
-                        style={[styles.primaryButton, !canSaveStable && styles.primaryButtonDisabled]}
+                        style={[styles.primaryButton, !isDesktopWeb && mobileUI.primary, !canSaveStable && styles.primaryButtonDisabled]}
                         onPress={handleCreateStable}
                         activeOpacity={0.9}
                         disabled={!canSaveStable}
                       >
-                        <Text style={styles.primaryButtonText}>Spara stall</Text>
+                        <Text style={[styles.primaryButtonText, !isDesktopWeb && mobileUI.primaryLabel]}>Spara stall</Text>
                       </TouchableOpacity>
                     </View>
                     <View style={styles.divider} />
@@ -1331,12 +1331,12 @@ export default function StablesScreen() {
                         editable={canDelegate}
                       />
                       <TouchableOpacity
-                        style={[styles.primaryButton, !canDelegate && styles.primaryButtonDisabled]}
+                        style={[styles.primaryButton, !isDesktopWeb && mobileUI.primary, !canDelegate && styles.primaryButtonDisabled]}
                         onPress={handleDelegateAdmin}
                         activeOpacity={0.9}
                         disabled={!canDelegate}
                       >
-                        <Text style={styles.primaryButtonText}>{savingInvite ? 'Skapar inbjudan…' : 'Bjud in ansvarig admin'}</Text>
+                        <Text style={[styles.primaryButtonText, !isDesktopWeb && mobileUI.primaryLabel]}>{savingInvite ? 'Skapar inbjudan…' : 'Bjud in ansvarig admin'}</Text>
                       </TouchableOpacity>
                     </View>
                     {canRevealJoinCode ? (
@@ -1442,12 +1442,12 @@ export default function StablesScreen() {
               </View>
 
               <TouchableOpacity
-                style={[styles.primaryButton, !isOwner && styles.primaryButtonDisabled]}
+                style={[styles.primaryButton, !isDesktopWeb && mobileUI.primary, !isOwner && styles.primaryButtonDisabled]}
                 onPress={handleSaveSettings}
                 activeOpacity={0.9}
                 disabled={!isOwner || savingSettings}
               >
-                <Text style={styles.primaryButtonText}>{savingSettings ? 'Sparar…' : 'Spara inställningar'}</Text>
+                <Text style={[styles.primaryButtonText, !isDesktopWeb && mobileUI.primaryLabel]}>{savingSettings ? 'Sparar…' : 'Spara inställningar'}</Text>
               </TouchableOpacity>
           </Card>
 
@@ -1535,12 +1535,12 @@ export default function StablesScreen() {
                         </TouchableOpacity>
                       ) : null}
                       <TouchableOpacity
-                        style={[styles.primaryButton, !isOwner && styles.primaryButtonDisabled]}
+                        style={[styles.primaryButton, !isDesktopWeb && mobileUI.primary, !isOwner && styles.primaryButtonDisabled]}
                         onPress={handleSaveRideType}
                         activeOpacity={0.9}
                         disabled={!isOwner || savingSettings}
                       >
-                        <Text style={styles.primaryButtonText}>
+                        <Text style={[styles.primaryButtonText, !isDesktopWeb && mobileUI.primaryLabel]}>
                           {savingSettings ? 'Sparar…' : rideTypeDraft.id ? 'Spara ändring' : 'Lägg till'}
                         </Text>
                       </TouchableOpacity>
@@ -1788,12 +1788,12 @@ export default function StablesScreen() {
                       ) : null}
                     </View>
                     <TouchableOpacity
-                      style={[styles.primaryButton, !canEditPaddockDraft && styles.primaryButtonDisabled]}
+                      style={[styles.primaryButton, !isDesktopWeb && mobileUI.primary, !canEditPaddockDraft && styles.primaryButtonDisabled]}
                       onPress={handleSavePaddock}
                       activeOpacity={0.9}
                       disabled={!canEditPaddockDraft}
                     >
-                      <Text style={styles.primaryButtonText}>{paddockDraft.id ? 'Uppdatera hage' : 'Spara hage'}</Text>
+                      <Text style={[styles.primaryButtonText, !isDesktopWeb && mobileUI.primaryLabel]}>{paddockDraft.id ? 'Uppdatera hage' : 'Spara hage'}</Text>
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -2023,12 +2023,12 @@ export default function StablesScreen() {
                       {horseSaveError && <Text accessibilityRole="alert" style={{ color: palette.error }}>{horseSaveError}</Text>}
                       <TouchableOpacity
                         accessibilityRole="button"
-                        style={[styles.primaryButton, !canEditHorses && styles.primaryButtonDisabled]}
+                        style={[styles.primaryButton, !isDesktopWeb && mobileUI.primary, !canEditHorses && styles.primaryButtonDisabled]}
                         onPress={handleSaveHorse}
                         activeOpacity={0.9}
                         disabled={!canEditHorses}
                       >
-                        <Text style={styles.primaryButtonText}>
+                        <Text style={[styles.primaryButtonText, !isDesktopWeb && mobileUI.primaryLabel]}>
                           {savingHorse ? 'Sparar…' : horseDraft.id ? 'Uppdatera häst' : 'Spara häst'}
                         </Text>
                       </TouchableOpacity>
@@ -2294,7 +2294,7 @@ export default function StablesScreen() {
                         </View>
                       )}
                       <TouchableOpacity
-                        style={[styles.primaryButton, !canEditMembers && styles.primaryButtonDisabled]}
+                        style={[styles.primaryButton, !isDesktopWeb && mobileUI.primary, !canEditMembers && styles.primaryButtonDisabled]}
                         onPress={async () => {
                           if (savingInviteRef.current) return;
                           if (!inviteDraft.name.trim() || !inviteDraft.email.trim()) {
@@ -2344,7 +2344,7 @@ export default function StablesScreen() {
                         activeOpacity={0.9}
                         disabled={!canEditMembers}
                       >
-                        <Text style={styles.primaryButtonText}>{savingInvite ? 'Skapar inbjudan…' : 'Skapa inbjudan'}</Text>
+                        <Text style={[styles.primaryButtonText, !isDesktopWeb && mobileUI.primaryLabel]}>{savingInvite ? 'Skapar inbjudan…' : 'Skapa inbjudan'}</Text>
                       </TouchableOpacity>
                     </View>
                   </View>
@@ -2424,7 +2424,7 @@ const styles = StyleSheet.create({
   stepCard: { borderWidth: StyleSheet.hairlineWidth, borderColor: palette.border },
   stepCardDesktop: { borderRadius: radius.xl },
   branchCard: { gap: 8 },
-  branchTitle: { fontSize: 15, fontWeight: '700', color: palette.primaryText },
+  branchTitle: { fontSize: 15, fontWeight: '500', color: palette.primaryText },
   branchText: { fontSize: 12, color: palette.secondaryText },
   branchHint: { fontSize: 12, color: palette.secondaryText },
   branchRow: { gap: 8 },
@@ -2438,7 +2438,7 @@ const styles = StyleSheet.create({
     borderColor: palette.border,
   },
   branchOptionDesktop: { flex: 1, minWidth: 160 },
-  branchOptionTitle: { fontSize: 14, fontWeight: '700', color: palette.primaryText },
+  branchOptionTitle: { fontSize: 14, fontWeight: '500', color: palette.primaryText },
   branchOptionCaption: { fontSize: 12, color: palette.secondaryText, marginTop: 2 },
   branchSummary: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   branchSummaryText: { fontSize: 12, color: palette.secondaryText },
@@ -2450,8 +2450,8 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: palette.border,
   },
-  branchChangeText: { fontSize: 12, fontWeight: '600', color: palette.primaryText },
-  sectionTitle: { fontSize: 17, fontWeight: '700', color: palette.primaryText },
+  branchChangeText: { fontSize: 12, fontWeight: '500', color: palette.primaryText },
+  sectionTitle: { fontSize: 17, fontWeight: '500', color: palette.primaryText },
   stableList: { gap: 10 },
   farmList: { gap: 8 },
   rideTypeList: { gap: 10, marginTop: 6 },
@@ -2473,8 +2473,8 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
     backgroundColor: palette.accentSoft,
   },
-  rideTypeCodeText: { fontSize: 12, fontWeight: '700', color: palette.primary },
-  rideTypeLabel: { fontSize: 14, fontWeight: '600', color: palette.primaryText },
+  rideTypeCodeText: { fontSize: 12, fontWeight: '500', color: palette.primary },
+  rideTypeLabel: { fontSize: 14, fontWeight: '500', color: palette.primaryText },
   rideTypeMeta: { fontSize: 12, color: palette.secondaryText },
   rideTypeActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   rideTypeButton: {
@@ -2508,7 +2508,7 @@ const styles = StyleSheet.create({
     borderColor: palette.border,
     gap: 10,
   },
-  farmName: { fontSize: 15, fontWeight: '700', color: palette.primaryText },
+  farmName: { fontSize: 15, fontWeight: '500', color: palette.primaryText },
   farmLocation: { fontSize: 12, color: palette.secondaryText },
   farmMeta: { fontSize: 12, color: palette.secondaryText, marginTop: 2 },
   stableRow: {
@@ -2526,7 +2526,7 @@ const styles = StyleSheet.create({
     borderColor: palette.primary,
     backgroundColor: theme.tints.primary,
   },
-  stableName: { fontSize: 15, fontWeight: '700', color: palette.primaryText },
+  stableName: { fontSize: 15, fontWeight: '500', color: palette.primaryText },
   stableLocation: { fontSize: 12, color: palette.secondaryText },
   stableMeta: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   rolePill: {
@@ -2539,7 +2539,7 @@ const styles = StyleSheet.create({
     borderColor: palette.border,
     textTransform: 'capitalize',
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '500',
   },
   activePill: {
     paddingHorizontal: 10,
@@ -2548,11 +2548,11 @@ const styles = StyleSheet.create({
     backgroundColor: theme.tints.primary,
     color: palette.primary,
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '500',
   },
   stableForm: { gap: 8, marginTop: 6 },
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: palette.border, marginVertical: 6 },
-  formLabel: { fontSize: 13, fontWeight: '600', color: palette.primaryText },
+  formLabel: { fontSize: 13, fontWeight: '500', color: palette.primaryText },
   formHint: { fontSize: 12, color: palette.secondaryText },
   formHintCentered: { textAlign: 'center' },
   settingsSection: { gap: 8, marginTop: 12 },
@@ -2572,7 +2572,7 @@ const styles = StyleSheet.create({
     backgroundColor: theme.tints.primary,
   },
   settingsOptionCardDisabled: { opacity: 0.6 },
-  settingsOptionTitle: { fontSize: 14, fontWeight: '700', color: palette.primaryText },
+  settingsOptionTitle: { fontSize: 14, fontWeight: '500', color: palette.primaryText },
   settingsOptionTitleActive: { color: palette.primary },
   settingsOptionDesc: { fontSize: 12, color: palette.secondaryText },
   input: {
@@ -2591,7 +2591,7 @@ const styles = StyleSheet.create({
     minWidth: 140,
     textAlign: 'center',
     letterSpacing: 1,
-    fontWeight: '700',
+    fontWeight: '500',
   },
   searchInput: {
     marginBottom: 10,
@@ -2604,7 +2604,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   primaryButtonDisabled: { opacity: 0.5 },
-  primaryButtonText: { color: palette.inverseText, fontWeight: '700', paddingHorizontal: 18 },
+  primaryButtonText: { color: palette.inverseText, fontWeight: '500', paddingHorizontal: 18 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   inlineActionRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   inlineActionButton: {
@@ -2616,7 +2616,7 @@ const styles = StyleSheet.create({
     backgroundColor: palette.surface,
   },
   inlineActionButtonDisabled: { opacity: 0.5 },
-  inlineActionText: { fontSize: 11, fontWeight: '600', color: palette.primaryText },
+  inlineActionText: { fontSize: 11, fontWeight: '500', color: palette.primaryText },
   countText: { fontSize: 12, color: palette.secondaryText },
   horseList: { gap: 8 },
   horseRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingVertical: 4 },
@@ -2630,7 +2630,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  horseName: { fontSize: 14, fontWeight: '600', color: palette.primaryText },
+  horseName: { fontSize: 14, fontWeight: '500', color: palette.primaryText },
   horseMeta: { fontSize: 12, color: palette.secondaryText },
   horseNote: { fontSize: 12, color: palette.secondaryText, marginTop: 2 },
   horsePreview: { width: '100%', height: 120, borderRadius: radius.lg, backgroundColor: palette.surfaceMuted },
@@ -2673,8 +2673,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  paddockName: { fontSize: 14, fontWeight: '700', color: palette.primaryText },
-  paddockCount: { fontSize: 13, fontWeight: '700', color: palette.primary },
+  paddockName: { fontSize: 14, fontWeight: '500', color: palette.primaryText },
+  paddockCount: { fontSize: 13, fontWeight: '500', color: palette.primary },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   seasonPill: {
     borderRadius: radius.full,
@@ -2684,7 +2684,7 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: palette.border,
   },
-  seasonText: { fontSize: 11, fontWeight: '600', color: palette.secondaryText },
+  seasonText: { fontSize: 11, fontWeight: '500', color: palette.secondaryText },
   paddockCaption: { fontSize: 12, color: palette.secondaryText },
   paddockPreview: { width: '100%', height: 140, borderRadius: radius.lg, backgroundColor: palette.surfaceMuted },
   paddockPreviewPlaceholder: {
@@ -2710,7 +2710,7 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: palette.border,
   },
-  imageButtonText: { fontSize: 13, fontWeight: '600', color: palette.primaryText },
+  imageButtonText: { fontSize: 13, fontWeight: '500', color: palette.primaryText },
   imageButtonDanger: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -2722,7 +2722,7 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: 'rgba(249, 95, 95, 0.22)',
   },
-  imageButtonDangerText: { fontSize: 13, fontWeight: '600', color: palette.error },
+  imageButtonDangerText: { fontSize: 13, fontWeight: '500', color: palette.error },
   emptyText: { fontSize: 13, color: palette.secondaryText },
   memberList: { gap: 10 },
   memberRow: {
@@ -2733,7 +2733,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderColor: palette.border,
   },
-  memberName: { fontSize: 15, fontWeight: '700', color: palette.primaryText },
+  memberName: { fontSize: 15, fontWeight: '500', color: palette.primaryText },
   memberMeta: { fontSize: 12, color: palette.secondaryText },
   memberActions: { flexDirection: 'row', gap: 8, alignItems: 'center' },
   roleButton: {
@@ -2744,7 +2744,7 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: palette.border,
   },
-  roleButtonText: { fontSize: 12, fontWeight: '600', textTransform: 'capitalize', color: palette.primaryText },
+  roleButtonText: { fontSize: 12, fontWeight: '500', textTransform: 'capitalize', color: palette.primaryText },
   removeButton: {
     padding: 6,
     borderRadius: radius.full,
@@ -2765,7 +2765,7 @@ const styles = StyleSheet.create({
     backgroundColor: theme.tints.primary,
     borderColor: palette.primary,
   },
-  roleChipText: { fontSize: 12, fontWeight: '600', color: palette.primaryText },
+  roleChipText: { fontSize: 12, fontWeight: '500', color: palette.primaryText },
   roleChipTextActive: { color: palette.primary },
   accessChip: {
     paddingHorizontal: 12,
@@ -2780,7 +2780,7 @@ const styles = StyleSheet.create({
     backgroundColor: theme.tints.primary,
     borderColor: palette.primary,
   },
-  accessChipText: { fontSize: 12, fontWeight: '600', color: palette.primaryText },
+  accessChipText: { fontSize: 12, fontWeight: '500', color: palette.primaryText },
   accessChipTextActive: { color: palette.primary },
   restrictedWrap: { paddingHorizontal: 20, paddingTop: 8 },
   restrictedWrapDesktop: {
@@ -2815,7 +2815,7 @@ const styles = StyleSheet.create({
   stepDotActive: { backgroundColor: palette.primary, borderColor: palette.primary },
   stepDotDone: { backgroundColor: palette.primary, borderColor: palette.primary },
   stepLabelWrap: { flex: 1, gap: 2 },
-  stepLabel: { fontSize: 13, fontWeight: '700', color: palette.primaryText },
+  stepLabel: { fontSize: 13, fontWeight: '500', color: palette.primaryText },
   stepLabelActive: { color: palette.primary },
   stepDesc: { fontSize: 12, color: palette.secondaryText },
   progressTrack: {
@@ -2850,7 +2850,7 @@ const styles = StyleSheet.create({
   secondaryButtonCompact: { flex: 0, paddingHorizontal: 16 },
   secondaryButtonDesktop: { flex: 0, minWidth: 150 },
   secondaryButtonDisabled: { opacity: 0.5 },
-  secondaryButtonLabel: { color: palette.primaryText, fontWeight: '700' },
+  secondaryButtonLabel: { color: palette.primaryText, fontWeight: '500' },
   secondaryButtonLabelDisabled: { color: palette.secondaryText },
   modalOverlay: {
     flex: 1,
@@ -2876,7 +2876,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  completeTitle: { fontSize: 20, fontWeight: '700', color: palette.primaryText },
+  completeTitle: { fontSize: 20, fontWeight: '500', color: palette.primaryText },
   completeText: { fontSize: 14, color: palette.secondaryText, textAlign: 'center' },
   completeActions: { flexDirection: 'row', gap: 10, width: '100%', marginTop: 4 },
   primaryButtonDesktop: { flex: 0, minWidth: 180 },

@@ -1,4 +1,25 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import type { AppDataState, MessagePreview } from '@/context/AppDataContext';
+
+type ChatVisibility = Pick<AppDataState, 'currentUserId' | 'blockedUserIds' | 'conversations'>;
+
+export function isBlockedDirectChat(item: MessagePreview, { currentUserId, blockedUserIds, conversations }: ChatVisibility) {
+  if (item.group || !blockedUserIds.length) return false;
+  const participants = item.participantUserIds ?? item.participantIds ??
+    (conversations[item.id] ?? []).map(message => message.authorId);
+  const others = participants.filter(id => id && id !== currentUserId);
+  return others.length > 0 && others.every(id => blockedUserIds.includes(id));
+}
+
+export function unreadChatBadge(state: ChatVisibility & Pick<AppDataState, 'messages' | 'currentStableId'>) {
+  if (!state.currentStableId || !state.currentUserId) return undefined;
+  let unread = 0;
+  for (const item of state.messages) {
+    if (!item.unreadCount || (item.stableId && item.stableId !== state.currentStableId)) continue;
+    if (!isBlockedDirectChat(item, state)) unread += item.unreadCount;
+  }
+  return unread > 99 ? '99+' : unread || undefined;
+}
 
 export type ChatReadReceipt = {
   userId: string;

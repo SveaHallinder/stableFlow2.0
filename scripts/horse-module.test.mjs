@@ -24,7 +24,7 @@ test('horse module exposes list filters and profile navigation', async () => {
   assert.match(listSql, /label: 'Alla'/);
   assert.match(listSql, /label: 'Mina'/);
   assert.match(listSql, /label: 'Ansvar'/);
-  assert.ok(listSql.includes('router.push(`/horses/${horse.id}`)'));
+  assert.ok(listSql.includes("router.push({ pathname: '/horses/[id]', params: { id: horse.id, from: 'stable-horses' } })"));
 });
 
 test('horse profile route shows the required Phase 2 sections', async () => {

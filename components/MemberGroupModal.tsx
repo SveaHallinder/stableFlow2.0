@@ -1,5 +1,6 @@
+import { MotionModal as Modal } from '@/components/Motion';
 import React from 'react';
-import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppData } from '@/context/AppDataContext';
 import type { ActionResult, LeaveMemberGroupInput, LeaveMemberGroupReceipt, MessagePreview, UserProfile } from '@/context/AppDataContext';
@@ -178,7 +179,7 @@ export function MemberGroupModal({ conversationId, onClose, onLeft, onLeaveGroup
     });
   };
   const handleRemove = (id: string) => runOperation(() => actions.manageMemberGroup({ conversationId, removeUserIds: [id] }), () => {}, {
-    title: `Ta bort ${state.users[id]?.name ?? 'deltagaren'}?`, message: `${state.users[id]?.name ?? 'Deltagaren'} förlorar fortsatt åtkomst till ${group?.title} och får inga nya gruppnotiser. Redan läst eller kopierat innehåll kan inte återkallas.`, confirmLabel: 'Ta bort', destructive: true,
+    title: `Ta bort ${state.users[id]?.name ?? 'deltagaren'}?`, message: `${state.users[id]?.name ?? 'Deltagaren'} förlorar fortsatt åtkomst till ${group?.title} och får inga nya gruppnotiser. Redan läst eller kopierat innehåll kan inte återkallas.`, confirmLabel: 'Ta bort deltagare', destructive: true,
   });
   const handleTransfer = () => {
     if (!successor || !successors.includes(successor)) { setError('Välj en kvarvarande deltagare som gruppansvarig.'); return; }
@@ -194,7 +195,7 @@ export function MemberGroupModal({ conversationId, onClose, onLeft, onLeaveGroup
       title: deleting ? 'Lämna och radera gruppen?' : `Lämna ${group?.title}?`,
       message: deleting ? `Du är sista aktiva deltagaren. Gruppen ${group?.title} och dess meddelanden raderas när du lämnar.`
         : `Du förlorar fortsatt åtkomst till ${group?.title} och får inga nya gruppnotiser.${isOwner && successor ? ` ${state.users[successor]?.name ?? 'Efterträdaren'} blir gruppansvarig.` : ''} Redan läst eller kopierat innehåll kan inte återkallas.`,
-      confirmLabel: deleting ? 'Lämna och radera' : 'Lämna grupp', destructive: true,
+      confirmLabel: deleting ? 'Lämna och radera grupp' : 'Lämna grupp', destructive: true,
     }, false, failure => { if (failure.requiresDeletionConfirmation === true) setRequiresDeletionConfirmation(true); });
   };
   const handleLeave = () => { if (isOwner && remaining.length) { changeMode('leave'); return; } return leave(); };
@@ -253,7 +254,7 @@ const styles = StyleSheet.create({
   sheet: { width: '100%', maxWidth: 620, maxHeight: '92%', backgroundColor: palette.surface, borderRadius: 24, padding: 20, gap: 16, borderWidth: 1, borderColor: palette.border },
   headingRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   headingBody: { flex: 1, minWidth: 0, gap: 4 },
-  heading: { fontFamily: theme.fonts.semibold, fontSize: 19, color: palette.primaryText },
+  heading: { fontFamily: theme.fonts.medium, fontSize: 19, color: palette.primaryText },
   closeButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  groupName: { fontFamily: theme.fonts.semibold, fontSize: 22, color: palette.primaryText },
+  groupName: { fontFamily: theme.fonts.medium, fontSize: 22, color: palette.primaryText },
 });

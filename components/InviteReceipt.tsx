@@ -60,9 +60,9 @@ export function InviteReceipt({ confirmation }: { confirmation: InviteConfirmati
 
 const styles = StyleSheet.create({
   receipt: { padding: 16, gap: 8, borderRadius: 16, backgroundColor: theme.colors.surfaceTint },
-  title: { fontSize: 14, fontWeight: '600', color: theme.colors.primaryText },
+  title: { fontSize: 14, fontWeight: '500', color: theme.colors.primaryText },
   description: { fontSize: 14, lineHeight: 20, color: theme.colors.secondaryText },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  code: { fontSize: 18, fontWeight: '700', color: theme.colors.primaryText, letterSpacing: 1 },
+  code: { fontSize: 18, fontWeight: '500', color: theme.colors.primaryText, letterSpacing: 1 },
   copy: { minHeight: 44, paddingHorizontal: 12, justifyContent: 'center' },
 });

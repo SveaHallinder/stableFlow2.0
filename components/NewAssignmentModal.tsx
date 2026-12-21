@@ -1,6 +1,7 @@
+import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
+import { MotionModal as Modal } from '@/components/Motion';
 import React from 'react';
 import {
-  Modal,
   View,
   Text,
   TouchableOpacity,
@@ -77,6 +78,7 @@ export function NewAssignmentModal({
   mode = 'create',
   onDelete,
 }: NewAssignmentModalProps) {
+  const mobile = !useIsDesktopWeb();
   const defaultDate = initialDate ?? dateOptions[0]?.value ?? '';
   const defaultSlot = initialSlot ?? 'Morning';
   const defaultNote = initialNote ?? '';
@@ -209,8 +211,8 @@ export function NewAssignmentModal({
         <ScrollView style={styles.sheetContainer} contentContainerStyle={styles.sheet} keyboardShouldPersistTaps="handled">
           <View style={styles.header}>
             <View style={styles.titleBlock}>
-              <Text style={styles.eyebrow}>STALLPASS</Text>
-              <Text style={styles.title}>{title}</Text>
+              {!mobile && <Text style={styles.eyebrow}>STALLPASS</Text>}
+              <Text style={[styles.title, mobile && styles.mobileTitle]}>{title}</Text>
             </View>
             <TouchableOpacity style={styles.closeButton} onPress={handleClose} disabled={pending !== null} accessibilityRole="button" accessibilityLabel="Stäng passformuläret">
               <Feather name="x" size={22} color={color.text} />
@@ -227,7 +229,7 @@ export function NewAssignmentModal({
                     key={option.value}
                     disabled={pending !== null}
                     accessibilityRole="button" accessibilityState={{ selected: active, disabled: pending !== null }}
-                    style={[styles.optionChip, active && styles.optionChipActive]}
+                    style={[styles.optionChip, mobile && styles.mobileOption, active && (mobile ? styles.mobileSelected : styles.optionChipActive)]}
                     onPress={() => setSelectedDate(option.value)}
                   >
                     <Text style={[styles.optionChipLabel, active && styles.optionChipLabelActive]}>
@@ -249,7 +251,7 @@ export function NewAssignmentModal({
                     key={slot.value}
                     disabled={pending !== null}
                     accessibilityRole="button" accessibilityState={{ selected: active, disabled: pending !== null }}
-                    style={[styles.optionChip, active && styles.optionChipActive]}
+                    style={[styles.optionChip, mobile && styles.mobileOption, active && (mobile ? styles.mobileSelected : styles.optionChipActive)]}
                     onPress={() => setSelectedSlot(slot.value)}
                   >
                     <Text style={[styles.optionChipLabel, active && styles.optionChipLabelActive]}>
@@ -273,7 +275,7 @@ export function NewAssignmentModal({
               accessibilityLabel="Passets benämning"
               placeholder="Ex. Mockning, Harva ridhus"
               placeholderTextColor={color.textMuted}
-              style={styles.compactInput}
+              style={[styles.compactInput, mobile && styles.mobileField]}
             />
           </View>
 
@@ -293,7 +295,7 @@ export function NewAssignmentModal({
               }}
               placeholder="07:00"
               placeholderTextColor={color.textMuted}
-              style={styles.compactInput}
+              style={[styles.compactInput, mobile && styles.mobileField]}
               keyboardType="numbers-and-punctuation"
             />
           </View>
@@ -307,7 +309,7 @@ export function NewAssignmentModal({
               accessibilityLabel="Passets anteckning"
               placeholder="Beskrivning (valfritt)"
               placeholderTextColor={color.textMuted}
-              style={styles.noteInput}
+              style={[styles.noteInput, mobile && styles.mobileField]}
               multiline
               numberOfLines={4}
             />
@@ -316,13 +318,13 @@ export function NewAssignmentModal({
           {members ? <View style={styles.section}>
             <Text style={styles.assignToggleLabel}>Ansvarig</Text>
             <TouchableOpacity accessibilityRole="button" accessibilityLabel="Låt passet vara öppet" aria-pressed={assigneeId === null}
-              disabled={pending !== null} style={[styles.assignToggle, assigneeId === null && styles.assignToggleActive]}
+              disabled={pending !== null} style={[styles.assignToggle, mobile && styles.mobileOption, assigneeId === null && (mobile ? styles.mobileSelected : styles.assignToggleActive)]}
               onPress={() => setAssigneeId(null)}>
               <Text style={[styles.assignToggleLabel, assigneeId === null && styles.assignToggleLabelActive]}>Låt passet vara öppet</Text>
             </TouchableOpacity>
             {members.map(member => <TouchableOpacity key={member.id} accessibilityRole="button"
               accessibilityLabel={`Tilldela ${member.name}`} aria-pressed={assigneeId === member.id}
-              disabled={pending !== null} style={[styles.assignToggle, assigneeId === member.id && styles.assignToggleActive]}
+              disabled={pending !== null} style={[styles.assignToggle, mobile && styles.mobileOption, assigneeId === member.id && (mobile ? styles.mobileSelected : styles.assignToggleActive)]}
               onPress={() => setAssigneeId(member.id)}>
               <Text style={[styles.assignToggleLabel, assigneeId === member.id && styles.assignToggleLabelActive]}>{member.name}</Text>
             </TouchableOpacity>)}
@@ -330,7 +332,7 @@ export function NewAssignmentModal({
           </View> : <>
           <TouchableOpacity
             disabled={pending !== null}
-            style={[styles.assignToggle, assignToMe && styles.assignToggleActive]}
+            style={[styles.assignToggle, mobile && styles.mobileOption, assignToMe && (mobile ? styles.mobileSelected : styles.assignToggleActive)]}
             onPress={() => setAssignToMe((prev) => !prev)}
           >
             <Text style={[styles.assignToggleLabel, assignToMe && styles.assignToggleLabelActive]}>
@@ -353,11 +355,11 @@ export function NewAssignmentModal({
           {error ? <Text accessibilityRole="alert" style={styles.errorText}>{error}</Text> : null}
 
           <View style={styles.actionRow}>
-            <TouchableOpacity style={styles.secondaryButton} accessibilityRole="button" disabled={pending !== null} onPress={handleClose}>
+            <TouchableOpacity style={[styles.secondaryButton, mobile && styles.mobileCancel]} accessibilityRole="button" disabled={pending !== null} onPress={handleClose}>
               <Text style={styles.secondaryButtonLabel}>Avbryt</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.primaryButton} accessibilityRole="button" disabled={pending !== null} onPress={handleSubmit}>
-              <Text style={styles.primaryButtonLabel}>{pending === 'save' ? 'Sparar pass…' : primaryLabel}</Text>
+            <TouchableOpacity style={[styles.primaryButton, mobile && styles.mobileSubmit]} accessibilityRole="button" disabled={pending !== null} onPress={handleSubmit}>
+              <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.primaryButtonLabel, mobile && { color: color.card }]}>{pending === 'save' ? 'Sparar pass…' : primaryLabel}</Text>
             </TouchableOpacity>
           </View>
         </ScrollView>
@@ -367,14 +369,20 @@ export function NewAssignmentModal({
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  titleBlock: { gap: 6, flex: 1 },
-  eyebrow: { fontFamily: theme.fonts.semibold, fontSize: 11, letterSpacing: 1.3, color: theme.colors.secondaryText },
-  closeButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  mobileTitle: { fontSize: 23, lineHeight: 29, letterSpacing: -0.5 },
+  mobileOption: { backgroundColor: '#F5F7FA', minHeight: 44, paddingHorizontal: 12, borderWidth: 0 },
+  mobileSelected: { backgroundColor: '#DCEEFF', borderWidth: 0 },
+  mobileField: { backgroundColor: '#F6F8FB', borderWidth: 0, borderRadius: 14 },
+  mobileSubmit: { minHeight: 48, borderRadius: radius.full, backgroundColor: color.text, paddingVertical: 12 },
+  mobileCancel: { minHeight: 48, borderWidth: 0, borderRadius: radius.full },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16 },
+  titleBlock: { gap: 8, flex: 1 },
+  eyebrow: { fontFamily: theme.fonts.medium, fontSize: 11, letterSpacing: 1.3, color: theme.colors.secondaryText },
+  closeButton: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   description: { fontFamily: theme.fonts.regular, fontSize: 13, lineHeight: 20, color: theme.colors.secondaryText },
   overlay: {
     flex: 1,
-    justifyContent: Platform.OS === 'web' ? 'center' : 'flex-end',
+    justifyContent: 'flex-end',
     alignItems: 'center',
     backgroundColor: 'rgba(0,0,0,0.28)',
   },
@@ -408,18 +416,18 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   title: {
-    fontFamily: theme.fonts.semibold,
+    fontFamily: theme.fonts.medium,
     fontSize: 24,
-    fontWeight: '600',
+    fontWeight: '500',
     color: color.text,
   },
   section: {
-    gap: 10,
+    gap: 8,
   },
   sectionTitle: {
     fontFamily: theme.fonts.medium,
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '500',
     color: color.text,
     letterSpacing: 0.3,
   },
@@ -429,9 +437,9 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   optionChip: {
-    minHeight: 44,
+    minHeight: 48,
     justifyContent: 'center',
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: radius.full,
     backgroundColor: color.card,
@@ -450,15 +458,15 @@ const styles = StyleSheet.create({
   },
   optionChipLabelActive: {
     color: color.text,
-    fontWeight: '600',
+    fontWeight: '500',
   },
   noteInput: {
     fontFamily: theme.fonts.regular,
     borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: 'rgba(15,22,34,0.12)',
-    paddingHorizontal: 14,
-    paddingVertical: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 16,
     fontSize: 16,
     color: color.text,
     minHeight: 90,
@@ -470,19 +478,19 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: 'rgba(15,22,34,0.12)',
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
     fontSize: 16,
     color: color.text,
   },
   assignToggle: {
     borderRadius: radius.full,
-    paddingVertical: 10,
+    paddingVertical: 8,
     paddingHorizontal: 16,
     backgroundColor: color.card,
     borderWidth: 1,
     borderColor: theme.colors.border,
-    minHeight: 46,
+    minHeight: 48,
     justifyContent: 'center',
   },
   assignToggleActive: {
@@ -499,22 +507,22 @@ const styles = StyleSheet.create({
   assignToggleLabelActive: {
     fontFamily: theme.fonts.medium,
     color: color.text,
-    fontWeight: '600',
+    fontWeight: '500',
   },
   actionRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    gap: 12,
-    marginTop: 4,
+    gap: 16,
+    marginTop: 8,
   },
   secondaryButton: {
-    minHeight: 48,
+    minHeight: 56,
     flex: 1,
     borderRadius: radius.full,
-    borderWidth: 1,
+    borderWidth: 0,
     borderColor: 'rgba(15,22,34,0.12)',
-    paddingVertical: 12,
+    paddingVertical: 16,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -525,13 +533,13 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   primaryButton: {
-    minHeight: 48,
+    minHeight: 56,
     flex: 1,
-    borderRadius: radius.full,
+    borderRadius: 8,
     backgroundColor: color.card,
     borderWidth: 1,
     borderColor: color.text,
-    paddingVertical: 12,
+    paddingVertical: 16,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -539,9 +547,9 @@ const styles = StyleSheet.create({
     fontFamily: theme.fonts.medium,
     fontSize: 16,
     color: color.text,
-    fontWeight: '600',
+    fontWeight: '500',
   },
-  deleteButton: {
+  deleteButton: { justifyContent: 'center', minHeight: 48,
     alignSelf: 'flex-start',
     paddingVertical: 8,
   },
@@ -549,6 +557,6 @@ const styles = StyleSheet.create({
     fontFamily: theme.fonts.medium,
     fontSize: 14,
     color: systemPalette.error,
-    fontWeight: '600',
+    fontWeight: '500',
   },
 });

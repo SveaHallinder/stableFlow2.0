@@ -28,6 +28,7 @@ export type FeedFocus = {
   label: string;
   items: FeedFocusItem[];
   totalCount: number;
+  plannedCount: number;
   checkedCount: number;
   deviationCount: number;
 };
@@ -39,7 +40,9 @@ export const feedSlotLabels: Record<FeedSlot, string> = {
 };
 
 export function getCurrentFeedSlot(now: Date = new Date()): FeedSlot {
-  const hour = now.getHours();
+  const hour = Number(new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'Europe/Stockholm', hour: '2-digit', hourCycle: 'h23',
+  }).format(now));
   if (hour < 10) return 'morning';
   if (hour < 14) return 'lunch';
   return 'evening';
@@ -88,14 +91,16 @@ export function deriveFeedFocus({
     };
   });
 
-  const checkedCount = items.filter((item) => Boolean(item.check?.checkedAt)).length;
+  const planned = items.filter((item) => item.plan);
+  const checkedCount = planned.filter((item) => Boolean(item.check?.checkedAt)).length;
   const deviationCount = items.filter((item) => Boolean(item.check?.deviationNote)).length;
 
   return {
     slot,
     label: feedSlotLabels[slot],
-    items,
+    items: [...planned, ...items.filter((item) => !item.plan)],
     totalCount: items.length,
+    plannedCount: planned.length,
     checkedCount,
     deviationCount,
   };

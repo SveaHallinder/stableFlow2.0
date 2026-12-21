@@ -1,10 +1,11 @@
+import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
 import { InviteReceipt } from '@/components/InviteReceipt';
 import type { InviteConfirmation } from '@/context/AppDataContext';
 import React from 'react';
 import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { OnboardingShell } from '@/components/OnboardingShell';
-import { Card } from '@/components/Primitives';
+import { mobileUI, Card } from '@/components/Primitives';
 import { theme } from '@/components/theme';
 import { radius } from '@/design/tokens';
 import { useAppData, type UserRole, type StableMembership } from '@/context/AppDataContext';
@@ -108,6 +109,7 @@ const roleOptions: RoleOption[] = [
 ];
 
 export default function OnboardingMembers() {
+  const mobile = !useIsDesktopWeb();
   const router = useRouter();
   const toast = useToast();
   const params = useLocalSearchParams();
@@ -232,24 +234,28 @@ export default function OnboardingMembers() {
     }
   }, [actions, draft.email, draft.name, draft.phone, selectedRole, selectedStableIds, toast]);
 
+  const fromMembers = returnTo === '/members';
   const handleBack = React.useCallback(() => {
-    if (returnTo) {
+    if (fromMembers && router.canGoBack()) {
+      router.back();
+    } else if (returnTo) {
       router.replace(returnTo);
     } else {
       router.back();
     }
-  }, [returnTo, router]);
+  }, [fromMembers, returnTo, router]);
 
   return (
     <OnboardingShell
-      title="Medlemmar"
-      subtitle="Valfritt: Bjud in personer och välj deras roll."
+      title={fromMembers ? 'Bjud in medlem' : 'Medlemmar'}
+      headerBack={fromMembers ? handleBack : undefined}
+      subtitle={fromMembers ? undefined : 'Valfritt: Bjud in personer och välj deras roll.'}
       step={1}
       total={1}
       allowExit={false}
       onNext={handleBack}
       disableNext={savingInvite}
-      nextLabel="Tillbaka till introduktionen"
+      nextLabel={fromMembers ? 'Tillbaka till medlemmar' : 'Tillbaka till introduktionen'}
       showProgress={false}
     >
       <Card tone="muted" style={styles.card}>
@@ -278,7 +284,7 @@ export default function OnboardingMembers() {
             );
           })}
         </View>
-        <Text style={styles.sectionHint}>{memberCount} medlem(ar) kopplade till valda stall.</Text>
+        <Text style={styles.sectionHint}>Medlemmar i valda stall: {memberCount}</Text>
       </Card>
 
       <Card tone="muted" style={styles.card}>
@@ -329,8 +335,8 @@ export default function OnboardingMembers() {
         />
         <InviteReceipt confirmation={inviteReceipt} />
         {inviteError && <Text accessibilityRole="alert" style={{ color: palette.error }}>{inviteError}</Text>}
-        <TouchableOpacity disabled={savingInvite} style={styles.primaryButton} onPress={handleInvite} activeOpacity={0.9}>
-          <Text style={styles.primaryLabel}>{savingInvite ? 'Skapar inbjudan…' : 'Skapa inbjudan'}</Text>
+        <TouchableOpacity disabled={savingInvite} style={[styles.primaryButton, mobile && mobileUI.primary]} onPress={handleInvite} activeOpacity={0.9}>
+          <Text style={[styles.primaryLabel, mobile && mobileUI.primaryLabel]}>{savingInvite ? 'Skapar inbjudan…' : 'Skapa inbjudan'}</Text>
         </TouchableOpacity>
       </Card>
     </OnboardingShell>
@@ -339,7 +345,7 @@ export default function OnboardingMembers() {
 
 const styles = StyleSheet.create({
   card: { padding: 16, gap: 12, borderRadius: radius.lg },
-  sectionTitle: { fontSize: 16, fontWeight: '700', color: palette.primaryText },
+  sectionTitle: { fontSize: 16, fontWeight: '500', color: palette.primaryText },
   sectionHint: { fontSize: 12, color: palette.secondaryText },
   input: {
     borderWidth: StyleSheet.hairlineWidth,
@@ -359,7 +365,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
     alignItems: 'center',
   },
-  primaryLabel: { color: palette.primaryText, fontWeight: '600' },
+  primaryLabel: { color: palette.primaryText, fontWeight: '500' },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: {
     paddingVertical: 6,
@@ -371,7 +377,7 @@ const styles = StyleSheet.create({
   },
   chipActive: { backgroundColor: palette.surface, borderColor: palette.primaryText },
   chipText: { fontSize: 12, color: palette.primaryText },
-  chipTextActive: { color: palette.primaryText, fontWeight: '600' },
+  chipTextActive: { color: palette.primaryText, fontWeight: '500' },
   roleList: { gap: 10 },
   roleCard: {
     padding: 12,
@@ -382,7 +388,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   roleCardActive: { borderColor: palette.primaryText, backgroundColor: palette.surfaceTint },
-  roleTitle: { fontSize: 14, fontWeight: '600', color: palette.primaryText },
+  roleTitle: { fontSize: 14, fontWeight: '500', color: palette.primaryText },
   roleTitleActive: { color: palette.primary },
   roleText: { fontSize: 12, color: palette.secondaryText },
 });

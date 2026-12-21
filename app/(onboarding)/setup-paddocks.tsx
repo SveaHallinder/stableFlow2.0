@@ -1,9 +1,10 @@
+import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
 import React from 'react';
 import { Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { OnboardingShell } from '@/components/OnboardingShell';
-import { Card } from '@/components/Primitives';
+import { mobileUI, Card } from '@/components/Primitives';
 import { theme } from '@/components/theme';
 import { radius } from '@/design/tokens';
 import { useAppData } from '@/context/AppDataContext';
@@ -15,6 +16,7 @@ import { getPaddockHorseNames, hasUnconfirmedPaddockLinks } from '@/lib/paddockL
 const palette = theme.colors;
 
 export default function OnboardingPaddocks() {
+  const mobile = !useIsDesktopWeb();
   const router = useRouter();
   const toast = useToast();
   const params = useLocalSearchParams();
@@ -118,7 +120,7 @@ export default function OnboardingPaddocks() {
     if (savingPaddockRef.current || !state.paddockLinksReady || !linksReady) return;
     savingPaddockRef.current = true;
     try {
-      const confirmed = await confirmAction({ title: 'Ta bort hage?', message: 'Detta går inte att ångra.', confirmLabel: 'Ta bort', destructive: true });
+      const confirmed = await confirmAction({ title: 'Ta bort hage?', message: 'Detta går inte att ångra.', confirmLabel: 'Ta bort hage', destructive: true });
       if (!confirmed) return;
       setPaddockPending('delete');
       setPaddockError(null);
@@ -215,8 +217,8 @@ export default function OnboardingPaddocks() {
             <Text style={styles.emptyText}>Lägg till hästar först.</Text>
           ) : null}
         </View>
-        <TouchableOpacity style={styles.primaryButton} disabled={Boolean(paddockPending) || !state.paddockLinksReady} onPress={handleAddPaddock} activeOpacity={0.9}>
-          <Text style={styles.primaryLabel}>Spara hage</Text>
+        <TouchableOpacity style={[styles.primaryButton, mobile && mobileUI.primary]} disabled={Boolean(paddockPending) || !state.paddockLinksReady} onPress={handleAddPaddock} activeOpacity={0.9}>
+          <Text style={[styles.primaryLabel, mobile && mobileUI.primaryLabel]}>Spara hage</Text>
         </TouchableOpacity>
       </Card>
 
@@ -258,7 +260,7 @@ export default function OnboardingPaddocks() {
 
 const styles = StyleSheet.create({
   card: { padding: 16, gap: 12, borderRadius: radius.lg },
-  sectionTitle: { fontSize: 16, fontWeight: '700', color: palette.primaryText },
+  sectionTitle: { fontSize: 16, fontWeight: '500', color: palette.primaryText },
   sectionHint: { fontSize: 12, color: palette.secondaryText },
   input: {
     borderWidth: StyleSheet.hairlineWidth,
@@ -278,7 +280,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
     alignItems: 'center',
   },
-  primaryLabel: { color: palette.primaryText, fontWeight: '600' },
+  primaryLabel: { color: palette.primaryText, fontWeight: '500' },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: {
     paddingVertical: 6,
@@ -290,7 +292,7 @@ const styles = StyleSheet.create({
   },
   chipActive: { backgroundColor: palette.surface, borderColor: palette.primaryText },
   chipText: { fontSize: 12, color: palette.primaryText },
-  chipTextActive: { color: palette.primaryText, fontWeight: '600' },
+  chipTextActive: { color: palette.primaryText, fontWeight: '500' },
   list: { gap: 10 },
   listRow: {
     flexDirection: 'row',
@@ -302,7 +304,7 @@ const styles = StyleSheet.create({
     borderColor: palette.border,
     backgroundColor: palette.surface,
   },
-  listTitle: { fontSize: 14, fontWeight: '600', color: palette.primaryText },
+  listTitle: { fontSize: 14, fontWeight: '500', color: palette.primaryText },
   listMeta: { fontSize: 12, color: palette.secondaryText, marginTop: 4 },
   iconButton: {
     width: 32,

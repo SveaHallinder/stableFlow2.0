@@ -160,7 +160,7 @@ export default function ProfileScreen() {
   }, [highlightDefaultPass]);
 
   const handleOpenMembers = React.useCallback(() => {
-    router.push('/members');
+    router.push('/members?from=profile');
   }, [router]);
   const handleOpenSettings = React.useCallback(() => {
     router.push('/settings/account');
@@ -201,7 +201,7 @@ export default function ProfileScreen() {
 
   if (!currentUser) {
     return (
-      <LinearGradient colors={theme.gradients.background} style={styles.background}>
+      <LinearGradient colors={isDesktopWeb ? theme.gradients.dashboard : theme.gradients.mobileProfile} locations={isDesktopWeb ? [0, 0.18, 1] : [0, 0.18, 0.38, 1]} style={styles.background}>
         <SafeAreaView style={styles.safeArea}>
           <ScreenHeader
             style={[styles.pageHeader, isDesktopWeb && styles.pageHeaderDesktop]}
@@ -233,9 +233,11 @@ export default function ProfileScreen() {
         ? 'Läsa'
         : '';
   const hasAwayNotices = currentUser.awayNotices.length > 0;
+  const stableLocation = currentStable?.location?.trim();
+  const showStableLocation = stableLocation && stableLocation.toLowerCase() !== currentUser.location?.trim().toLowerCase();
 
   const heroSection = (
-    <View style={[styles.profileHero, isDesktopWeb && styles.profileHeroDesktop]}>
+    <View style={[styles.profileHero, isDesktopWeb ? styles.profileHeroDesktop : styles.mobileHero]}>
       <View style={styles.profileHeroContent}>
         <Avatar
           source={currentUser.avatar}
@@ -243,20 +245,21 @@ export default function ProfileScreen() {
           accessibilityLabel={`${currentUser.name} profilbild`}
         />
         <View style={styles.heroTextBlock}>
+          {!isDesktopWeb && <Text style={styles.mobileName}>{currentUser.name}</Text>}
           <DetailRow icon="heart" text={currentUser.horses.join(', ') || 'Ingen häst kopplad ännu'} />
           <DetailRow icon="map-pin" text={currentUser.location} />
           <DetailRow icon="phone" text={currentUser.phone} />
         </View>
       </View>
       <Text style={styles.heroRole}>
-        {stableLabel} · {roleLabel}{accessLabel ? ` · ${accessLabel}` : ''}
+        {stableLabel}{showStableLocation ? ` (${stableLocation})` : ''} · {roleLabel}{accessLabel ? ` · ${accessLabel}` : ''}
       </Text>
       <View style={styles.profileActionRow}>
-        <TouchableOpacity style={styles.primaryActionButton} onPress={scrollToDefaultPass} accessibilityRole="button" activeOpacity={0.85}>
+        <TouchableOpacity style={[styles.primaryActionButton, !isDesktopWeb && styles.mobileTool]} onPress={scrollToDefaultPass} accessibilityRole="button" accessibilityLabel="Välj passdagar" activeOpacity={0.85}>
           <Feather name="calendar" size={14} color={palette.primaryText} />
-          <Text style={styles.primaryActionLabel}>Standardpass</Text>
+          <Text style={styles.primaryActionLabel}>Välj passdagar</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={styles.secondaryActionButton} onPress={handleOpenSettings} accessibilityRole="button" activeOpacity={0.85}>
+        <TouchableOpacity style={[styles.secondaryActionButton, !isDesktopWeb && styles.mobileTool]} onPress={handleOpenSettings} accessibilityRole="button" activeOpacity={0.85}>
           <Feather name="settings" size={14} color={palette.primaryText} />
           <Text style={styles.secondaryActionLabel}>Kontoinställningar</Text>
         </TouchableOpacity>
@@ -437,7 +440,7 @@ export default function ProfileScreen() {
           <View style={styles.sectionDot} />
           <Text style={styles.sectionCount}>{upcomingAssignments.length}</Text>
         </View>
-        <TouchableOpacity style={styles.sectionActionButton} onPress={() => router.push('/calendar?view=mine')} activeOpacity={0.85} accessibilityRole="button">
+        <TouchableOpacity style={styles.sectionActionButton} onPress={() => router.push('/calendar?section=pass&view=all')} activeOpacity={0.85} accessibilityRole="button">
           <Text style={styles.sectionAction}>Visa schema</Text>
         </TouchableOpacity>
       </View>
@@ -477,12 +480,12 @@ export default function ProfileScreen() {
   ) : null;
 
   return (
-    <LinearGradient colors={theme.gradients.background} style={styles.background}>
-      <SafeAreaView style={styles.safeArea}>
+    <LinearGradient colors={isDesktopWeb ? theme.gradients.dashboard : theme.gradients.mobileProfile} locations={isDesktopWeb ? [0, 0.18, 1] : [0, 0.18, 0.38, 1]} style={styles.background}>
+      <SafeAreaView edges={['top', 'left', 'right']} style={[styles.safeArea, styles.heroHeader]}>
         <ScreenHeader
           style={[styles.pageHeader, isDesktopWeb && styles.pageHeaderDesktop]}
           title="Min profil"
-          subtitle={currentUser.name}
+          subtitle={isDesktopWeb ? currentUser.name : undefined}
           showSearch={false}
           left={<HeaderIconButton accessibilityLabel="Tillbaka" onPress={handleBack}><Feather name="arrow-left" size={20} color={palette.primaryText} /></HeaderIconButton>}
           right={
@@ -494,7 +497,7 @@ export default function ProfileScreen() {
             </HeaderIconButton>
           }
         />
-        {!isDesktopWeb ? <StableSwitcher /> : null}
+        {!isDesktopWeb ? <StableSwitcher multipleOnly showLocation={false} /> : null}
         <ScrollView
           ref={scrollRef}
           style={styles.scroll}
@@ -508,6 +511,7 @@ export default function ProfileScreen() {
             />
           }
         >
+          <View pointerEvents="none" style={styles.heroBackdrop} />
           {isDesktopWeb ? (
             <View style={styles.desktopLayout}>
               <View style={styles.desktopSidebar}>
@@ -574,13 +578,21 @@ const AssignmentCard = React.memo(function AssignmentCard({
   isPending: boolean;
   onTakeAssignment: (assignmentId: string) => void | Promise<void>;
 }) {
+  const router = useRouter();
   const status = assignmentStatusStyles[assignment.status];
 
   return (
     <Card tone="muted" style={styles.assignmentCard}>
-      <View style={styles.assignmentHeader}>
+      <TouchableOpacity
+        accessibilityRole="button"
+        accessibilityLabel={`Visa ${assignment.label} · ${formatDateLabel(assignment.date)} ${timeLabel}`}
+        onPress={() => router.push({ pathname: '/calendar', params: {
+          assignmentId: assignment.id, date: assignment.date, section: 'pass',
+        } })}
+        style={styles.assignmentHeader}
+      >
         <View style={styles.assignmentInfo}>
-          <Text style={styles.assignmentTitle}>{formatAssignmentTitle(assignment)}</Text>
+          <Text style={styles.assignmentTitle}>{assignment.label}</Text>
           <Text style={styles.assignmentMeta}>
             {formatDateLabel(assignment.date)} · {timeLabel}
           </Text>
@@ -588,7 +600,8 @@ const AssignmentCard = React.memo(function AssignmentCard({
         <View style={[styles.assignmentStatus, { backgroundColor: status.background }]}>
           <Text style={[styles.assignmentStatusText, { color: status.text }]}>{status.label}</Text>
         </View>
-      </View>
+        <Feather name="chevron-right" size={16} color={palette.secondaryText} />
+      </TouchableOpacity>
       {assigneeName ? (
         <Text style={styles.assignmentAssignee}>Ansvar: {isCurrentUser ? 'Du' : assigneeName}</Text>
       ) : null}
@@ -600,7 +613,7 @@ const AssignmentCard = React.memo(function AssignmentCard({
           onPress={() => void onTakeAssignment(assignment.id)}
           disabled={isPending}
           accessibilityRole="button"
-          accessibilityLabel={isPending ? 'Tar passet' : `Ta ${formatAssignmentTitle(assignment)}`}
+          accessibilityLabel={isPending ? 'Tar passet' : `Ta ${assignment.label}`}
           accessibilityState={{ disabled: isPending, busy: isPending }}
         >
           {isPending ? <ActivityIndicator size="small" color={palette.primaryText} /> : null}
@@ -621,20 +634,6 @@ function formatDateLabel(isoDate: string) {
   });
 }
 
-function formatAssignmentTitle(assignment: Assignment) {
-  const label = assignment.label.toLowerCase();
-  if (label.includes('morgon')) {
-    return 'Morgonpass';
-  }
-  if (label.includes('kväll')) {
-    return 'Kvällspass';
-  }
-  if (label.includes('lunch')) {
-    return 'Lunchpass';
-  }
-  return assignment.label;
-}
-
 function formatRange(start: string, end: string) {
   const startDate = new Date(`${start}T00:00:00`);
   const endDate = new Date(`${end}T00:00:00`);
@@ -645,21 +644,27 @@ function formatRange(start: string, end: string) {
 }
 
 const styles = StyleSheet.create({
+  mobileHero: { backgroundColor: 'transparent', shadowOpacity: 0, elevation: 0, paddingHorizontal: 0, gap: 14 },
+  mobileName: { fontSize: 19, lineHeight: 24, fontFamily: theme.fonts.medium, color: palette.primaryText },
+  mobileTool: { borderWidth: 0, backgroundColor: '#EDF4FB', borderRadius: radius.full, paddingHorizontal: 10, minHeight: 44 },
   background: {
     flex: 1,
   },
   safeArea: {
     flex: 1,
-    backgroundColor: palette.background,
+    backgroundColor: 'transparent',
   },
+  heroHeader: { backgroundColor: 'transparent' },
+  heroBackdrop: { position: 'absolute', top: 0, left: -2048, right: -2048, height: 64, backgroundColor: 'transparent' },
   scroll: {
+    backgroundColor: 'transparent',
     flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: 21,
+    paddingHorizontal: 16,
     paddingBottom: 120,
-    gap: 36,
-    paddingTop: 28,
+    gap: 24,
+    paddingTop: 16,
   },
   scrollContentDesktop: {
     maxWidth: 1400,
@@ -676,8 +681,8 @@ const styles = StyleSheet.create({
   },
   loadingTitle: {
     fontSize: 18,
-    fontFamily: theme.fonts.semibold,
-    fontWeight: '600',
+    fontFamily: theme.fonts.medium,
+    fontWeight: '500',
     color: palette.primaryText,
   },
   loadingSubtitle: {
@@ -693,9 +698,9 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   desktopSidebar: {
-    width: 340,
+    width: 368,
     flexShrink: 0,
-    gap: 18,
+    gap: 16,
   },
   desktopMain: {
     flex: 1,
@@ -710,11 +715,15 @@ const styles = StyleSheet.create({
     width: '100%',
     alignSelf: 'center',
     paddingHorizontal: 48,
-    marginBottom: 12,
+    marginBottom: 16,
   },
   profileHero: {
+    ...theme.shadows.card,
+    backgroundColor: palette.surface,
+    paddingHorizontal: 16,
+    borderRadius: radius.md,
     gap: 16,
-    paddingVertical: 6,
+    paddingVertical: 16,
   },
   profileHeroDesktop: {
     paddingHorizontal: 24,
@@ -723,16 +732,16 @@ const styles = StyleSheet.create({
   profileHeroContent: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 16,
   },
   avatar: {
-    width: 75,
-    height: 75,
+    width: 72,
+    height: 72,
     borderRadius: radius.full,
   },
   heroTextBlock: {
     flex: 1,
-    gap: 5,
+    gap: 8,
   },
   heroRole: {
     fontSize: 12,
@@ -743,7 +752,7 @@ const styles = StyleSheet.create({
   detailRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
+    gap: 8,
   },
   detailIcon: {
     width: 17,
@@ -759,7 +768,7 @@ const styles = StyleSheet.create({
     fontWeight: '400',
     color: palette.primaryText,
   },
-  profileActionRow: {
+  profileActionRow: { justifyContent: 'space-between',
     flexDirection: 'row',
     alignItems: 'center',
     flexWrap: 'wrap',
@@ -768,13 +777,13 @@ const styles = StyleSheet.create({
   primaryActionButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    minHeight: 44,
+    gap: 8,
+    minHeight: 48,
     backgroundColor: palette.surface,
     borderWidth: 1,
     borderColor: palette.border,
-    borderRadius: radius.full,
-    paddingHorizontal: 14,
+    borderRadius: 8,
+    paddingHorizontal: 16,
     paddingVertical: 8,
   },
   primaryActionLabel: {
@@ -786,13 +795,13 @@ const styles = StyleSheet.create({
   secondaryActionButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    minHeight: 44,
+    gap: 8,
+    minHeight: 48,
     backgroundColor: palette.surface,
-    borderWidth: 1,
+    borderWidth: 0,
     borderColor: palette.border,
     borderRadius: radius.full,
-    paddingHorizontal: 14,
+    paddingHorizontal: 8,
     paddingVertical: 8,
   },
   secondaryActionLabel: {
@@ -802,11 +811,11 @@ const styles = StyleSheet.create({
     color: palette.primaryText,
   },
   infoCard: {
-    gap: 12,
-    paddingHorizontal: 20,
-    paddingVertical: 18,
-    borderWidth: 1,
-    borderRadius: radius.sm,
+    gap: 16,
+    paddingHorizontal: 24,
+    paddingVertical: 16,
+    borderWidth: 0,
+    borderRadius: radius.md,
     backgroundColor: palette.surface,
   },
   infoTitle: {
@@ -825,10 +834,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
-    gap: 10,
+    gap: 8,
   },
   infoAction: {
-    minHeight: 44,
+    minHeight: 48,
     justifyContent: 'center',
     alignSelf: 'flex-start',
     backgroundColor: palette.surface,
@@ -840,12 +849,12 @@ const styles = StyleSheet.create({
   },
   infoActionText: {
     fontSize: 13,
-    fontFamily: theme.fonts.semibold,
-    fontWeight: '600',
+    fontFamily: theme.fonts.medium,
+    fontWeight: '500',
     color: palette.primaryText,
   },
   infoSecondaryAction: {
-    minHeight: 44,
+    minHeight: 48,
     justifyContent: 'center',
     alignSelf: 'flex-start',
     backgroundColor: surfacePresets.section,
@@ -855,16 +864,16 @@ const styles = StyleSheet.create({
   },
   infoSecondaryActionText: {
     fontSize: 13,
-    fontFamily: theme.fonts.semibold,
-    fontWeight: '600',
+    fontFamily: theme.fonts.medium,
+    fontWeight: '500',
     color: palette.primary,
   },
   adminCard: {
-    gap: 12,
-    paddingHorizontal: 20,
-    paddingVertical: 18,
-    borderWidth: 1,
-    borderRadius: radius.sm,
+    gap: 16,
+    paddingHorizontal: 24,
+    paddingVertical: 16,
+    borderWidth: 0,
+    borderRadius: radius.md,
     backgroundColor: palette.surface,
   },
   adminTitle: {
@@ -880,7 +889,7 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   adminAction: {
-    minHeight: 44,
+    minHeight: 48,
     justifyContent: 'center',
     alignSelf: 'flex-start',
     backgroundColor: palette.surface,
@@ -892,19 +901,19 @@ const styles = StyleSheet.create({
   },
   adminActionText: {
     fontSize: 13,
-    fontFamily: theme.fonts.semibold,
-    fontWeight: '600',
+    fontFamily: theme.fonts.medium,
+    fontWeight: '500',
     color: palette.primaryText,
   },
   defaultPassAnchor: {
     width: '100%',
   },
   defaultPassCard: {
-    paddingHorizontal: 12,
-    paddingVertical: 12,
-    gap: 14,
-    borderWidth: 1,
-    borderRadius: radius.sm,
+    paddingHorizontal: 16,
+    paddingVertical: 16,
+    gap: 16,
+    borderWidth: 0,
+    borderRadius: radius.md,
     backgroundColor: palette.surface,
   },
   defaultPassCardHighlight: {
@@ -917,7 +926,7 @@ const styles = StyleSheet.create({
     elevation: 1,
   },
   defaultPassHeader: {
-    gap: 6,
+    gap: 8,
   },
   defaultPassTitle: {
     fontSize: 17,
@@ -932,10 +941,10 @@ const styles = StyleSheet.create({
     lineHeight: 17,
   },
   defaultPassGrid: {
-    gap: 12,
+    gap: 16,
   },
   defaultPassRow: {
-    gap: 10,
+    gap: 8,
   },
   defaultPassRowLabel: {
     fontSize: 12,
@@ -950,12 +959,12 @@ const styles = StyleSheet.create({
   },
   defaultPassChip: {
     width: '100%',
-    minWidth: 44,
-    minHeight: 44,
+    minWidth: 48,
+    minHeight: 48,
     justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: 4,
-    paddingVertical: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 8,
   },
   defaultPassChipText: {
     fontSize: 12,
@@ -967,40 +976,40 @@ const styles = StyleSheet.create({
     color: palette.primaryText,
   },
   sectionBlock: {
-    gap: 14,
+    gap: 16,
   },
   sectionBlockDesktop: {
-    padding: 22,
+    padding: 24,
     borderRadius: radius.xl,
     backgroundColor: palette.surface,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: palette.border,
   },
   assignmentList: {
-    gap: 12,
+    gap: 16,
   },
   assignmentCard: {
-    gap: 10,
-    paddingHorizontal: 18,
+    gap: 8,
+    paddingHorizontal: 16,
     paddingVertical: 16,
-    borderWidth: 1,
-    borderRadius: radius.sm,
+    borderWidth: 0,
+    borderRadius: radius.md,
     backgroundColor: palette.surface,
   },
   assignmentHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
-    gap: 12,
+    gap: 16,
   },
   assignmentInfo: {
     flex: 1,
-    gap: 4,
+    gap: 8,
   },
   assignmentTitle: {
     fontSize: 15,
-    fontFamily: theme.fonts.semibold,
-    fontWeight: '600',
+    fontFamily: theme.fonts.medium,
+    fontWeight: '500',
     color: palette.primaryText,
   },
   assignmentMeta: {
@@ -1009,8 +1018,8 @@ const styles = StyleSheet.create({
     color: palette.secondaryText,
   },
   assignmentStatus: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 8,
     borderRadius: radius.full,
   },
   assignmentStatusText: {
@@ -1031,13 +1040,13 @@ const styles = StyleSheet.create({
     color: palette.mutedText,
   },
   assignmentAction: {
-    minHeight: 44,
+    minHeight: 48,
     justifyContent: 'center',
     alignSelf: 'flex-start',
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    marginTop: 4,
+    gap: 8,
+    marginTop: 8,
     backgroundColor: palette.surface,
     borderWidth: 1,
     borderColor: palette.border,
@@ -1050,34 +1059,34 @@ const styles = StyleSheet.create({
   },
   assignmentActionLabel: {
     fontSize: 13,
-    fontFamily: theme.fonts.semibold,
-    fontWeight: '600',
+    fontFamily: theme.fonts.medium,
+    fontWeight: '500',
     color: palette.primaryText,
   },
   awayCard: {
-    gap: 12,
-    paddingHorizontal: 20,
-    paddingVertical: 18,
-    borderWidth: 1,
-    borderRadius: radius.sm,
+    gap: 16,
+    paddingHorizontal: 24,
+    paddingVertical: 16,
+    borderWidth: 0,
+    borderRadius: radius.md,
     backgroundColor: palette.surface,
   },
   awayTitle: {
     fontSize: 17,
-    fontFamily: theme.fonts.semibold,
-    fontWeight: '600',
+    fontFamily: theme.fonts.medium,
+    fontWeight: '500',
     color: palette.primaryText,
   },
   awayList: {
-    gap: 10,
+    gap: 8,
   },
   awayItem: {
     gap: 2,
   },
   awayRange: {
     fontSize: 13,
-    fontFamily: theme.fonts.semibold,
-    fontWeight: '600',
+    fontFamily: theme.fonts.medium,
+    fontWeight: '500',
     color: palette.primaryText,
   },
   awayNote: {
@@ -1086,24 +1095,24 @@ const styles = StyleSheet.create({
     color: palette.secondaryText,
   },
   settingsCard: {
-    gap: 12,
-    paddingHorizontal: 20,
-    paddingVertical: 18,
-    borderWidth: 1,
-    borderRadius: radius.sm,
+    gap: 16,
+    paddingHorizontal: 24,
+    paddingVertical: 16,
+    borderWidth: 0,
+    borderRadius: radius.md,
     backgroundColor: palette.surface,
   },
   settingsRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 6,
-    minHeight: 44,
+    paddingVertical: 8,
+    minHeight: 48,
   },
   settingsRowLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 8,
   },
   settingsRowText: {
     fontSize: 15,
@@ -1118,11 +1127,11 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   membersCard: {
-    gap: 12,
-    paddingHorizontal: 20,
-    paddingVertical: 18,
-    borderWidth: 1,
-    borderRadius: radius.sm,
+    gap: 16,
+    paddingHorizontal: 24,
+    paddingVertical: 16,
+    borderWidth: 0,
+    borderRadius: radius.md,
     backgroundColor: palette.surface,
   },
   membersHint: {
@@ -1164,7 +1173,7 @@ const styles = StyleSheet.create({
     color: palette.secondaryText,
   },
   sectionActionButton: {
-    minHeight: 44,
+    minHeight: 48,
     justifyContent: 'center',
     paddingLeft: 8,
   },

@@ -1,5 +1,7 @@
+import { stackLayout } from '@/components/StackTransition';
 import { Stack } from 'expo-router';
 import React from 'react';
+import { useReducedMotion } from '@/components/Motion';
 
 /**
  * Idag-stack ((today) group): keeps the bottom tab bar visible on daily
@@ -7,11 +9,14 @@ import React from 'react';
  * Group name is omitted from URLs so /horses/:id, /paddocks, etc. stay stable.
  */
 export default function TodayStackLayout() {
+  const reduced = useReducedMotion();
   return (
     <Stack
+      screenLayout={stackLayout}
       screenOptions={{
         headerShown: false,
-        animation: 'slide_from_right',
+        animation: reduced ? 'none' : 'slide_from_right',
+        animationDuration: 220,
         gestureEnabled: true,
         fullScreenGestureEnabled: true,
       }}

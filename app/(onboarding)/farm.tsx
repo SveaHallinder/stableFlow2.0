@@ -296,8 +296,8 @@ export default function OnboardingFarm() {
 const styles = StyleSheet.create({
   card: { padding: 16, gap: 12, borderRadius: radius.lg },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  sectionTitle: { fontSize: 16, fontWeight: '700', color: palette.primaryText },
-  linkText: { fontSize: 12, fontWeight: '600', color: palette.primary },
+  sectionTitle: { fontSize: 16, fontWeight: '500', color: palette.primaryText },
+  linkText: { fontSize: 12, fontWeight: '500', color: palette.primary },
   stack: { gap: 12 },
   stableCard: {
     gap: 10,
@@ -308,8 +308,8 @@ const styles = StyleSheet.create({
     backgroundColor: palette.surface,
   },
   stableHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  stableTitle: { fontSize: 13, fontWeight: '600', color: palette.primaryText },
-  removeText: { fontSize: 12, fontWeight: '600', color: palette.primary },
+  stableTitle: { fontSize: 13, fontWeight: '500', color: palette.primaryText },
+  removeText: { fontSize: 12, fontWeight: '500', color: palette.primary },
   toggleRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   toggleChip: {
     paddingVertical: 8,
@@ -321,7 +321,7 @@ const styles = StyleSheet.create({
   },
   toggleChipActive: { backgroundColor: palette.surface, borderColor: palette.primaryText },
   toggleText: { fontSize: 12, color: palette.primaryText },
-  toggleTextActive: { color: palette.primaryText, fontWeight: '600' },
+  toggleTextActive: { color: palette.primaryText, fontWeight: '500' },
   input: {
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: palette.border,

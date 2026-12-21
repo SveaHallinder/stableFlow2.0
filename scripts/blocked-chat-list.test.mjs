@@ -5,6 +5,10 @@ import test from 'node:test';
 import { URL } from 'node:url';
 import ts from 'typescript';
 
+const receipts = await readFile(new URL('../lib/chatReadReceipts.ts', import.meta.url), 'utf8');
+const { outputText } = ts.transpileModule(receipts, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } });
+const { isBlockedDirectChat, unreadChatBadge } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`);
+
 const source = await readFile(new URL('../app/(tabs)/messages/index.tsx', import.meta.url), 'utf8');
 const ast = ts.createSourceFile('messages.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 const screen = ast.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === 'MessagesScreen');
@@ -31,7 +35,7 @@ function preview(changes = {}) {
 
 async function visibleIds(item, history = [], blockedUserIds = ['blocked']) {
   const isBlockedPrivateConversation = await callback('isBlockedPrivateConversation', {
-    conversations: { [item.id]: history }, currentUserId: 'me', blockedUserIds,
+    isBlockedDirectChat, conversations: { [item.id]: history }, currentUserId: 'me', blockedUserIds,
   });
   const activeMessages = await callback('activeMessages', {
     messages: [item], currentStableId: 'stable', filter: 'all', isBlockedPrivateConversation,
@@ -67,4 +71,19 @@ test('legacy previews without participant metadata fall back to message authors'
   assert.deepEqual(await visibleIds(item, [{ id: 'received', authorId: 'peer' }]), ['direct']);
   assert.deepEqual(await visibleIds(item, [{ id: 'sent', authorId: 'me' }]), ['direct']);
   assert.deepEqual(await visibleIds(item), ['direct']);
+});
+
+test('chat badge counts only visible unread messages for the selected stable', () => {
+  const state = {
+    currentStableId: 'stable', currentUserId: 'me', blockedUserIds: ['blocked'], conversations: {},
+    messages: [
+      preview({ unreadCount: 3 }),
+      preview({ id: 'foreign', group: true, stableId: 'other', unreadCount: 7 }),
+      preview({ id: 'group', group: true, stableId: 'stable', unreadCount: 2 }),
+    ],
+  };
+  assert.equal(unreadChatBadge(state), 2);
+  assert.equal(unreadChatBadge({ ...state, currentStableId: 'other' }), 7);
+  assert.equal(unreadChatBadge({ ...state, currentStableId: 'empty' }), undefined);
+  assert.equal(unreadChatBadge({ ...state, blockedUserIds: [] }), 5);
 });

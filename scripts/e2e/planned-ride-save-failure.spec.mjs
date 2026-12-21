@@ -41,6 +41,9 @@ for (const action of ['create', 'update', 'delete']) {
       await page.getByPlaceholder('Tid (HH:MM, frivillig)').fill('17:30');
       await page.getByPlaceholder('Notering (frivillig)', { exact: true }).fill('QA behåll ridutkast');
     }
+    if (page.viewportSize().width < 1024 && (action === 'delete' || action === 'update')) {
+      await page.getByRole('button', { name: /^Hantera ridpass / }).first().click();
+    }
     const submit = () => page.getByText(({ create: 'Lägg till', update: 'Avboka', delete: 'Ta bort' })[action], { exact: true }).first().click();
     await submit();
     try {

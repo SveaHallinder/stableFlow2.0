@@ -1,14 +1,19 @@
+import { space } from '@/design/tokens';
 import React from 'react';
-import { Tabs, useGlobalSearchParams } from 'expo-router';
-import { ActivityIndicator, Text, View, StyleSheet } from 'react-native';
+import { Tabs, useGlobalSearchParams, usePathname } from 'expo-router';
+import { BottomTabBar } from 'expo-router/js-tabs';
+import { Easing, StatusBar, Text, View, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useReducedMotion } from '@/components/Motion';
+import { BrandSplash } from '@/components/Loading';
 import { theme } from '@/components/theme';
 import { DesktopNav } from '@/components/DesktopNav';
 import { AppIcon } from '@/components/AppIcon';
+import { useAppData } from '@/context/AppDataContext';
+import { unreadChatBadge } from '@/lib/chatReadReceipts';
 import { useAuth } from '@/context/AuthContext';
 import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
 import { TAB_BAR_HEIGHT } from '@/hooks/useBottomInset';
-import { space, typeScale } from '@/design/tokens';
 import { registerTodayHomeReset } from '@/lib/todayNavigation';
 
 const palette = theme.colors;
@@ -50,7 +55,7 @@ function resetTodayStack(navigation: TabNavigation) {
       routes: state.routes.map((route) =>
         route.name === '(today)'
           ? { name: '(today)', state: { routes: [{ name: 'index' }], index: 0 } }
-          : { name: route.name, params: route.params, state: route.state },
+          : route,
       ),
     },
   });
@@ -60,30 +65,58 @@ export default function TabLayout() {
   const { session, loading } = useAuth();
   const isDesktopWeb = useIsDesktopWeb();
   const insets = useSafeAreaInsets();
+  const path = usePathname();
+  const reduced = useReducedMotion();
+  const { state: appState } = useAppData();
   const searchParams = useGlobalSearchParams();
   const fromOnboardingRaw = searchParams.fromOnboarding;
   const fromOnboarding = Array.isArray(fromOnboardingRaw) ? fromOnboardingRaw[0] : fromOnboardingRaw;
+  const from = searchParams.from;
+  const origin = path.startsWith('/horses/') ? 'stable-horses'
+    : from === 'stable-horses' || from === 'calendar' || from === 'feed' || from === 'messages'
+    ? from : undefined;
   const hideTabs = fromOnboarding === '1';
 
   if (loading || !session) {
-    return <View style={styles.loading}><ActivityIndicator color={palette.primary} /></View>;
+    return <BrandSplash />;
   }
 
   const tabs = (
     <Tabs
+      backBehavior="history"
+      tabBar={(props) => {
+        // Horse profiles belong to Hästar. Other shared details retain their source tab.
+        const { state } = props;
+        const index = state.routes[state.index].name === '(today)' && origin
+          ? state.routes.findIndex((route) => route.name === origin) : -1;
+        return <BottomTabBar {...props} state={index < 0 ? state : { ...state, index }} />;
+      }}
+      screenListeners={({ navigation, route }) => ({
+        tabPress: (event) => {
+          // A visually selected tab normally ignores taps. Return to its list.
+          const state = navigation.getState();
+          if (route.name === origin && state.routes[state.index].name === '(today)') {
+            event.preventDefault();
+            navigation.navigate(route.name);
+          }
+        },
+      })}
       safeAreaInsets={{ bottom: 0 }}
       screenOptions={{
         headerShown: false,
+        animation: reduced ? 'none' : 'fade',
+        transitionSpec: reduced ? undefined : { animation: 'timing', config: { duration: 150, easing: Easing.out(Easing.cubic) } },
+        sceneStyle: { backgroundColor: '#F6F8FB' },
         tabBarStyle: hideTabs || isDesktopWeb
           ? styles.tabBarHidden
-          : [styles.tabBar, { height: TAB_BAR_HEIGHT + insets.bottom, paddingBottom: Math.max(space.tight, insets.bottom) }],
-        tabBarActiveTintColor: palette.primaryText,
-        tabBarInactiveTintColor: palette.secondaryText,
+          : [styles.tabBar, { height: TAB_BAR_HEIGHT, marginBottom: Math.max(10, insets.bottom), paddingBottom: 2 }],
+        tabBarActiveTintColor: '#FFFFFF',
+        tabBarInactiveTintColor: '#BBC3CF',
         tabBarActiveBackgroundColor: 'transparent',
         tabBarItemStyle: styles.tabBarItem,
         tabBarLabelPosition: 'below-icon',
         tabBarLabel: ({ focused, color, children }) => (
-          <Text style={[styles.tabBarLabel, { color, fontFamily: focused ? theme.fonts.semibold : theme.fonts.regular }]}>{children}</Text>
+          <Text style={[styles.tabBarLabel, { color, fontFamily: focused ? theme.fonts.medium : theme.fonts.regular }]}>{children}</Text>
         ),
       }}>
       <Tabs.Screen
@@ -108,18 +141,29 @@ export default function TabLayout() {
           title: 'Idag',
           tabBarAccessibilityLabel: 'Idag',
           popToTopOnBlur: true,
-          tabBarIcon: ({ focused, color }) => <AppIcon name="home" focused={focused} color={color} />,
+          tabBarIcon: ({ focused, color }) => <AppIcon size={19} name="home" focused={focused} color={color} />,
         }}
       />
-      <Tabs.Screen name="stable-horses" options={{ title: 'Hästar', tabBarAccessibilityLabel: 'Hästar', tabBarIcon: ({ focused, color }) => <AppIcon name="horse" focused={focused} color={color} /> }} />
-      <Tabs.Screen name="calendar" options={{ title: 'Schema', tabBarAccessibilityLabel: 'Schema', tabBarIcon: ({ focused, color }) => <AppIcon name="calendar" focused={focused} color={color} /> }} />
-      <Tabs.Screen name="feed" options={{ title: 'Flöde', tabBarAccessibilityLabel: 'Flöde', tabBarIcon: ({ focused, color }) => <AppIcon name="feed" focused={focused} color={color} /> }} />
-      <Tabs.Screen name="messages" options={{ title: 'Chatt', tabBarAccessibilityLabel: 'Chatt', tabBarIcon: ({ focused, color }) => <AppIcon name="chat" focused={focused} color={color} /> }} />
+      <Tabs.Screen name="stable-horses" options={{ title: 'Hästar', tabBarAccessibilityLabel: 'Hästar', tabBarIcon: ({ focused, color }) => <AppIcon size={19} name="horse" focused={focused} color={color} /> }} />
+      <Tabs.Screen name="calendar" options={{ title: 'Schema', tabBarAccessibilityLabel: 'Schema', tabBarIcon: ({ focused, color }) => <AppIcon size={19} name="calendar" focused={focused} color={color} /> }} />
+      <Tabs.Screen name="feed" options={{ title: 'Flöde', tabBarAccessibilityLabel: 'Flöde', tabBarIcon: ({ focused, color }) => <AppIcon size={19} name="feed" focused={focused} color={color} /> }} />
+      <Tabs.Screen name="messages" options={{
+        title: 'Chatt',
+        tabBarAccessibilityLabel: 'Chatt',
+        tabBarBadge: unreadChatBadge(appState),
+        tabBarBadgeStyle: styles.chatBadge,
+        tabBarIcon: ({ focused, color }) => <AppIcon size={19} name="chat" focused={focused} color={color} />,
+      }} />
       <Tabs.Screen name="profile" options={{ title: 'Profil', href: null }} />
     </Tabs>
   );
 
-  if (!isDesktopWeb || hideTabs) return tabs;
+  if (!isDesktopWeb || hideTabs) return (
+    <>
+      <StatusBar barStyle="dark-content" />
+      {tabs}
+    </>
+  );
   return (
     <View style={styles.desktopShell}>
       <View style={styles.desktopSidebar}><DesktopNav variant="sidebar" /></View>
@@ -131,17 +175,18 @@ export default function TabLayout() {
 const styles = StyleSheet.create({
   loading: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: palette.background },
   tabBar: {
-    position: 'absolute', bottom: 0, left: 0, right: 0,
-    backgroundColor: palette.surface, borderTopWidth: 1, borderTopColor: palette.border,
-    paddingTop: 9, paddingHorizontal: 8, elevation: 0,
+    marginHorizontal: 14, marginTop: 4, borderRadius: 28,
+    backgroundColor: '#101318', borderTopWidth: 0,
+    paddingTop: 2, paddingHorizontal: 4, elevation: 2,
   },
-  tabBarItem: { minHeight: 48, minWidth: 44, paddingVertical: 2, justifyContent: 'center' },
-  tabBarLabel: { fontFamily: theme.fonts.regular, fontSize: typeScale.xs, marginTop: space.micro },
+  tabBarItem: { minHeight: 48, minWidth: 48, paddingVertical: 0, justifyContent: 'center' },
+  chatBadge: { backgroundColor: palette.primary, color: palette.inverseText, fontSize: 12, top: 0, end: -8, minWidth: 16, height: 16, lineHeight: 16, borderRadius: 8, maxWidth: 29, paddingHorizontal: 2 },
+  tabBarLabel: { fontFamily: theme.fonts.regular, fontSize: 12, letterSpacing: -0.25, marginTop: 0 },
   tabBarHidden: { display: 'none' },
   desktopShell: { flex: 1, flexDirection: 'row', backgroundColor: palette.background },
   desktopSidebar: {
-    width: 238, paddingHorizontal: space.screenMargin, paddingTop: 28, paddingBottom: 24,
-    borderRightWidth: 1, borderRightColor: palette.border, backgroundColor: palette.surface,
+    width: 240, paddingHorizontal: space.screenMargin, paddingTop: 32, paddingBottom: 24,
+    backgroundColor: palette.surface,
   },
   desktopMain: { flex: 1, minWidth: 0, backgroundColor: palette.background },
 });

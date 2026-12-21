@@ -1,11 +1,12 @@
+import { sourceTab } from '@/lib/todayNavigation';
 import React from 'react';
 import { generateId } from '@/lib/ids';
 import { Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { Link, useRouter } from 'expo-router';
+import { Link, useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather } from '@expo/vector-icons';
-import { Card, HeaderIconButton } from '@/components/Primitives';
+import { Card, HeaderIconButton, ItemActions } from '@/components/Primitives';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { DataSyncStatus } from '@/components/DataSyncStatus';
 import { StableSwitcher } from '@/components/StableSwitcher';
@@ -55,7 +56,8 @@ export default function ContactsScreen() {
   const contacts = state.externalContacts.filter((contact) => contact.stableId === stableId);
   const canEdit = derived.permissions.canManageOnboarding || derived.permissions.canManageMembers;
   const [editing, setEditing] = React.useState<Draft | null>(null);
-  const [search, setSearch] = React.useState('');
+  const { q, from } = useLocalSearchParams<{ q?: string; from?: string }>();
+  const [search, setSearch] = React.useState(typeof q === 'string' ? q : '');
   const pending = React.useRef(false);
   const [pendingId, setPendingId] = React.useState<string | null>(null);
   const [saveError, setSaveError] = React.useState('');
@@ -124,16 +126,21 @@ export default function ContactsScreen() {
   };
 
   const handleBack = React.useCallback(() => {
+    const tab = sourceTab(from);
+    if (tab) {
+      router.replace(tab);
+      return;
+    }
     if (router.canGoBack()) {
       router.back();
       return;
     }
     router.replace('/stable-horses');
-  }, [router]);
+  }, [from, router]);
 
   return (
-    <LinearGradient colors={theme.gradients.background} style={styles.background}>
-      <SafeAreaView style={styles.safeArea}>
+    <LinearGradient colors={isDesktopWeb ? theme.gradients.background : theme.gradients.mobileDashboard} locations={isDesktopWeb ? undefined : [0, 0.1, 0.24, 1]} style={styles.background}>
+      <SafeAreaView style={[styles.safeArea, !isDesktopWeb && { backgroundColor: 'transparent' }]}>
         <ScreenHeader
           style={[styles.pageHeader, isDesktopWeb && styles.pageHeaderDesktop]}
           title="Kontakter"
@@ -162,13 +169,13 @@ export default function ContactsScreen() {
         >
           <DataSyncStatus />
           {saveError ? <Text style={{ color: palette.error, fontSize: 14 }}>{saveError}</Text> : null}
-          <Card elevated style={styles.summaryCard}>
-            <Text style={styles.summaryTitle}>
+          <Card elevated padded={isDesktopWeb} style={[styles.summaryCard, !isDesktopWeb && styles.mobileSummary]}>
+            <Text style={[styles.summaryTitle, !isDesktopWeb && styles.mobileTitle]}>
               {contacts.length ? `${contacts.length} kontakter` : 'Inga kontakter ännu'}
             </Text>
-            <Text style={styles.summaryText}>
+            {(isDesktopWeb || !contacts.length) && <Text style={styles.summaryText}>
               Lägg upp hovslagare, vet, tränare och andra som du bokar mot vårdhändelser.
-            </Text>
+            </Text>}
             {!canEdit ? (
               <Text style={styles.notice}>Du kan läsa detta, men inte ändra.</Text>
             ) : null}
@@ -282,9 +289,9 @@ export default function ContactsScreen() {
           {visibleContacts.length ? (
             <View style={{ gap: 10 }}>
               {visibleContacts.map((contact) => (
-                <Card key={contact.id} elevated style={styles.contactCard}>
-                  <View style={styles.contactDetails}>
-                    <Text style={styles.contactName}>{contact.name}</Text>
+                <Card key={contact.id} elevated style={[styles.contactCard, !isDesktopWeb && styles.mobileContact]}>
+                  <View style={[styles.contactDetails, !isDesktopWeb && styles.mobileDetails]}>
+                    <Text style={[styles.contactName, !isDesktopWeb && canEdit && styles.mobileName]}>{contact.name}</Text>
                     <Text style={styles.contactMeta}>{contactTypeLabels[contact.type]}</Text>
                     {contact.phone ? (
                       <Link href={`tel:${contact.phone.replace(/[^\d+]/g, '')}`} asChild>
@@ -295,7 +302,7 @@ export default function ContactsScreen() {
                           activeOpacity={0.85}
                         >
                           <Feather name="phone" size={16} color={palette.primary} />
-                          <Text style={styles.contactLinkText}>{contact.phone}</Text>
+                          <Text style={[styles.contactLinkText, !isDesktopWeb && styles.mobileLink]}>{contact.phone}</Text>
                         </TouchableOpacity>
                       </Link>
                     ) : null}
@@ -308,7 +315,7 @@ export default function ContactsScreen() {
                           activeOpacity={0.85}
                         >
                           <Feather name="mail" size={16} color={palette.primary} />
-                          <Text style={styles.contactLinkText}>{contact.email}</Text>
+                          <Text style={[styles.contactLinkText, !isDesktopWeb && styles.mobileLink]}>{contact.email}</Text>
                         </TouchableOpacity>
                       </Link>
                     ) : null}
@@ -322,30 +329,32 @@ export default function ContactsScreen() {
                     ) : null}
                   </View>
                   {canEdit ? (
-                    <View style={styles.contactActions}>
-                      <TouchableOpacity
-                        accessibilityRole="button"
-                        accessibilityLabel={`Redigera ${contact.name}`}
-                        disabled={pendingId !== null}
-                        onPress={() => beginEdit(contact)}
-                        style={[styles.button, styles.buttonSecondary]}
-                        activeOpacity={0.85}
-                      >
-                        <Feather name="edit-2" size={14} color={palette.primaryText} />
-                        <Text style={styles.buttonSecondaryText}>Redigera</Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        accessibilityRole="button"
-                        accessibilityLabel={`Ta bort ${contact.name}`}
-                        disabled={pendingId !== null}
-                        onPress={() => handleDelete(contact)}
-                        style={styles.button}
-                        activeOpacity={0.85}
-                      >
-                        <Feather name="trash-2" size={14} color="#B3261E" />
-                        <Text style={styles.buttonDangerText}>{pendingId === contact.id && !editing ? 'Tar bort…' : 'Ta bort'}</Text>
-                      </TouchableOpacity>
-                    </View>
+                    <ItemActions label={`Hantera ${contact.name}`} placement="corner">
+                      <View style={styles.contactActions}>
+                        <TouchableOpacity
+                          accessibilityRole="button"
+                          accessibilityLabel={`Redigera ${contact.name}`}
+                          disabled={pendingId !== null}
+                          onPress={() => beginEdit(contact)}
+                          style={[styles.button, styles.buttonSecondary, !isDesktopWeb && styles.mobileEdit]}
+                          activeOpacity={0.85}
+                        >
+                          <Feather name="edit-2" size={14} color={palette.primaryText} />
+                          <Text style={styles.buttonSecondaryText}>Redigera</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          accessibilityRole="button"
+                          accessibilityLabel={`Ta bort ${contact.name}`}
+                          disabled={pendingId !== null}
+                          onPress={() => handleDelete(contact)}
+                          style={styles.button}
+                          activeOpacity={0.85}
+                        >
+                          <Feather name="trash-2" size={14} color="#B3261E" />
+                          <Text style={styles.buttonDangerText}>{pendingId === contact.id && !editing ? 'Tar bort…' : 'Ta bort'}</Text>
+                        </TouchableOpacity>
+                      </View>
+                    </ItemActions>
                   ) : null}
                 </Card>
               ))}
@@ -389,6 +398,13 @@ export default function ContactsScreen() {
 }
 
 const styles = StyleSheet.create({
+  mobileSummary: { paddingHorizontal: 0, paddingVertical: 0, backgroundColor: 'transparent' },
+  mobileTitle: { fontSize: 15, lineHeight: 21, color: palette.secondaryText },
+  mobileContact: { padding: 0, borderRadius: 0, borderBottomWidth: 1, borderBottomColor: palette.border, paddingVertical: 12, paddingHorizontal: 0, gap: 4 },
+  mobileDetails: { gap: 4 },
+  mobileLink: { textDecorationLine: 'none' },
+  mobileName: { paddingRight: 48 },
+  mobileEdit: { backgroundColor: '#EEF5FC', borderRadius: radius.full, minHeight: 44 },
   background: { flex: 1 },
   safeArea: { flex: 1, backgroundColor: color.bg },
   pageHeader: { marginBottom: 8 },
@@ -424,7 +440,7 @@ const styles = StyleSheet.create({
   },
   summaryTitle: {
     fontSize: 22,
-    fontWeight: '700',
+    fontWeight: '500',
     color: palette.primaryText,
   },
   summaryText: {
@@ -461,7 +477,7 @@ const styles = StyleSheet.create({
   },
   formTitle: {
     fontSize: 16,
-    fontWeight: '800',
+    fontWeight: '500',
     color: palette.primaryText,
   },
   typeRow: {
@@ -480,7 +496,7 @@ const styles = StyleSheet.create({
   chipActive: { backgroundColor: palette.primary },
   chipText: {
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '500',
     color: palette.primaryText,
   },
   chipTextActive: { color: palette.inverseText },
@@ -509,15 +525,15 @@ const styles = StyleSheet.create({
   },
   buttonPrimary: { backgroundColor: palette.primary },
   buttonSecondary: { backgroundColor: palette.surfaceTint },
-  buttonDangerText: { color: '#B3261E', fontSize: 12, fontWeight: '700' },
+  buttonDangerText: { color: '#B3261E', fontSize: 12, fontWeight: '500' },
   buttonPrimaryText: {
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '500',
     color: palette.inverseText,
   },
   buttonSecondaryText: {
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '500',
     color: palette.primaryText,
   },
   contactCard: {
@@ -545,7 +561,7 @@ const styles = StyleSheet.create({
   contactName: {
     lineHeight: 22,
     fontSize: 16,
-    fontWeight: '800',
+    fontWeight: '500',
     color: palette.primaryText,
   },
   contactMeta: {
@@ -573,7 +589,7 @@ const styles = StyleSheet.create({
   },
   emptyTitle: {
     fontSize: 18,
-    fontWeight: '700',
+    fontWeight: '500',
     color: palette.primaryText,
     textAlign: 'center',
   },

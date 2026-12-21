@@ -1,8 +1,9 @@
+import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
 import React from 'react';
 import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { OnboardingShell } from '@/components/OnboardingShell';
-import { Card } from '@/components/Primitives';
+import { mobileUI, Card } from '@/components/Primitives';
 import { theme } from '@/components/theme';
 import { radius } from '@/design/tokens';
 import { useAppData } from '@/context/AppDataContext';
@@ -12,6 +13,7 @@ import { generateId } from '@/lib/ids';
 const palette = theme.colors;
 
 export default function OnboardingStables() {
+  const mobile = !useIsDesktopWeb();
   const router = useRouter();
   const toast = useToast();
   const params = useLocalSearchParams<{ returnTo?: string | string[] }>();
@@ -89,12 +91,12 @@ export default function OnboardingStables() {
             style={styles.input}
           />
           <TouchableOpacity
-            style={[styles.primaryButton, saving && styles.primaryButtonDisabled]}
+            style={[styles.primaryButton, mobile && mobileUI.primary, saving && styles.primaryButtonDisabled]}
             onPress={handleCreateStable}
             activeOpacity={0.9}
             disabled={saving}
           >
-            <Text style={styles.primaryLabel}>{saving ? 'Skapar...' : 'Skapa stall'}</Text>
+            <Text style={[styles.primaryLabel, mobile && mobileUI.primaryLabel]}>{saving ? 'Skapar...' : 'Skapa stall'}</Text>
           </TouchableOpacity>
         </View>
       </Card>
@@ -104,7 +106,7 @@ export default function OnboardingStables() {
 
 const styles = StyleSheet.create({
   card: { padding: 16, gap: 12, borderRadius: radius.lg },
-  sectionTitle: { fontSize: 16, fontWeight: '700', color: palette.primaryText },
+  sectionTitle: { fontSize: 16, fontWeight: '500', color: palette.primaryText },
   form: { gap: 12 },
   input: {
     borderWidth: StyleSheet.hairlineWidth,
@@ -127,5 +129,5 @@ const styles = StyleSheet.create({
   primaryButtonDisabled: {
     opacity: 0.6,
   },
-  primaryLabel: { color: palette.primaryText, fontWeight: '600' },
+  primaryLabel: { color: palette.primaryText, fontWeight: '500' },
 });

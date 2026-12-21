@@ -1,5 +1,8 @@
 import React from 'react';
 import {
+  ActivityIndicator,
+  Animated,
+  Image,
   KeyboardAvoidingView,
   Linking,
   Platform,
@@ -8,11 +11,13 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
+import { Feather } from '@expo/vector-icons';
+import { MotionButton, Reveal, SegmentTrack, useFieldShake } from '@/components/Motion';
 import Logo from '@/assets/images/figma/logo.svg';
 import { theme } from '@/components/theme';
 import { Card } from '@/components/Primitives';
@@ -51,6 +56,8 @@ export default function AuthScreen() {
   const router = useRouter();
   const toast = useToast();
   const isDesktop = useIsDesktopWeb();
+  const { height } = useWindowDimensions();
+  const smallPhone = !isDesktop && height < 720;
   const [mode, setMode] = React.useState<AuthMode>('login');
   const [signupIntent, setSignupIntent] = React.useState<SignupIntent>('create');
   const [name, setName] = React.useState('');
@@ -84,6 +91,8 @@ export default function AuthScreen() {
     }
   }, [mode]);
 
+  const { shake: shakeEmail, style: emailMotion } = useFieldShake();
+  const { shake: shakePassword, style: passwordMotion } = useFieldShake();
   const canSubmit =
     mode === 'login'
       ? email.trim().length > 0 && password.trim().length > 0
@@ -103,10 +112,12 @@ export default function AuthScreen() {
       return;
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      shakeEmail();
       toast.showToast('Ange en giltig e-postadress.', 'error');
       return;
     }
     if (password.length < 8) {
+      shakePassword();
       toast.showToast('Lösenordet måste vara minst 8 tecken.', 'error');
       return;
     }
@@ -276,6 +287,8 @@ export default function AuthScreen() {
     }
   }, [
     canSubmit,
+    shakeEmail,
+    shakePassword,
     email,
     inviteCode,
     stableName,
@@ -376,10 +389,11 @@ export default function AuthScreen() {
   ];
 
   const heroPanel = (
-    <View style={[styles.heroCard, isDesktop && styles.heroCardDesktop]}>
+    <View style={[styles.heroCard, isDesktop ? styles.heroCardDesktop : styles.mobileHero, smallPhone && styles.shortHero]}>
+      {!isDesktop && <Image accessible={false} source={require('@/assets/images/horses-meadow.jpg')} resizeMode="cover" style={[styles.banner, smallPhone && { height: 96 }]} />}
       <View style={styles.heroHeader}>
         <View style={[styles.heroLogoWrap, isDesktop && styles.heroLogoWrapDesktop]}>
-          <Logo />
+          <Logo width={48} height={52} />
         </View>
         <View style={styles.heroText}>
           <Text style={[styles.heroTitle, isDesktop && styles.heroTitleDesktop]}>StableFlow</Text>
@@ -389,11 +403,11 @@ export default function AuthScreen() {
         </View>
       </View>
       {isDesktop ? (
-        <View style={[styles.heroList, isDesktop && styles.heroListDesktop]}>
+        <View style={styles.heroList}>
           {heroFeatures.map((item) => (
             <View key={item} style={styles.heroListItem}>
-              <View style={[styles.heroListDot, isDesktop && styles.heroListDotDesktop]} />
-              <Text style={[styles.heroListText, isDesktop && styles.heroListTextDesktop]}>
+              <Feather name="check" size={18} color={palette.primary} />
+              <Text style={styles.heroListText}>
                 {item}
               </Text>
             </View>
@@ -401,7 +415,7 @@ export default function AuthScreen() {
         </View>
       ) : null}
       {isDesktop ? (
-        <Text style={[styles.heroFooter, isDesktop && styles.heroFooterDesktop]}>
+        <Text style={styles.heroFooter}>
           Logga in eller skapa konto för att fortsätta.
         </Text>
       ) : null}
@@ -409,19 +423,15 @@ export default function AuthScreen() {
   );
 
   const formCard = (
-    <Card elevated style={[styles.card, isDesktop && styles.cardDesktop]}>
-      <View style={[styles.modeRow, isDesktop && styles.modeRowDesktop]}>
+    <Card elevated style={[styles.card, isDesktop ? styles.cardDesktop : styles.mobileCard]}>
+      <SegmentTrack index={mode === 'login' ? 0 : 1} count={2} style={styles.modeRow}>
         {(['login', 'signup'] as const).map((id) => {
           const active = mode === id;
           return (
             <TouchableOpacity
               key={id}
               onPress={() => setMode(id)}
-              style={[
-                styles.modeChip,
-                isDesktop && styles.modeChipDesktop,
-                active && styles.modeChipActive,
-              ]}
+              style={styles.modeChip}
               activeOpacity={0.85}
               accessibilityRole="button"
               accessibilityLabel={id === 'login' ? 'Logga in' : 'Skapa konto'}
@@ -430,208 +440,226 @@ export default function AuthScreen() {
               <Text
                 style={[
                   styles.modeChipText,
-                  isDesktop && styles.modeChipTextDesktop,
                   active && styles.modeChipTextActive,
                 ]}
               >
-                {id === 'login' ? 'Inlogg' : 'Skapa konto'}
+                {id === 'login' ? 'Logga in' : 'Skapa konto'}
               </Text>
             </TouchableOpacity>
           );
         })}
-      </View>
+      </SegmentTrack>
 
-      <View style={styles.formHeader}>
-        <Text style={[styles.title, isDesktop && styles.titleDesktop]}>{modeLabel}</Text>
+      <Reveal key={mode} offset={mode === 'signup' ? 32 : -32} style={styles.formBody}>
+        {(isDesktop || mode === 'signup') && <View style={styles.formHeader}>
+          {isDesktop && <Text style={[styles.title, styles.titleDesktop]}>{modeLabel}</Text>}
+          {mode === 'signup' ? (
+            <Text style={styles.helperText}>
+              {signupIntent === 'create'
+                ? 'Starta ett nytt stall och bli ägare.'
+                : 'Gå med med din inbjudna e-postadress eller en stallkod.'}
+            </Text>
+          ) : null}
+        </View>}
+
         {mode === 'signup' ? (
-          <Text style={[styles.helperText, isDesktop && styles.helperTextDesktop]}>
-            {signupIntent === 'create'
-              ? 'Starta ett nytt stall och bli ägare.'
-              : 'Gå med med din inbjudna e-postadress eller en stallkod.'}
-          </Text>
-        ) : null}
-      </View>
-
-      {mode === 'signup' ? (
-        <View style={[styles.modeRow, isDesktop && styles.modeRowDesktop]}>
-          {(['create', 'join'] as const).map((id) => {
-            const active = signupIntent === id;
-            return (
-              <TouchableOpacity
-                key={id}
-                onPress={() => setSignupIntent(id)}
-                style={[
-                  styles.modeChip,
-                  isDesktop && styles.modeChipDesktop,
-                  active && styles.modeChipActive,
-                ]}
-                activeOpacity={0.85}
-                accessibilityRole="button"
-                accessibilityLabel={id === 'create' ? 'Skapa eget stall' : 'Har inbjudningskod'}
-                accessibilityState={{ selected: active }}
-              >
-                <Text
-                  style={[
-                    styles.modeChipText,
-                    isDesktop && styles.modeChipTextDesktop,
-                    active && styles.modeChipTextActive,
-                  ]}
+          <SegmentTrack index={signupIntent === 'create' ? 0 : 1} count={2} style={styles.modeRow}>
+            {(['create', 'join'] as const).map((id) => {
+              const active = signupIntent === id;
+              return (
+                <TouchableOpacity
+                  key={id}
+                  onPress={() => setSignupIntent(id)}
+                  style={styles.modeChip}
+                  activeOpacity={0.85}
+                  accessibilityRole="button"
+                  accessibilityLabel={id === 'create' ? 'Skapa eget stall' : 'Har inbjudningskod'}
+                  accessibilityState={{ selected: active }}
                 >
-                  {id === 'create' ? 'Skapa stall' : 'Har inbjudan'}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-      ) : null}
-
-      {mode === 'signup' ? (
-        <View style={[styles.field, isDesktop && styles.fieldDesktop]}>
-          <Text style={[styles.label, isDesktop && styles.labelDesktop]}>Namn</Text>
-          <TextInput
-            value={name}
-            onChangeText={setName}
-            placeholder="För- och efternamn"
-            placeholderTextColor={palette.secondaryText}
-            style={[styles.input, isDesktop && styles.inputDesktop]}
-          />
-        </View>
-      ) : null}
-
-      {mode === 'signup' ? (
-        <View style={[styles.field, isDesktop && styles.fieldDesktop]}>
-          <View style={styles.roleHint}>
-            <Text style={styles.roleHintTitle}>Så funkar det</Text>
-            {roleHintLines.map((line) => (
-              <View key={line} style={styles.roleHintRow}>
-                <View style={styles.roleHintDot} />
-                <Text style={styles.roleHintText}>{line}</Text>
-              </View>
-            ))}
-          </View>
-        </View>
-      ) : null}
-
-      <View style={[styles.field, isDesktop && styles.fieldDesktop]}>
-        <Text style={[styles.label, isDesktop && styles.labelDesktop]}>Epost</Text>
-        <TextInput
-          value={email}
-          onChangeText={setEmail}
-          placeholder="namn@exempel.se"
-          placeholderTextColor={palette.secondaryText}
-          style={[styles.input, isDesktop && styles.inputDesktop]}
-          autoCapitalize="none"
-          keyboardType="email-address"
-        />
-      </View>
-
-      <View style={[styles.field, isDesktop && styles.fieldDesktop]}>
-        <Text style={[styles.label, isDesktop && styles.labelDesktop]}>Lösenord</Text>
-        <TextInput
-          value={password}
-          onChangeText={setPassword}
-          placeholder="Minst 8 tecken"
-          placeholderTextColor={palette.secondaryText}
-          style={[styles.input, isDesktop && styles.inputDesktop]}
-          secureTextEntry
-        />
-        {mode === 'login' ? (
-          <TouchableOpacity
-            style={styles.forgotPasswordLink}
-            onPress={handleForgotPassword}
-            activeOpacity={0.85}
-            accessibilityRole="link"
-            accessibilityLabel="Glömt lösenord"
-          >
-            <Text style={styles.forgotPasswordText}>Glömt lösenord?</Text>
-          </TouchableOpacity>
+                  <Text
+                    style={[
+                      styles.modeChipText,
+                      active && styles.modeChipTextActive,
+                    ]}
+                  >
+                    {id === 'create' ? 'Skapa stall' : 'Har inbjudan'}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </SegmentTrack>
         ) : null}
-      </View>
 
-      {mode === 'signup' && signupIntent === 'create' ? (
-        <View style={[styles.field, isDesktop && styles.fieldDesktop]}>
-          <Text style={[styles.label, isDesktop && styles.labelDesktop]}>Stallets namn</Text>
-          <TextInput
-            value={stableName}
-            onChangeText={setStableName}
-            placeholder="T.ex. Soltorps Ridklubb"
-            placeholderTextColor={palette.secondaryText}
-            style={[styles.input, isDesktop && styles.inputDesktop]}
-          />
+        {mode === 'signup' ? (
+          <View style={styles.field}>
+            <Text style={styles.label}>Namn</Text>
+            <Animated.View style={[styles.inputRow, !isDesktop && styles.mobileInput]}>
+              <Feather name="user" size={18} color={palette.secondaryText} />
+              <TextInput
+                accessibilityLabel="Namn"
+                value={name}
+                onChangeText={setName}
+                placeholder="För- och efternamn"
+                placeholderTextColor={palette.secondaryText}
+                style={styles.input}
+              />
+            </Animated.View>
+          </View>
+        ) : null}
+
+        {mode === 'signup' ? (
+          <View style={styles.field}>
+            <View style={styles.roleHint}>
+              <Text style={styles.roleHintTitle}>Så funkar det</Text>
+              {roleHintLines.map((line) => (
+                <View key={line} style={styles.roleHintRow}>
+                  <Feather name="check" size={16} color={palette.primary} />
+                  <Text style={styles.roleHintText}>{line}</Text>
+                </View>
+              ))}
+            </View>
+          </View>
+        ) : null}
+
+        {mode === 'signup' && signupIntent === 'create' ? (
+          <View style={styles.field}>
+            <Text style={styles.label}>Stallets namn</Text>
+            <Animated.View style={[styles.inputRow, !isDesktop && styles.mobileInput]}>
+              <Feather name="home" size={18} color={palette.secondaryText} />
+              <TextInput
+                accessibilityLabel="Stallets namn"
+                value={stableName}
+                onChangeText={setStableName}
+                placeholder="T.ex. Soltorps Ridklubb"
+                placeholderTextColor={palette.secondaryText}
+                style={styles.input}
+              />
+            </Animated.View>
+          </View>
+        ) : null}
+
+        {mode === 'signup' && signupIntent === 'join' ? (
+          <View style={styles.field}>
+            <Text style={styles.label}>Inbjudningskod (valfri vid mejlinbjudan)</Text>
+            <Animated.View style={[styles.inputRow, !isDesktop && styles.mobileInput]}>
+              <Feather name="key" size={18} color={palette.secondaryText} />
+              <TextInput
+                accessibilityLabel="Inbjudningskod"
+                value={inviteCode}
+                onChangeText={setInviteCode}
+                placeholder="Kod från admin"
+                placeholderTextColor={palette.secondaryText}
+                style={styles.input}
+                autoCapitalize="characters"
+              />
+            </Animated.View>
+          </View>
+        ) : null}
+
+        <View style={styles.field}>
+          <Text style={styles.label}>E-post</Text>
+          <Animated.View style={[styles.inputRow, !isDesktop && styles.mobileInput, emailMotion]}>
+            <Feather name="mail" size={18} color={palette.secondaryText} />
+            <TextInput
+              accessibilityLabel="E-post"
+              value={email}
+              onChangeText={setEmail}
+              placeholder="namn@exempel.se"
+              placeholderTextColor={palette.secondaryText}
+              style={styles.input}
+              autoCapitalize="none"
+              keyboardType="email-address"
+            />
+          </Animated.View>
         </View>
-      ) : null}
 
-      {mode === 'signup' && signupIntent === 'join' ? (
-        <View style={[styles.field, isDesktop && styles.fieldDesktop]}>
-          <Text style={[styles.label, isDesktop && styles.labelDesktop]}>Inbjudningskod (valfri vid mejlinbjudan)</Text>
-          <TextInput
-            value={inviteCode}
-            onChangeText={setInviteCode}
-            placeholder="Kod från admin"
-            placeholderTextColor={palette.secondaryText}
-            style={[styles.input, isDesktop && styles.inputDesktop]}
-            autoCapitalize="characters"
-          />
+        <View style={styles.field}>
+          <Text style={styles.label}>Lösenord</Text>
+          <Animated.View style={[styles.inputRow, !isDesktop && styles.mobileInput, passwordMotion]}>
+            <Feather name="lock" size={18} color={palette.secondaryText} />
+            <TextInput
+              accessibilityLabel="Lösenord"
+              value={password}
+              onChangeText={setPassword}
+              placeholder="Minst 8 tecken"
+              placeholderTextColor={palette.secondaryText}
+              style={styles.input}
+              secureTextEntry
+            />
+          </Animated.View>
+          {mode === 'login' ? (
+            <TouchableOpacity
+              style={styles.forgotPasswordLink}
+              onPress={handleForgotPassword}
+              activeOpacity={0.85}
+              accessibilityRole="link"
+              accessibilityLabel="Glömt lösenord"
+            >
+              <Text style={styles.forgotPasswordText}>Glömt lösenord?</Text>
+            </TouchableOpacity>
+          ) : null}
         </View>
-      ) : null}
 
-      <TouchableOpacity
-        style={[
-          styles.primaryButton,
-          isDesktop && styles.primaryButtonDesktop,
-          (!canSubmit || submitting) && styles.primaryButtonDisabled,
-        ]}
-        onPress={handleSubmit}
-        activeOpacity={0.9}
-        disabled={!canSubmit || submitting}
-        accessibilityRole="button"
-        accessibilityLabel={mode === 'login' ? 'Logga in' : 'Skapa konto'}
-        accessibilityState={{ disabled: !canSubmit || submitting }}
-      >
-        <Text style={[styles.primaryButtonText, isDesktop && styles.primaryButtonTextDesktop]}>
-          {submitting ? 'Jobbar...' : modeLabel}
+        <MotionButton
+          style={[
+            styles.primaryButton, !isDesktop && styles.mobileSubmit,
+            (!canSubmit || submitting) && styles.primaryButtonDisabled,
+          ]}
+          onPress={handleSubmit}
+          activeOpacity={0.9}
+          disabled={!canSubmit || submitting}
+          accessibilityRole="button"
+          accessibilityLabel={mode === 'login' ? 'Logga in' : 'Skapa konto'}
+          accessibilityState={{ disabled: !canSubmit || submitting }}
+        >
+          {submitting && <ActivityIndicator size="small" color={palette.inverseText} />}
+          <Text numberOfLines={1} style={styles.primaryButtonText}>
+            {submitting ? 'Jobbar...' : modeLabel}
+          </Text>
+        </MotionButton>
+
+        {(isDesktop || mode === 'signup') && <Text style={styles.footerText}>
+          {mode === 'login'
+            ? 'Har du inget konto? Skapa ett ovan.'
+            : 'Har du redan konto? Välj Logga in.'}
+        </Text>}
+
+        <Text style={styles.footerText}>
+          {mode === 'signup' ? 'Genom att skapa konto godkänner du vår ' : 'Läs vår '}
+          <Text accessibilityRole="link" style={styles.legalLink} onPress={() => { void Linking.openURL(PRIVACY_POLICY_URL); }}>integritetspolicy</Text>
+          {' · '}
+          <Text accessibilityRole="link" style={styles.legalLink} onPress={() => { void Linking.openURL(SUPPORT_URL); }}>Support</Text>
         </Text>
-      </TouchableOpacity>
-
-      <Text style={[styles.footerText, isDesktop && styles.footerTextDesktop]}>
-        {mode === 'login'
-          ? 'Har du inget konto? Skapa ett ovan.'
-          : 'Har du redan konto? Byt till Inlogg.'}
-      </Text>
-
-      <Text style={[styles.footerText, isDesktop && styles.footerTextDesktop]}>
-        {mode === 'signup' ? 'Genom att skapa konto godkänner du vår ' : 'Läs vår '}
-        <Text accessibilityRole="link" style={styles.legalLink} onPress={() => { void Linking.openURL(PRIVACY_POLICY_URL); }}>integritetspolicy</Text>
-        {' · '}
-        <Text accessibilityRole="link" style={styles.legalLink} onPress={() => { void Linking.openURL(SUPPORT_URL); }}>Support</Text>
-      </Text>
+      </Reveal>
     </Card>
   );
 
   const confirmCard = (
-    <Card elevated style={[styles.card, isDesktop && styles.cardDesktop]}>
+    <Card elevated style={[styles.card, isDesktop ? styles.cardDesktop : styles.mobileCard]}>
       <View style={styles.formHeader}>
         <Text style={[styles.title, isDesktop && styles.titleDesktop]}>Bekräfta din e-post</Text>
-        <Text style={[styles.helperText, isDesktop && styles.helperTextDesktop]}>
+        <Text style={styles.helperText}>
           {`Ange koden från mejlet till ${pendingConfirmEmail ?? 'din e-post'} för att aktivera kontot. Om mejlet innehåller en bekräftelselänk kan du även öppna den och sedan logga in.`}
         </Text>
       </View>
-      <TextInput
-        style={[styles.input, isDesktop && styles.inputDesktop]}
-        value={confirmationCode}
-        onChangeText={value => setConfirmationCode(value.replace(/\D/g, ''))}
-        placeholder="Sexsiffrig bekräftelsekod"
-        keyboardType="number-pad"
-        autoComplete="one-time-code"
-        textContentType="oneTimeCode"
-        maxLength={6}
-        editable={!verifyingCode && !resending}
-        accessibilityLabel="Bekräftelsekod"
-      />
+      <Animated.View style={[styles.inputRow, !isDesktop && styles.mobileInput]}>
+        <Feather name="hash" size={18} color={palette.secondaryText} />
+        <TextInput
+          style={styles.input}
+          value={confirmationCode}
+          onChangeText={value => setConfirmationCode(value.replace(/\D/g, ''))}
+          placeholder="Sexsiffrig bekräftelsekod"
+          keyboardType="number-pad"
+          autoComplete="one-time-code"
+          textContentType="oneTimeCode"
+          maxLength={6}
+          editable={!verifyingCode && !resending}
+          accessibilityLabel="Bekräftelsekod"
+        />
+      </Animated.View>
       <TouchableOpacity
         style={[
-          styles.primaryButton,
-          isDesktop && styles.primaryButtonDesktop,
+          styles.primaryButton, !isDesktop && styles.mobileSubmit,
           (verifyingCode || resending || confirmationCode.length !== 6) && styles.primaryButtonDisabled,
         ]}
         onPress={handleVerifyConfirmation}
@@ -641,14 +669,14 @@ export default function AuthScreen() {
         accessibilityLabel="Bekräfta e-post"
         accessibilityState={{ disabled: verifyingCode || resending || confirmationCode.length !== 6 }}
       >
-        <Text style={[styles.primaryButtonText, isDesktop && styles.primaryButtonTextDesktop]}>
+        <Text style={styles.primaryButtonText}>
           {verifyingCode ? 'Bekräftar...' : 'Bekräfta e-post'}
         </Text>
       </TouchableOpacity>
       <TouchableOpacity
         style={[
-          styles.primaryButton,
-          isDesktop && styles.primaryButtonDesktop,
+          styles.primaryButton, !isDesktop && styles.mobileSubmit,
+          styles.secondaryButton,
           (resending || verifyingCode) && styles.primaryButtonDisabled,
         ]}
         onPress={handleResendConfirmation}
@@ -658,18 +686,19 @@ export default function AuthScreen() {
         accessibilityLabel="Skicka bekräftelsemejl igen"
         accessibilityState={{ disabled: resending || verifyingCode }}
       >
-        <Text style={[styles.primaryButtonText, isDesktop && styles.primaryButtonTextDesktop]}>
+        <Text style={styles.legalLink}>
           {resending ? 'Skickar...' : 'Skicka igen'}
         </Text>
       </TouchableOpacity>
       <TouchableOpacity
+        style={styles.backLink}
         onPress={handleBackToLogin}
         disabled={verifyingCode || resending}
         activeOpacity={0.85}
         accessibilityRole="button"
         accessibilityLabel="Till inloggning"
       >
-        <Text style={[styles.footerText, isDesktop && styles.footerTextDesktop]}>
+        <Text style={styles.footerText}>
           Till inloggning
         </Text>
       </TouchableOpacity>
@@ -677,8 +706,8 @@ export default function AuthScreen() {
   );
 
   return (
-    <LinearGradient colors={theme.gradients.background} style={styles.background}>
-      <SafeAreaView style={styles.safeArea}>
+    <Reveal style={styles.background}>
+      <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           style={styles.container}
@@ -702,335 +731,73 @@ export default function AuthScreen() {
           </ScrollView>
         </KeyboardAvoidingView>
       </SafeAreaView>
-    </LinearGradient>
+    </Reveal>
   );
 }
 
 const styles = StyleSheet.create({
-  background: {
-    flex: 1,
-  },
-  safeArea: {
-    flex: 1,
-  },
-  container: {
-    flex: 1,
-  },
-  content: {
-    flexGrow: 1,
-    justifyContent: 'flex-start',
-    paddingHorizontal: 24,
-    paddingVertical: 32,
-    gap: 22,
-  },
-  contentDesktop: {
-    maxWidth: 1040,
-    width: '100%',
-    alignSelf: 'center',
-    paddingHorizontal: 32,
-    paddingVertical: 52,
-    justifyContent: 'center',
-    gap: 32,
-  },
-  desktopLayout: {
-    flexDirection: 'row',
-    alignItems: 'stretch',
-    gap: 32,
-    width: '100%',
-  },
-  heroCard: {
-    padding: 22,
-    borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: palette.borderMuted,
-    backgroundColor: palette.surface,
-    gap: 16,
-  },
+  background: { flex: 1, backgroundColor: palette.background },
+  safeArea: { flex: 1 },
+  container: { flex: 1, backgroundColor: palette.background },
+  content: { flexGrow: 1, paddingHorizontal: 16, paddingBottom: 48, alignItems: 'center' },
+  contentDesktop: { justifyContent: 'center', padding: 48 },
+  desktopLayout: { flexDirection: 'row', width: '100%', maxWidth: 1040, alignItems: 'center' },
+  heroCard: { width: '100%', maxWidth: 480, paddingVertical: 32, paddingHorizontal: 8 },
+  shortHero: { paddingTop: 12, paddingBottom: 16, gap: 12 },
+  mobileHero: { gap: 20, paddingTop: 16, paddingBottom: 24, paddingHorizontal: 4 },
+  banner: { width: '100%', height: 154, borderRadius: 22 },
+  mobileCard: { padding: 4, gap: 22, shadowOpacity: 0, elevation: 0 },
+  mobileInput: { borderRadius: 16, backgroundColor: '#F6F8FA', borderWidth: 0 },
+  mobileSubmit: { minHeight: 48, borderRadius: radius.full, backgroundColor: palette.primaryText },
   heroCardDesktop: {
-    flex: 1.1,
-    padding: 30,
-    minHeight: 380,
+    flex: 1, maxWidth: 600, backgroundColor: palette.surfaceTint,
+    paddingHorizontal: 48, paddingVertical: 48, paddingRight: 88,
+    borderRadius: 24, minHeight: 520, justifyContent: 'center', gap: 48,
   },
-  heroHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
+  heroHeader: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  heroLogoWrap: { width: 48 },
+  heroLogoWrapDesktop: { width: 56 },
+  heroText: { flex: 1, gap: 8 },
+  heroTitle: { fontFamily: theme.fonts.medium, color: palette.primaryText, fontSize: 32, lineHeight: 40, letterSpacing: -1 },
+  heroTitleDesktop: { fontSize: 40, lineHeight: 48 },
+  heroSubtitle: { fontSize: 14, lineHeight: 20, color: palette.secondaryText, fontFamily: theme.fonts.medium },
+  heroSubtitleDesktop: { fontSize: 16, lineHeight: 24 },
+  heroList: { gap: 24 },
+  heroListItem: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  heroListText: { color: palette.secondaryText, fontFamily: theme.fonts.medium, fontSize: 16, flex: 1 },
+  heroFooter: { fontSize: 14, lineHeight: 24, color: palette.mutedText },
+  card: { width: '100%', maxWidth: 480, gap: 24, padding: 16, overflow: 'visible' },
+  cardDesktop: { padding: 32, marginLeft: -48 },
+  modeRow: { backgroundColor: palette.surfaceMuted },
+  modeChip: { flex: 1, justifyContent: 'center', alignItems: 'center', minHeight: 48 },
+  modeChipText: { color: palette.secondaryText, fontSize: 14, fontFamily: theme.fonts.medium },
+  modeChipTextActive: { color: palette.primaryText, fontFamily: theme.fonts.medium },
+  formBody: { gap: 16 },
+  formHeader: { gap: 8 },
+  title: { fontSize: 24, lineHeight: 32, color: palette.primaryText, fontFamily: theme.fonts.medium, letterSpacing: -0.5 },
+  titleDesktop: { fontSize: 32, lineHeight: 40 },
+  helperText: { ...theme.typography.bodySm },
+  field: { gap: 8 },
+  label: { fontSize: 14, lineHeight: 20, color: palette.secondaryText, fontFamily: theme.fonts.medium },
+  inputRow: {
+    flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16,
+    backgroundColor: palette.surfaceMuted, borderRadius: radius.xs, borderWidth: 1, borderColor: palette.border,
   },
-  heroLogoWrap: {
-    width: 48,
-    height: 48,
-    borderRadius: radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: palette.backgroundAlt,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: palette.borderMuted,
-  },
-  heroLogoWrapDesktop: {
-    width: 54,
-    height: 54,
-    borderRadius: radius.lg,
-  },
-  heroText: {
-    flex: 1,
-    gap: 6,
-  },
-  heroTitle: {
-    fontSize: 19,
-    fontWeight: '700',
-    color: palette.primaryText,
-    letterSpacing: -0.3,
-    lineHeight: 24,
-  },
-  heroTitleDesktop: {
-    fontSize: 22,
-    lineHeight: 28,
-  },
-  heroSubtitle: {
-    fontSize: 12,
-    color: palette.secondaryText,
-    lineHeight: 18,
-  },
-  heroSubtitleDesktop: {
-    fontSize: 13,
-    lineHeight: 20,
-  },
-  heroList: {
-    gap: 10,
-  },
-  heroListDesktop: {
-    gap: 12,
-  },
-  heroListItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  heroListDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: 'rgba(62, 155, 95, 0.4)',
-  },
-  heroListDotDesktop: {
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
-  },
-  heroListText: {
-    fontSize: 12,
-    fontWeight: '500',
-    color: palette.secondaryText,
-    lineHeight: 18,
-    letterSpacing: 0.1,
-  },
-  heroListTextDesktop: {
-    fontSize: 13,
-    lineHeight: 20,
-  },
-  heroFooter: {
-    fontSize: 12,
-    color: palette.mutedText,
-    marginTop: 6,
-    letterSpacing: 0.2,
-    lineHeight: 16,
-  },
-  heroFooterDesktop: {
-    fontSize: 13,
-    lineHeight: 18,
-  },
-  card: {
-    paddingHorizontal: 24,
-    paddingVertical: 24,
-    gap: 20,
-    borderRadius: radius.xl,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: palette.borderMuted,
-    backgroundColor: palette.surface,
-  },
-  cardDesktop: {
-    flex: 0.9,
-    minWidth: 420,
-    maxWidth: 520,
-    alignSelf: 'center',
-    paddingHorizontal: 28,
-    paddingVertical: 28,
-  },
-  modeRow: {
-    flexDirection: 'row',
-    gap: 4,
-    padding: 3,
-    borderRadius: radius.full,
-    backgroundColor: palette.surfaceMuted,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: palette.borderMuted,
-    alignSelf: 'flex-start',
-  },
-  modeRowDesktop: {
-    padding: 4,
-    gap: 6,
-  },
-  modeChip: {
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: radius.full,
-    backgroundColor: 'transparent',
-  },
-  modeChipDesktop: {
-    paddingHorizontal: 16,
-    paddingVertical: 7,
-  },
-  modeChipText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: palette.secondaryText,
-    letterSpacing: 0.3,
-  },
-  modeChipTextDesktop: {
-    fontSize: 13,
-  },
-  modeChipTextActive: {
-    color: palette.primaryText,
-    fontWeight: '700',
-  },
-  modeChipActive: {
-    backgroundColor: palette.surface,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: palette.borderMuted,
-  },
-  formHeader: {
-    gap: 12,
-  },
-  title: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: palette.primaryText,
-    letterSpacing: -0.3,
-    lineHeight: 26,
-  },
-  titleDesktop: {
-    fontSize: 23,
-    lineHeight: 30,
-  },
-  helperText: {
-    fontSize: 12,
-    color: palette.mutedText,
-    lineHeight: 17,
-    letterSpacing: 0.2,
-  },
-  helperTextDesktop: {
-    fontSize: 13,
-    lineHeight: 19,
-  },
-  field: {
-    gap: 10,
-  },
-  fieldDesktop: {
-    gap: 12,
-  },
-  label: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: palette.secondaryText,
-    letterSpacing: 0.6,
-    textTransform: 'uppercase',
-  },
-  labelDesktop: {
-    fontSize: 12,
-  },
-  input: {
-    borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: palette.border,
-    backgroundColor: palette.surfaceMuted,
-    paddingHorizontal: 14,
-    paddingVertical: 14,
-    fontSize: 15,
-    lineHeight: 20,
-    color: palette.primaryText,
-  },
-  inputDesktop: {
-    paddingVertical: 15,
-    fontSize: 16,
-    lineHeight: 22,
-  },
-  roleHint: {
-    marginTop: 12,
-    padding: 12,
-    gap: 8,
-    borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: palette.borderMuted,
-    backgroundColor: palette.surfaceMuted,
-  },
-  roleHintTitle: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: palette.secondaryText,
-    letterSpacing: 0.6,
-    textTransform: 'uppercase',
-  },
-  roleHintRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 8,
-  },
-  roleHintDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    marginTop: 6,
-    backgroundColor: palette.primary,
-  },
-  roleHintText: {
-    flex: 1,
-    fontSize: 12,
-    lineHeight: 17,
-    color: palette.secondaryText,
-  },
+  input: { flex: 1, minWidth: 0, minHeight: 54, fontFamily: theme.fonts.regular, fontSize: 16, color: palette.primaryText },
+  roleHint: { gap: 8 },
+  roleHintTitle: { ...theme.typography.title },
+  roleHintRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  roleHintText: { ...theme.typography.bodySm, flex: 1 },
   primaryButton: {
-    marginTop: 6,
-    paddingVertical: 14,
-    borderRadius: radius.full,
-    backgroundColor: palette.primary,
-    alignItems: 'center',
+    minHeight: 56, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: palette.primary, borderRadius: radius.xs,
   },
-  primaryButtonDesktop: {
-    paddingVertical: 15,
-  },
-  primaryButtonDisabled: {
-    opacity: 0.5,
-  },
-  primaryButtonText: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: palette.inverseText,
-    letterSpacing: 0.4,
-  },
-  primaryButtonTextDesktop: {
-    fontSize: 17,
-  },
-  legalLink: {
-    textDecorationLine: 'underline',
-    color: palette.primaryText,
-  },
-  footerText: {
-    fontSize: 12,
-    color: palette.mutedText,
-    textAlign: 'center',
-    letterSpacing: 0.2,
-    lineHeight: 16,
-  },
-  footerTextDesktop: {
-    fontSize: 13,
-    lineHeight: 18,
-  },
-  forgotPasswordLink: {
-    alignSelf: 'flex-start',
-  },
-  forgotPasswordText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: palette.primary,
-  },
+  primaryButtonDisabled: { opacity: 0.5 },
+  primaryButtonText: { fontSize: 16, fontFamily: theme.fonts.medium, color: palette.inverseText },
+  secondaryButton: { backgroundColor: 'transparent' },
+  legalLink: { color: palette.primaryText, fontFamily: theme.fonts.medium, textDecorationLine: 'underline' },
+  footerText: { ...theme.typography.bodySm },
+  backLink: { minHeight: 48, justifyContent: 'center' },
+  forgotPasswordLink: { alignSelf: 'flex-start', minHeight: 48, justifyContent: 'center' },
+  forgotPasswordText: { ...theme.typography.bodySm, fontFamily: theme.fonts.medium, color: palette.primary },
 });

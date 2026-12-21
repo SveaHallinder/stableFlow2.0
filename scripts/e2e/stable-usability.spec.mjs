@@ -47,6 +47,7 @@ test('mobile contact details remain readable and expose phone and email links', 
   }
   expect(boxes[2].height).toBeGreaterThanOrEqual(44);
   expect(boxes[3].height).toBeGreaterThanOrEqual(44);
+  if (page.viewportSize().width < 1024) await page.getByRole('button', { name: 'Hantera Anna Veterinär', exact: true }).click();
   const edit = page.getByRole('button', { name: 'Redigera Anna Veterinär' });
   await expect(edit).toBeVisible();
   expect((await edit.boundingBox()).y).toBeGreaterThanOrEqual(boxes[3].y + boxes[3].height);

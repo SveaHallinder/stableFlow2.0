@@ -26,6 +26,7 @@ function fixture(overrides = {}) {
   const dependencies = {
     stateRef: { current: { currentUserId: 'rider', plannedRides: [existing], rideLogs: [], stables: [{ id: 'stable' }] } },
     pendingDataWrites: { current: new Set() }, dataWriteVersion: { current: 0 },
+    stockholmScheduleNow: () => '2026-09-08', isValidISODate: () => true,
     ensurePlannedRideAccess: () => ({ success: true }),
     ensurePermission: () => ({ success: true }),
     generateId: () => `generated-${++generated}`,
@@ -165,4 +166,11 @@ test('completion requires ride-log permission even when the user owns the planne
   const action = await loadAction(dependencies);
   assert.equal((await action({ id: 'planned-ride' })).success, false);
   assert.equal(writes, 0);
+});
+
+test('a future ride cannot enter the log through plan completion', async () => {
+  const { existing, dependencies, dispatched } = fixture();
+  existing.date = '2026-09-09';
+  assert.match((await (await loadAction(dependencies))({ id: existing.id })).reason, /passdagen/);
+  assert.deepEqual(dispatched, []);
 });

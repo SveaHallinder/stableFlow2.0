@@ -1,6 +1,7 @@
+import { MotionModal as Modal } from '@/components/Motion';
 import React from 'react';
 import {
-  ActivityIndicator, KeyboardAvoidingView, Modal, Platform, ScrollView,
+  ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView,
   StyleSheet, Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
@@ -191,7 +192,7 @@ const styles = StyleSheet.create({
   sheet: { width: '100%', maxWidth: 620, maxHeight: '92%', alignSelf: 'center', backgroundColor: palette.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingTop: 8 },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: palette.borderMuted },
   titleGroup: { flex: 1, gap: 5 },
-  title: { fontFamily: theme.fonts.semibold, fontSize: 20, color: palette.primaryText },
+  title: { fontFamily: theme.fonts.medium, fontSize: 20, color: palette.primaryText },
   close: { minWidth: 44, minHeight: 44, justifyContent: 'center', alignItems: 'center' },
   content: { padding: 20, paddingBottom: 32, gap: 16 },
   assignmentTitle: { fontFamily: theme.fonts.medium, fontSize: 18, color: palette.primaryText },

@@ -76,9 +76,11 @@ test('lib/today.ts exposes feed slot helpers and deriveFeedFocus', async () => {
   assert.match(today, /export function deriveFeedFocus/);
   assert.match(today, /if \(hour < 10\) return 'morning'/);
   assert.match(today, /if \(hour < 14\) return 'lunch'/);
-  // FeedFocus aggregates totalCount, checkedCount, deviationCount
+  // Only planned meals count towards progress. Deviations remain visible for every horse.
   assert.match(today, /totalCount: items\.length/);
-  assert.match(today, /checkedCount = items\.filter\(\(item\) => Boolean\(item\.check\?\.checkedAt\)\)/);
+  assert.match(today, /planned = items\.filter\(\(item\) => item\.plan\)/);
+  assert.match(today, /plannedCount: planned\.length/);
+  assert.match(today, /checkedCount = planned\.filter\(\(item\) => Boolean\(item\.check\?\.checkedAt\)\)/);
   assert.match(today, /deviationCount = items\.filter\(\(item\) => Boolean\(item\.check\?\.deviationNote\)\)/);
 });
 
@@ -91,7 +93,7 @@ test('Today screen renders Foder nu card with deviation flow', async () => {
   assert.match(todayScreen, /handleFeedDeviationOpen/);
   assert.match(todayScreen, /handleFeedDeviationSave/);
   assert.match(todayScreen, /Spara avvikelse/);
-  assert.match(todayScreen, /Markera klart/);
+  assert.match(todayScreen, /Fodrat/);
 });
 
 test('Horse profile renders feed plan editor + history', async () => {
@@ -108,22 +110,19 @@ test('Horse profile renders feed plan editor + history', async () => {
   assert.match(horseProfile, /Avbryt/);
 });
 
-// Pure runtime checks: replicate the slot-resolution logic and assert it matches
-// the source file. This keeps the test gate honest about the boundaries.
-function inlineGetCurrentFeedSlot(now) {
-  const hour = now.getHours();
-  if (hour < 10) return 'morning';
-  if (hour < 14) return 'lunch';
-  return 'evening';
-}
-
-test('getCurrentFeedSlot resolves morning/lunch/evening at boundary hours', () => {
-  assert.equal(inlineGetCurrentFeedSlot(new Date(2026, 4, 3, 6, 0)), 'morning');
-  assert.equal(inlineGetCurrentFeedSlot(new Date(2026, 4, 3, 9, 59)), 'morning');
-  assert.equal(inlineGetCurrentFeedSlot(new Date(2026, 4, 3, 10, 0)), 'lunch');
-  assert.equal(inlineGetCurrentFeedSlot(new Date(2026, 4, 3, 13, 59)), 'lunch');
-  assert.equal(inlineGetCurrentFeedSlot(new Date(2026, 4, 3, 14, 0)), 'evening');
-  assert.equal(inlineGetCurrentFeedSlot(new Date(2026, 4, 3, 22, 30)), 'evening');
+test('feed slots use Swedish time at meal boundaries in winter and summer', async () => {
+  const { default: ts } = await import('typescript');
+  const source = await readProjectFile('lib/today.ts');
+  const ast = ts.createSourceFile('today.ts', source, ts.ScriptTarget.Latest);
+  const slot = ast.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === 'getCurrentFeedSlot');
+  const { outputText } = ts.transpileModule(slot.getText(ast), { compilerOptions: { module: ts.ModuleKind.ESNext } });
+  const { getCurrentFeedSlot } = await import(`data:text/javascript,${encodeURIComponent(outputText)}`);
+  assert.equal(getCurrentFeedSlot(new Date('2026-05-03T07:59:00Z')), 'morning');
+  assert.equal(getCurrentFeedSlot(new Date('2026-05-03T08:00:00Z')), 'lunch');
+  assert.equal(getCurrentFeedSlot(new Date('2026-05-03T11:59:00Z')), 'lunch');
+  assert.equal(getCurrentFeedSlot(new Date('2026-05-03T12:00:00Z')), 'evening');
+  assert.equal(getCurrentFeedSlot(new Date('2026-12-20T08:59:00Z')), 'morning');
+  assert.equal(getCurrentFeedSlot(new Date('2026-12-20T09:00:00Z')), 'lunch');
 });
 
 test('feed migration + schema mirror identical RLS rule shapes', async () => {

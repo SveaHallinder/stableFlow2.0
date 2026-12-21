@@ -140,6 +140,8 @@ test('blocked private chat stays unavailable through browser history until unblo
   const documentTimeOrigin = await page.evaluate(() => globalThis.performance.timeOrigin);
 
   await page.goBack();
+  const more = page.getByRole('button', { name: 'Fler medlemsval', exact: true });
+  await more.click();
   await page.getByRole('button', { name: 'Blockera användare', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Avblockera användare', exact: true })).toBeEnabled();
   await expect(chat).toBeDisabled();
@@ -152,6 +154,7 @@ test('blocked private chat stays unavailable through browser history until unblo
   await page.screenshot({ path: testInfo.outputPath('blocked-chat-history.png') });
 
   await page.goBack();
+  await more.click();
   await page.getByRole('button', { name: 'Avblockera användare', exact: true }).click();
   await expect(chat).toBeEnabled();
   await page.goForward();

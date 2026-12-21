@@ -6,13 +6,14 @@ test('horse feed plans remain visible when the daily hay check is cleared', asyn
   await page.getByRole('tab', { name: 'Foder', exact: true }).click();
   await expect(page.getByText('Saga – kvällsfoder', { exact: true })).toBeVisible();
   await page.getByRole('tab', { name: 'Översikt', exact: true }).click();
-  const hayRow = page.getByText('Hö', { exact: true }).locator('..');
-  await hayRow.getByText('Klart', { exact: true }).click();
-  await expect(hayRow.getByText('Markera', { exact: true })).toBeVisible();
+  const hay = page.getByRole('checkbox', { name: 'Hö', exact: true });
+  await expect(hay).toBeChecked();
+  await hay.click();
+  await expect(hay).not.toBeChecked();
   await page.getByRole('tab', { name: 'Foder', exact: true }).click();
   await expect(page.getByText('Saga – kvällsfoder', { exact: true })).toBeVisible();
   await page.getByLabel('Öppna hästlistan').click();
-  await expect(page.getByText('1/2 foder', { exact: true })).toBeVisible();
+  await expect(page.getByText('1/2 planerade mål idag', { exact: true })).toBeVisible();
   await expect(page.getByText('Foderplan ej satt ännu', { exact: true })).toHaveCount(0);
   await page.screenshot({ path: '/tmp/stableflow-autumn-horses-mobile.png' });
   await page.getByRole('button', { name: 'Öppna Saga', exact: true }).click();

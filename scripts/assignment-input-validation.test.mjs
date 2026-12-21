@@ -115,3 +115,22 @@ for (const name of ['createAssignment', 'updateAssignment']) {
     });
   }
 }
+
+test('own assignments cannot be completed before the Swedish calendar day', async () => {
+  const assignment = { id: 'pass', stableId: 'stable', status: 'assigned', assigneeId: 'me', date: '2026-12-21' };
+  const writes = [];
+  let today = '2026-12-20';
+  const complete = await loadAction('completeAssignment', {
+    ...validators,
+    stateRef: { current: { currentUserId: 'me', assignments: [assignment] } },
+    ensurePermission: () => ({ success: true }),
+    stockholmScheduleNow: () => today + 'T23:59',
+    persistOwnAssignmentUpdate: async (_, updates) => { writes.push(updates); return { success: true }; },
+    persistAssignmentHistory: async () => {}, dispatch: () => {},
+  });
+  assert.match((await complete('pass')).reason, /passdagen/);
+  assert.equal(writes.length, 0);
+  today = assignment.date;
+  assert.equal((await complete('pass')).success, true);
+  assert.equal(writes[0].status, 'completed');
+});

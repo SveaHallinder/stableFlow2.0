@@ -5,7 +5,7 @@ const SCREEN_DIR = process.env.E2E_SCREENS ?? '/tmp/stableflow-e2e-screens';
 
 async function bootDemo(page) {
   await page.goto(`${BASE_URL}/?qaDemo=1`, { waitUntil: 'domcontentloaded' });
-  await expect(page.getByText('Läget i stallet')).toBeVisible({ timeout: 30000 });
+  await expect(page.getByRole('heading', { name: 'Dagen i stallet' })).toBeVisible({ timeout: 30000 });
 }
 
 test.describe('Phase 6 — Stable alerts separated from feed/chat', () => {
@@ -16,8 +16,7 @@ test.describe('Phase 6 — Stable alerts separated from feed/chat', () => {
     // Seedade titel + body
     await expect(page.getByText('Grinden till Vinterhagen är trög')).toBeVisible();
     await expect(page.getByText('Stäng med kedjan tills den är justerad.')).toBeVisible();
-    // "1 aktiva" eller "1 aktiv"
-    await expect(page.getByText(/\d+ aktiva/).first()).toBeVisible();
+    await expect(page.getByText(/\d+ (aktivt|aktiva)/).first()).toBeVisible();
     await page.screenshot({ path: `${SCREEN_DIR}/p6-01-idag-alert.png`, fullPage: true });
   });
 
@@ -26,6 +25,7 @@ test.describe('Phase 6 — Stable alerts separated from feed/chat', () => {
     // Klicka första Löst-knappen
     const losBtn = page.getByText('Löst', { exact: true }).first();
     await losBtn.scrollIntoViewIfNeeded();
+    page.once('dialog', dialog => dialog.accept());
     await losBtn.click();
     // Alertet försvinner från aktiva
     await expect(page.getByText('Grinden till Vinterhagen är trög')).toHaveCount(0, { timeout: 5000 });
@@ -42,7 +42,7 @@ test.describe('Phase 6 — Stable alerts separated from feed/chat', () => {
     await akutChip.scrollIntoViewIfNeeded();
     await akutChip.click();
     // Skriv text
-    const input = page.locator('input[placeholder*="Kanel har tappat en sko"]').first();
+    const input = page.getByPlaceholder(/Kanel har tappat en sko/);
     await input.scrollIntoViewIfNeeded();
     await input.fill('E2E akut: vattenkranen läcker');
     // Skicka via primärknapp i QuickActionSheet — texten är "Skicka"
@@ -50,6 +50,7 @@ test.describe('Phase 6 — Stable alerts separated from feed/chat', () => {
     await send.scrollIntoViewIfNeeded();
     await send.click();
     await expect(page.getByText('Viktig notis lades till.')).toBeVisible({ timeout: 5000 });
+    await expect(page.getByRole('dialog')).toBeHidden();
     // Det nya alertet syns i Viktigt-listan
     await expect(page.getByText('E2E akut: vattenkranen läcker')).toBeVisible({ timeout: 5000 });
     await page.screenshot({ path: `${SCREEN_DIR}/p6-02-urgent-created.png`, fullPage: true });
@@ -57,11 +58,9 @@ test.describe('Phase 6 — Stable alerts separated from feed/chat', () => {
 
   test('Feed visar Viktigt-strip med aktiva alerts', async ({ page }) => {
     await bootDemo(page);
-    await page.goto(`${BASE_URL}/feed?qaDemo=1`, { waitUntil: 'domcontentloaded' });
-    // Strip-rubrik
-    await expect(page.getByText('Viktigt i stallet', { exact: true })).toBeVisible({ timeout: 10000 });
-    // Seedat alert syns där
-    await expect(page.getByText('Grinden till Vinterhagen är trög')).toBeVisible();
+    await page.getByRole('button', { name: 'Flöde', exact: true }).click();
+    const alerts = page.getByText('Viktigt i stallet', { exact: true }).locator('xpath=../..');
+    await expect(alerts).toContainText('Grinden till Vinterhagen är trög');
     await page.screenshot({ path: `${SCREEN_DIR}/p6-03-feed-strip.png`, fullPage: true });
   });
 
@@ -71,7 +70,7 @@ test.describe('Phase 6 — Stable alerts separated from feed/chat', () => {
     await eventsTrigger.scrollIntoViewIfNeeded();
     await eventsTrigger.click();
     // Default chip är "Händelse" (info)
-    const input = page.locator('input[placeholder*="Kanel har tappat en sko"]').first();
+    const input = page.getByPlaceholder(/Kanel har tappat en sko/);
     await input.scrollIntoViewIfNeeded();
     await input.fill('E2E info: hosta i hage 3');
     const send = page.getByText('Skicka', { exact: true }).first();
@@ -79,8 +78,9 @@ test.describe('Phase 6 — Stable alerts separated from feed/chat', () => {
     await send.click();
     await expect(page.getByText('Händelsen lades till.')).toBeVisible({ timeout: 5000 });
     // Det info-meddelandet ska INTE synas i Viktigt-strippen på feed
-    await page.goto(`${BASE_URL}/feed?qaDemo=1`, { waitUntil: 'domcontentloaded' });
-    await expect(page.getByText('Viktigt i stallet')).toBeVisible({ timeout: 10000 });
-    await expect(page.getByText('E2E info: hosta i hage 3')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Flöde', exact: true }).click();
+    const alerts = page.getByText('Viktigt i stallet', { exact: true }).locator('xpath=../..');
+    await expect(alerts).toContainText('Grinden till Vinterhagen är trög');
+    await expect(alerts).not.toContainText('E2E info: hosta i hage 3');
   });
 });

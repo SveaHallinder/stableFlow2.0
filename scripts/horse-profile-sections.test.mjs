@@ -42,8 +42,9 @@ function screenHarness() {
     if (name === '@/components/ToastProvider') return { useToast: () => ({}) };
     if (name === '@/lib/horseAccess') return { getResponsibleUsersForHorse: () => [] };
     if (name === '@/lib/paddockLinks') return { getHorsePaddocks: () => [], hasUnconfirmedPaddockLinks: () => false };
+    if (name === '@/lib/today') return { deriveFeedFocus: () => ({ plannedCount: 0 }) };
     if (name === '@/lib/horseAge') return { getHorseAge: () => 7 };
-    if (name === '@/lib/schedule') return { toISODate: () => '2026-10-23' };
+    if (name === '@/lib/seasonSchedule') return { stockholmScheduleNow: () => '2026-10-23' };
     return new Proxy({}, { get: (_, key) => key });
   };
   const module = { exports: {} };
@@ -73,4 +74,14 @@ test('horse sections switch focus while keeping all editors mounted for unsaved 
   const cards = findAll(tree, node => node.props?.title === 'Foderplan');
   assert.equal(cards.length, 1, 'feed editor remains mounted in its panel');
   assert.equal(findAll(tree, node => node.props?.title === 'Ridning/träning').length, 1, 'riding draft remains mounted');
+});
+
+test('mobile overview links to feed without remounting the other panels', () => {
+  const screen = screenHarness();
+  const tile = findAll(screen.render(), node => node.props?.accessibilityLabel === 'Dagens foder, Ingen plan');
+  assert.equal(tile.length, 1);
+  tile[0].props.onPress();
+  const panels = findAll(screen.render(), node => node.props?.testID?.startsWith('horse-section-'));
+  assert.equal(panels.length, 4);
+  assert.equal(panels.find(p => p.props.testID === 'horse-section-feed').props.accessibilityElementsHidden, false);
 });

@@ -75,6 +75,7 @@ async function screenshotModal(page, testInfo, anchor, filename) {
 
 test('mobile calendar keeps the colour explanation optional and week controls readable', async ({ page }, testInfo) => {
   await page.goto('/calendar?qaDemo=1&view=all');
+  if (page.viewportSize().width < 1024) await page.getByRole('button', { name: 'Planera', exact: true }).click();
   const explanation = page.getByRole('button', { name: 'Färgförklaring', exact: true });
   await expect(explanation).toHaveAttribute('aria-expanded', 'false');
   await expect(visibleText(page, 'Fodring saknas')).toHaveCount(0);
@@ -138,6 +139,7 @@ test('narrow mobile mine view keeps the assignment name readable above both acti
 
 test('Invalid recurring end retains the draft and correction saves the entered duration', async ({ page }, testInfo) => {
   await page.goto('/calendar?qaDemo=1&view=all');
+  if (page.viewportSize().width < 1024) await page.getByRole('button', { name: 'Planera', exact: true }).click();
   await page.getByRole('button', { name: 'Skapa återkommande pass', exact: true }).click();
   const dates = page.getByPlaceholder('ÅÅÅÅ-MM-DD', { exact: true });
   await dates.nth(0).fill('2026-10-07');
@@ -172,6 +174,7 @@ test('Invalid recurring end retains the draft and correction saves the entered d
 
 test('Invalid recurring count retains the draft and correction creates the intended pass', async ({ page }, testInfo) => {
   await page.goto('/calendar?qaDemo=1&view=all');
+  if (page.viewportSize().width < 1024) await page.getByRole('button', { name: 'Planera', exact: true }).click();
   await page.getByRole('button', { name: 'Skapa återkommande pass', exact: true }).click();
   const dates = page.getByPlaceholder('ÅÅÅÅ-MM-DD', { exact: true });
   await dates.nth(0).fill('2026-10-07');
@@ -201,6 +204,7 @@ test('Invalid recurring count retains the draft and correction creates the inten
 
 test('Recurring total cap retains the date range and a shorter retry succeeds', async ({ page }, testInfo) => {
   await page.goto('/calendar?qaDemo=1&view=all');
+  if (page.viewportSize().width < 1024) await page.getByRole('button', { name: 'Planera', exact: true }).click();
   await page.getByRole('button', { name: 'Skapa återkommande pass', exact: true }).click();
   const dates = page.getByPlaceholder('ÅÅÅÅ-MM-DD', { exact: true });
   await dates.nth(0).fill('2026-10-07');

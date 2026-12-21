@@ -3,17 +3,20 @@ import type { ReactNode } from 'react';
 import { StyleSheet, Text, TouchableOpacity, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useGlobalSearchParams, usePathname, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import WhiteLogo from '@/assets/images/figma/logo-white.svg';
 import Logo from '@/assets/images/figma/logo.svg';
 import { HeaderActionButton, HeaderIconButton } from '@/components/Primitives';
 import { Avatar } from '@/components/Avatar';
 import { systemFonts, systemPalette } from '@/design/system';
-import { space, typeScale } from '@/design/tokens';
+import { space } from '@/design/tokens';
 import { useAppData } from '@/context/AppDataContext';
 import { useMoreMenuOptional } from '@/components/MoreMenu';
 import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
 
 type ScreenHeaderProps = {
   title: string;
+  compact?: boolean;
+  inverse?: boolean;
   style?: StyleProp<ViewStyle>;
   left?: ReactNode;
   right?: ReactNode;
@@ -53,13 +56,15 @@ function AccountShortcut() {
       {user?.avatar ? <Avatar source={user.avatar} style={styles.avatar} /> : (
         <Text style={styles.initials}>{user?.name?.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toLocaleUpperCase('sv-SE') || '·'}</Text>
       )}
-      <Text style={styles.accountLabel}>Mer</Text>
+      <View style={styles.accountIndicator}>
+        <Ionicons name="chevron-down" size={14} color={systemPalette.textPrimary} />
+      </View>
     </TouchableOpacity>
   );
 }
 
 export const ScreenHeader = ({
-  title, style, left, right, children, showSearch = true, onPressSearch,
+  title, compact: compactProp, inverse = false, style, left, right, children, showSearch = true, onPressSearch,
   showLogo = true, subtitle, meta, primaryActionLabel, onPressPrimaryAction,
   primaryAction, primaryActionDisabled,
 }: ScreenHeaderProps) => {
@@ -67,31 +72,39 @@ export const ScreenHeader = ({
   const pathname = usePathname();
   const params = useGlobalSearchParams();
   const isDesktopWeb = useIsDesktopWeb();
+  const compact = compactProp ?? !isDesktopWeb;
   const { width } = useWindowDimensions();
   const isNarrow = width < 360;
   const fromOnboarding = Array.isArray(params.fromOnboarding) ? params.fromOnboarding[0] : params.fromOnboarding;
   // Mer is mobile-only; desktop already exposes secondary destinations in DesktopNav.
   const showAccount = !isDesktopWeb && primaryPaths.has(pathname) && fromOnboarding !== '1';
+  const Mark = inverse ? WhiteLogo : Logo;
   const resolvedLeft = left !== undefined ? left : showLogo && !isDesktopWeb ? (
-    <View style={styles.logo}><Logo width={28} height={31} /></View>
+    <View style={styles.logo}><Mark width={24} height={27} /></View>
   ) : null;
   const resolvedRight = right !== undefined ? right : primaryAction ?? (primaryActionLabel ? (
-    <HeaderActionButton label={primaryActionLabel} onPress={onPressPrimaryAction} disabled={primaryActionDisabled} />
+    <HeaderActionButton compact={compact} label={primaryActionLabel} style={isNarrow && styles.narrowAction} onPress={onPressPrimaryAction} disabled={primaryActionDisabled} />
   ) : showSearch ? (
-    <HeaderIconButton accessibilityLabel="Sök" onPress={onPressSearch ?? (() => router.push('/search'))}>
-      <Ionicons name="search-outline" size={21} color={systemPalette.textPrimary} />
+    <HeaderIconButton compact={compact} accessibilityLabel="Sök" onPress={onPressSearch ?? (() => {
+      if (pathname === '/feed' || pathname === '/calendar') {
+        router.push({ pathname: '/search', params: { from: pathname.slice(1) } });
+      } else {
+        router.push('/search');
+      }
+    })}>
+      <Ionicons name="search-outline" size={compact ? 18 : 21} color={systemPalette.textPrimary} />
     </HeaderIconButton>
   ) : null);
 
   return (
-    <View style={[styles.header, isDesktopWeb && styles.desktopHeader, style, isNarrow && styles.headerNarrow]}>
+    <View style={[styles.header, isDesktopWeb && styles.desktopHeader, style, isNarrow && styles.headerNarrow, compact && styles.compactHeader, compact && isNarrow && { paddingHorizontal: 16 }]}>
       <View style={[styles.leading, isNarrow && styles.leadingNarrow]}>
         {resolvedLeft}
         <View style={styles.titleStack}>
           {children ?? <>
-            <Text accessibilityRole="header" numberOfLines={1} style={[styles.title, isDesktopWeb && styles.titleDesktop, isNarrow && styles.titleNarrow]}>{title}</Text>
-            {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
-            {typeof meta === 'string' ? <Text style={styles.subtitle}>{meta}</Text> : meta}
+            <Text accessibilityRole="header" numberOfLines={1} style={[styles.title, isDesktopWeb && styles.titleDesktop, isNarrow && styles.titleNarrow, compact && styles.compactTitle, compact && isNarrow && styles.titleNarrow, inverse && styles.inverseTitle]}>{title}</Text>
+            {subtitle ? <Text style={[styles.subtitle, inverse && styles.inverseSubtitle]}>{subtitle}</Text> : null}
+            {typeof meta === 'string' ? <Text style={[styles.subtitle, inverse && styles.inverseSubtitle]}>{meta}</Text> : meta}
           </>}
         </View>
       </View>
@@ -103,9 +116,11 @@ export const ScreenHeader = ({
 export default ScreenHeader;
 
 const styles = StyleSheet.create({
+  inverseTitle: { color: systemPalette.textInverse },
+  inverseSubtitle: { color: systemPalette.textInverse },
   header: {
-    minHeight: 76,
-    paddingVertical: space.default,
+    minHeight: 60,
+    paddingVertical: 8,
     paddingHorizontal: space.screenMargin,
     flexDirection: 'row',
     alignItems: 'center',
@@ -113,35 +128,38 @@ const styles = StyleSheet.create({
     gap: space.tight,
   },
   leading: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: space.tight },
-  logo: { width: 28, height: 31, alignItems: 'center', justifyContent: 'center' },
-  titleStack: { flex: 1, minWidth: 0, gap: space.micro },
+  logo: { width: 24, height: 27, alignItems: 'center', justifyContent: 'center' },
+  titleStack: { flex: 1, minWidth: 0, gap: 1 },
   title: {
-    fontFamily: systemFonts.semibold,
-    fontSize: typeScale.xl,
-    lineHeight: 30,
+    fontFamily: systemFonts.medium,
+    fontSize: 23,
+    lineHeight: 28,
     letterSpacing: -0.7,
     color: systemPalette.textPrimary,
   },
   subtitle: {
     fontFamily: systemFonts.regular,
-    fontSize: typeScale.sm,
+    fontSize: 13,
     lineHeight: 20,
     color: systemPalette.textSecondary,
   },
-  desktopHeader: { minHeight: 94, paddingVertical: space.section, paddingHorizontal: space.micro },
+  desktopHeader: { minHeight: 80, paddingVertical: 16, paddingHorizontal: space.micro },
   titleDesktop: { fontSize: 30, lineHeight: 38, letterSpacing: -0.9 },
-  headerNarrow: { paddingHorizontal: space.screenMargin, gap: space.tight },
-  leadingNarrow: { gap: 6 },
-  titleNarrow: { fontSize: 22, lineHeight: 28 },
-  actions: { flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: space.tight },
+  compactHeader: { minHeight: 60, paddingHorizontal: 20, paddingVertical: 8 },
+  compactTitle: { fontSize: 23, lineHeight: 29, letterSpacing: -0.45 },
+  headerNarrow: { paddingHorizontal: 14, gap: space.micro },
+  narrowAction: { paddingHorizontal: space.tight },
+  leadingNarrow: { gap: 8 },
+  titleNarrow: { fontSize: 21, lineHeight: 26 },
+  actions: { flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: 8 },
   accountButton: {
-    minWidth: space.touchTarget,
-    minHeight: space.touchTarget,
+    minWidth: 44,
+    minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: space.micro,
+    gap: 2,
   },
-  avatar: { width: 28, height: 28, borderRadius: 14 },
+  avatar: { width: 36, height: 36, borderRadius: 18 },
   initials: {
     width: 28,
     height: 28,
@@ -152,12 +170,7 @@ const styles = StyleSheet.create({
     backgroundColor: systemPalette.surfaceAlt,
     color: systemPalette.textPrimary,
     fontFamily: systemFonts.medium,
-    fontSize: typeScale.xs,
+    fontSize: 10,
   },
-  accountLabel: {
-    fontFamily: systemFonts.medium,
-    fontSize: typeScale.xs,
-    lineHeight: 16,
-    color: systemPalette.textPrimary,
-  },
+  accountIndicator: { position: 'absolute', right: 0, bottom: 1, backgroundColor: systemPalette.surface, width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
 });

@@ -8,8 +8,9 @@ import { theme } from '@/components/theme';
 import { useAppData } from '@/context/AppDataContext';
 import { Avatar } from '@/components/Avatar';
 import { radius } from '@/design/tokens';
+import { unreadChatBadge } from '@/lib/chatReadReceipts';
 import { roleLabels } from '@/lib/roleLabels';
-import { requestTodayHome } from '@/lib/todayNavigation';
+import { requestTodayHome, sourceTab } from '@/lib/todayNavigation';
 
 const palette = theme.colors;
 
@@ -49,10 +50,12 @@ type DesktopNavProps = {
 
 export function DesktopNav({ style, variant = 'inline', showHeader = true }: DesktopNavProps) {
   const router = useRouter();
-  const pathname = usePathname();
+  const path = usePathname();
+  const pathname = path.startsWith('/horses/') ? '/stable-horses' : path;
   const isSidebar = variant === 'sidebar';
   const { state, actions, derived } = useAppData();
   const { stables, currentStableId } = state;
+  const unread = unreadChatBadge(state);
   const currentStable = stables.find((stable) => stable.id === currentStableId);
   const currentFarm = state.farms.find((farm) => farm.id === currentStable?.farmId);
   const currentUser = state.users[state.currentUserId];
@@ -80,6 +83,11 @@ export function DesktopNav({ style, variant = 'inline', showHeader = true }: Des
     if (route === '/') {
       if (requestTodayHome()) return;
       router.replace('/');
+      return;
+    }
+    const from = path.slice(1);
+    if (sourceTab(from) && (route === '/members' || route === '/contacts' || route === '/paddocks')) {
+      router.push({ pathname: route, params: { from } });
       return;
     }
     router.push(route as Href);
@@ -200,6 +208,7 @@ export function DesktopNav({ style, variant = 'inline', showHeader = true }: Des
                     >
                       {item.label}
                     </Text>
+                    {item.icon === 'chat' && unread ? <Text style={styles.chatBadge}>{unread}</Text> : null}
                   </TouchableOpacity>
                 );
               })}
@@ -259,7 +268,7 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '500',
     color: palette.primaryText,
   },
   labelActive: {
@@ -288,9 +297,9 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   brandTitle: {
-    fontFamily: theme.fonts.semibold,
+    fontFamily: theme.fonts.medium,
     fontSize: 23,
-    fontWeight: '600',
+    fontWeight: '500',
     color: palette.primaryText,
     letterSpacing: -0.3,
   },
@@ -301,7 +310,7 @@ const styles = StyleSheet.create({
   },
   sectionLabel: {
     fontSize: 10,
-    fontWeight: '700',
+    fontWeight: '500',
     letterSpacing: 1,
     color: palette.secondaryText,
     opacity: 0.7,
@@ -331,7 +340,7 @@ const styles = StyleSheet.create({
   },
   stableChipText: {
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '500',
     color: palette.primaryText,
   },
   stableChipTextActive: {
@@ -341,23 +350,28 @@ const styles = StyleSheet.create({
   // Navigation body
   navBody: {
     flex: 1,
-    gap: 20,
-    paddingTop: 12,
+    gap: 16,
+    paddingTop: 16,
   },
   navGroup: {
-    gap: 4,
+    gap: 8,
   },
   navItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 10,
-    minHeight: 44,
-    borderRadius: 12,
+    gap: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 8,
+    minHeight: 48,
+    borderRadius: 8,
   },
   navItemActive: {
     backgroundColor: 'transparent',
+  },
+  chatBadge: {
+    marginLeft: 'auto', minWidth: 20, paddingHorizontal: 5, borderRadius: radius.full,
+    backgroundColor: palette.primary, color: palette.inverseText, overflow: 'hidden',
+    fontFamily: theme.fonts.medium, textAlign: 'center', fontSize: 11, lineHeight: 20,
   },
   navLabel: {
     fontSize: 15,
@@ -367,7 +381,7 @@ const styles = StyleSheet.create({
   },
   navLabelActive: {
     color: palette.primaryText,
-    fontWeight: '600',
+    fontWeight: '500',
   },
 
   // Profile footer
@@ -392,7 +406,7 @@ const styles = StyleSheet.create({
   },
   profileName: {
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '500',
     color: palette.primaryText,
   },
   profileMeta: {

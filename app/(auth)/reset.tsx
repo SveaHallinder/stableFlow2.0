@@ -1,3 +1,4 @@
+import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
 import React from 'react';
 import {
   ActivityIndicator,
@@ -14,12 +15,11 @@ import {
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Card } from '@/components/Primitives';
+import { mobileUI, Card } from '@/components/Primitives';
 import { theme } from '@/components/theme';
 import { clearRecoveryCodeSession, getRecoveryCodeState, hasPasswordRecoverySession, hasRecoveryCodeSession, requestRecoveryCode, subscribePasswordRecovery, supabase, supabaseConfig, updateRecoveryPassword, verifyRecoveryCode, verifyRecoverySession } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/components/ToastProvider';
-import { radius } from '@/design/tokens';
 import { authRedirectUrl } from '@/lib/authRedirect';
 
 const palette = theme.colors;
@@ -41,6 +41,7 @@ function parseParamsFromUrl(url: string) {
 }
 
 export default function ResetPasswordScreen() {
+  const mobile = !useIsDesktopWeb();
   const router = useRouter();
   const toast = useToast();
   const { session } = useAuth();
@@ -433,7 +434,7 @@ export default function ResetPasswordScreen() {
           >
             <Card elevated style={styles.card}>
               <View style={styles.header}>
-                <Text style={styles.title}>{sessionReady ? 'Sätt nytt lösenord' : 'Återställ lösenord'}</Text>
+                <Text style={[styles.title, mobile && mobileUI.heading]}>{sessionReady ? 'Sätt nytt lösenord' : 'Återställ lösenord'}</Text>
                 <Text style={styles.subtitle}>
                   {sessionReady ? 'Välj ett nytt lösenord och bekräfta det för att slutföra återställningen.' : 'Ange e-post och den sexsiffriga återställningskoden från mejlet.'}
                 </Text>
@@ -456,7 +457,7 @@ export default function ResetPasswordScreen() {
                     <Text style={styles.label}>E-post</Text>
                     <TextInput value={codeEmail} onChangeText={setCodeEmail} editable={!submitting && !codeSent}
                       accessibilityLabel="E-post för återställning" placeholder="namn@exempel.se"
-                      placeholderTextColor={palette.secondaryText} style={styles.input}
+                      placeholderTextColor={palette.secondaryText} style={[styles.input, mobile && mobileUI.field]}
                       autoCapitalize="none" autoCorrect={false} keyboardType="email-address" />
                   </View>
                   {codeSent ? (
@@ -466,13 +467,13 @@ export default function ResetPasswordScreen() {
                         <Text style={styles.label}>Återställningskod</Text>
                         <TextInput value={code} onChangeText={setCode} editable={!submitting}
                           accessibilityLabel="Sexsiffrig återställningskod" placeholder="123456" maxLength={6}
-                          placeholderTextColor={palette.secondaryText} style={styles.input}
+                          placeholderTextColor={palette.secondaryText} style={[styles.input, mobile && mobileUI.field]}
                           keyboardType="number-pad" autoComplete="one-time-code" textContentType="oneTimeCode" />
                       </View>
                       <TouchableOpacity accessibilityRole="button" accessibilityLabel="Verifiera återställningskod"
                         accessibilityState={{ disabled: submitting, busy: submitting }} disabled={submitting}
-                        style={[styles.primaryButton, submitting && styles.primaryButtonDisabled]} onPress={handleVerifyCode}>
-                        <Text style={styles.primaryButtonText}>{submitting ? 'Väntar...' : 'Verifiera återställningskod'}</Text>
+                        style={[styles.primaryButton, mobile && mobileUI.primary, submitting && styles.primaryButtonDisabled]} onPress={handleVerifyCode}>
+                        <Text style={[styles.primaryButtonText, mobile && mobileUI.primaryLabel]}>{submitting ? 'Väntar...' : 'Verifiera återställningskod'}</Text>
                       </TouchableOpacity>
                       <TouchableOpacity accessibilityRole="button" disabled={submitting} onPress={handleChangeEmail} style={styles.secondaryButton}>
                         <Text style={styles.secondaryButtonText}>Ändra e-post</Text>
@@ -495,7 +496,7 @@ export default function ResetPasswordScreen() {
                   onChangeText={setPassword}
                   placeholder="Minst 8 tecken"
                   placeholderTextColor={palette.secondaryText}
-                  style={styles.input}
+                  style={[styles.input, mobile && mobileUI.field]}
                   secureTextEntry
                   editable={!submitting && !settingSession}
                 />
@@ -508,7 +509,7 @@ export default function ResetPasswordScreen() {
                   onChangeText={setConfirmPassword}
                   placeholder="Upprepa lösenord"
                   placeholderTextColor={palette.secondaryText}
-                  style={styles.input}
+                  style={[styles.input, mobile && mobileUI.field]}
                   secureTextEntry
                   editable={!submitting && !settingSession}
                 />
@@ -518,7 +519,7 @@ export default function ResetPasswordScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="Uppdatera lösenord"
                 style={[
-                  styles.primaryButton,
+                  styles.primaryButton, mobile && mobileUI.primary,
                   (submitting || settingSession || !sessionReady) && styles.primaryButtonDisabled,
                 ]}
                 onPress={handleUpdatePassword}
@@ -528,7 +529,7 @@ export default function ResetPasswordScreen() {
                 {submitting ? (
                   <ActivityIndicator color={palette.inverseText} />
                 ) : (
-                  <Text style={styles.primaryButtonText}>Uppdatera lösenord</Text>
+                  <Text style={[styles.primaryButtonText, mobile && mobileUI.primaryLabel]}>Uppdatera lösenord</Text>
                 )}
               </TouchableOpacity>
 
@@ -581,15 +582,15 @@ const styles = StyleSheet.create({
     paddingVertical: 32,
   },
   card: {
-    padding: 20,
+    padding: 24,
     gap: 16,
   },
   header: {
-    gap: 6,
+    gap: 8,
   },
   title: {
     fontSize: 20,
-    fontWeight: '700',
+    fontWeight: '500',
     color: palette.primaryText,
   },
   subtitle: {
@@ -602,18 +603,18 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: 11,
-    fontWeight: '600',
+    fontWeight: '500',
     color: palette.secondaryText,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
-  input: {
-    borderRadius: radius.lg,
+  input: { minHeight: 56,
+    borderRadius: 8,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: palette.border,
     backgroundColor: palette.surfaceMuted,
-    paddingHorizontal: 14,
-    paddingVertical: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 16,
     fontSize: 15,
     lineHeight: 20,
     color: palette.primaryText,
@@ -629,12 +630,12 @@ const styles = StyleSheet.create({
   inlineRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 8,
   },
-  primaryButton: {
-    borderRadius: radius.full,
+  primaryButton: { justifyContent: 'center', minHeight: 56,
+    borderRadius: 8,
     backgroundColor: palette.primary,
-    paddingVertical: 12,
+    paddingVertical: 16,
     alignItems: 'center',
   },
   primaryButtonDisabled: {
@@ -642,21 +643,21 @@ const styles = StyleSheet.create({
   },
   primaryButtonText: {
     fontSize: 14,
-    fontWeight: '700',
+    fontWeight: '500',
     color: palette.inverseText,
   },
   footerRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    gap: 12,
+    gap: 16,
     flexWrap: 'wrap',
   },
   secondaryButton: {
-    paddingVertical: 6,
+    paddingVertical: 8,
   },
   secondaryButtonText: {
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '500',
     color: palette.primary,
   },
 });

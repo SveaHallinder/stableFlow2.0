@@ -46,6 +46,9 @@ for (const action of ['create', 'complete', 'cancel', 'delete']) {
       await page.getByText('Slutför vård', { exact: true }).click();
       await page.getByPlaceholder('Notering, t.ex. nya skor, dosering, datum för uppföljning').fill('QA behåll slutkommentar');
     }
+    if (page.viewportSize().width < 1024 && (action === 'delete' || action === 'cancel')) {
+      await page.getByRole('button', { name: /^Hantera vård / }).first().click();
+    }
     const submit = () => page.getByText(({ create: 'Skapa vårdhändelse', complete: 'Spara vårdlogg', cancel: 'Avboka', delete: 'Ta bort' })[action], { exact: true }).first().click();
     await submit();
     try {

@@ -3,12 +3,13 @@ import {
   ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet,
   Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
+import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ScreenHeader } from '@/components/ScreenHeader';
-import { Card, HeaderIconButton } from '@/components/Primitives';
+import { mobileUI, Card, HeaderIconButton } from '@/components/Primitives';
 import { DateTimeField } from '@/components/DateTimeField';
 import { SeasonOccurrenceModal } from '@/components/SeasonOccurrenceModal';
 import { theme } from '@/components/theme';
@@ -42,6 +43,7 @@ function newPeriod(): SavePeriodInput {
 }
 
 export default function SeasonScheduleScreen() {
+  const isDesktopWeb = useIsDesktopWeb();
   const router = useRouter();
   const params = useLocalSearchParams<{ assignmentId?: string | string[]; memberId?: string | string[] }>();
   const assignmentParam = Array.isArray(params.assignmentId) ? params.assignmentId[0] : params.assignmentId;
@@ -247,10 +249,10 @@ export default function SeasonScheduleScreen() {
     .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time)).slice(0, 7);
 
   return (
-    <LinearGradient colors={theme.gradients.background} style={styles.background}>
-      <SafeAreaView style={styles.safeArea}>
+    <LinearGradient colors={isDesktopWeb ? theme.gradients.background : theme.gradients.mobileDashboard} locations={isDesktopWeb ? undefined : [0, 0.1, 0.24, 1]} style={styles.background}>
+      <SafeAreaView style={[styles.safeArea, !isDesktopWeb && { backgroundColor: 'transparent' }]}>
         <ScreenHeader title="Fasta pass" showSearch={false} showLogo={false} style={styles.header}
-          left={<HeaderIconButton accessibilityLabel="Tillbaka till schema" disabled={blocked} onPress={() => router.canGoBack() ? router.back() : router.replace('/calendar')}>
+          left={<HeaderIconButton accessibilityLabel={assignmentParam ? 'Tillbaka till schema' : 'Tillbaka'} disabled={blocked} onPress={() => router.canGoBack() ? router.back() : router.replace('/calendar')}>
             <Feather name="chevron-left" size={24} color={palette.primaryText} />
           </HeaderIconButton>} />
         <KeyboardAvoidingView style={styles.safeArea} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -350,15 +352,15 @@ export default function SeasonScheduleScreen() {
                 <Text style={styles.caption}>{futureBookings.length} framtida bokade pass · {affectedBookings} berörs av dina ändringar</Text>
                 <Text style={styles.caption}>Nya pass lämnas lediga tills en ansvarig väljs. Klara, påbörjade pass och enskilda undantag bevaras.</Text>
               </View>
-              <TouchableOpacity style={[styles.primary, (blocked || draftOutdated) && styles.disabled]} disabled={blocked || draftOutdated} onPress={() => void savePeriod()} accessibilityRole="button" accessibilityLabel={draft.expectedRevision ? 'Spara och uppdatera passen' : 'Skapa passen'}>
-                <Text style={styles.primaryText}>{blocked ? 'Sparar schemat…' : draft.expectedRevision ? 'Spara och uppdatera passen' : 'Skapa passen'}</Text>
+              <TouchableOpacity style={[styles.primary, !isDesktopWeb && mobileUI.primary, (blocked || draftOutdated) && styles.disabled]} disabled={blocked || draftOutdated} onPress={() => void savePeriod()} accessibilityRole="button" accessibilityLabel={draft.expectedRevision ? 'Spara och uppdatera passen' : 'Skapa passen'}>
+                <Text style={[styles.primaryText, !isDesktopWeb && mobileUI.primaryLabel]}>{blocked ? 'Sparar schemat…' : draft.expectedRevision ? 'Spara och uppdatera passen' : 'Skapa passen'}</Text>
               </TouchableOpacity>
               {selected?.id === draft.id && selected.status !== 'ready' ? <TouchableOpacity style={styles.secondary} disabled={blocked} onPress={() => void resumePeriod()} accessibilityRole="button" accessibilityLabel="Återuppta skapandet"><Text style={styles.link}>Återuppta skapandet av sparad period</Text></TouchableOpacity> : null}
             </Card> : null}
             {selected && !draft ? <>
               {selected.status !== 'ready' ? <Card style={styles.card}>
                 <Text style={styles.cardTitle}>Perioden är inte färdig</Text><Text style={styles.body}>Pass och veckoval blir aktiva när alla pass har skapats.</Text>
-                {owner ? <TouchableOpacity style={styles.primary} disabled={blocked} onPress={() => void resumePeriod()} accessibilityRole="button" accessibilityLabel="Återuppta skapandet"><Text style={styles.primaryText}>Återuppta skapandet</Text></TouchableOpacity> : <Text style={styles.caption}>Stallägaren behöver slutföra skapandet.</Text>}
+                {owner ? <TouchableOpacity style={[styles.primary, !isDesktopWeb && mobileUI.primary]} disabled={blocked} onPress={() => void resumePeriod()} accessibilityRole="button" accessibilityLabel="Återuppta skapandet"><Text style={[styles.primaryText, !isDesktopWeb && mobileUI.primaryLabel]}>Återuppta skapandet</Text></TouchableOpacity> : <Text style={styles.caption}>Stallägaren behöver slutföra skapandet.</Text>}
               </Card> : null}
               <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>{owner ? 'Fast veckofördelning' : 'Mina fasta veckopass'}</Text>
                 {owner ? <TouchableOpacity style={styles.textButton} disabled={blocked} onPress={editPeriod} accessibilityRole="button" accessibilityLabel="Ändra period och pass"><Text style={styles.link}>Ändra period</Text></TouchableOpacity> : null}
@@ -403,7 +405,7 @@ export default function SeasonScheduleScreen() {
                     </View>
                     {unavailable ? <Text style={styles.caption}>{selected.status !== 'ready' ? 'Slutför skapandet före veckoval.' : 'Perioden har avslutats. Tidigare pass behålls.'}</Text> : null}
                     {canChoose && !unavailable ? <>
-                      <TouchableOpacity style={[styles.primary, (blocked || !selectedDays.length) && styles.disabled]} disabled={blocked || !selectedDays.length} onPress={() => void saveWeekly('assign')} accessibilityRole="button" accessibilityLabel={owner ? 'Tilldela valda veckodagar' : 'Ta valda veckodagar'}><Text style={styles.primaryText}>{pending ? 'Sparar veckoval…' : owner ? 'Tilldela valda veckodagar' : 'Ta valda veckodagar'}</Text></TouchableOpacity>
+                      <TouchableOpacity style={[styles.primary, !isDesktopWeb && mobileUI.primary, (blocked || !selectedDays.length) && styles.disabled]} disabled={blocked || !selectedDays.length} onPress={() => void saveWeekly('assign')} accessibilityRole="button" accessibilityLabel={owner ? 'Tilldela valda veckodagar' : 'Ta valda veckodagar'}><Text style={[styles.primaryText, !isDesktopWeb && mobileUI.primaryLabel]}>{pending ? 'Sparar veckoval…' : owner ? 'Tilldela valda veckodagar' : 'Ta valda veckodagar'}</Text></TouchableOpacity>
                       {owner ? <TouchableOpacity style={styles.secondary} disabled={blocked || !selectedDays.length} onPress={() => void saveWeekly('unlock')} accessibilityRole="button" accessibilityLabel="Öppna valda veckodagar för egna val"><Text style={styles.link}>Öppna valda veckodagar för egna val</Text></TouchableOpacity> : <TouchableOpacity style={[styles.secondary, !canRelease && styles.disabled]} disabled={blocked || !canRelease} onPress={() => void saveWeekly('release')} accessibilityRole="button" accessibilityLabel="Släpp valda veckodagar"><Text style={styles.link}>Släpp valda veckodagar</Text></TouchableOpacity>}
                     </> : !canChoose ? <Text style={styles.caption}>Din roll kan läsa schemat. Stallägaren fördelar passen.</Text> : null}
                   </View> : null}
@@ -434,7 +436,7 @@ const styles = StyleSheet.create({
   content: { padding: 20, paddingTop: 10, paddingBottom: 48, gap: 16, width: '100%', maxWidth: 740, alignSelf: 'center' },
   intro: { gap: 9, paddingVertical: 8 },
   eyebrow: { fontFamily: theme.fonts.medium, fontSize: 12, color: palette.primary },
-  heading: { fontFamily: theme.fonts.semibold, fontSize: 26, lineHeight: 33, color: palette.primaryText, letterSpacing: -0.5 },
+  heading: { fontFamily: theme.fonts.medium, fontSize: 26, lineHeight: 33, color: palette.primaryText, letterSpacing: -0.5 },
   body: { fontFamily: theme.fonts.regular, fontSize: 14, lineHeight: 21, color: palette.secondaryText },
   caption: { fontFamily: theme.fonts.regular, fontSize: 12, lineHeight: 18, color: palette.secondaryText },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
@@ -460,7 +462,7 @@ const styles = StyleSheet.create({
   archived: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'space-between', gap: 6 },
   preview: { backgroundColor: palette.surfaceMuted, borderRadius: 14, padding: 16, gap: 7 },
   versionChoice: { backgroundColor: theme.tints.warning, borderRadius: 14, padding: 16, gap: 9 },
-  previewCount: { fontFamily: theme.fonts.semibold, fontSize: 23, color: palette.primaryText },
+  previewCount: { fontFamily: theme.fonts.medium, fontSize: 23, color: palette.primaryText },
   primary: { minHeight: 48, paddingHorizontal: 14, paddingVertical: 13, borderRadius: 14, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.border, alignItems: 'center', justifyContent: 'center' },
   primaryText: { fontFamily: theme.fonts.medium, fontSize: 14, lineHeight: 20, color: palette.primaryText, textAlign: 'center' },
   secondary: { minHeight: 46, paddingHorizontal: 12, paddingVertical: 11, borderRadius: 14, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surface, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },

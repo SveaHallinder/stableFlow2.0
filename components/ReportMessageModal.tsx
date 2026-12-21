@@ -1,8 +1,8 @@
+import { MotionModal as Modal } from '@/components/Motion';
 import React from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
-  Modal,
   Platform,
   ScrollView,
   StyleSheet,
@@ -205,7 +205,7 @@ const styles = StyleSheet.create({
   },
   headingRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   headingBody: { flex: 1, minWidth: 0, gap: 6 },
-  heading: { fontFamily: theme.fonts.semibold, fontSize: 19, color: palette.primaryText },
+  heading: { fontFamily: theme.fonts.medium, fontSize: 19, color: palette.primaryText },
   closeButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   form: { gap: 12, paddingBottom: 8 },
   label: { fontFamily: theme.fonts.medium, fontSize: 14, color: palette.primaryText },
@@ -249,7 +249,7 @@ const styles = StyleSheet.create({
     backgroundColor: palette.primary,
     paddingHorizontal: 16,
   },
-  submitText: { fontFamily: theme.fonts.semibold, fontSize: 15, color: palette.inverseText },
+  submitText: { fontFamily: theme.fonts.medium, fontSize: 15, color: palette.inverseText },
   cancelButton: {
     minHeight: 44,
     alignItems: 'center',

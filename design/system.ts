@@ -2,11 +2,11 @@ import { color, radius, shadow, space, typeScale } from './tokens';
 
 export const systemPalette = {
   background: color.bg,
-  backgroundAlt: '#F5F7FA',
+  backgroundAlt: color.bg,
   surface: color.card,
   surfaceAlt: color.cardGlass,
-  surfaceTint: '#E8EDF3',
-  surfaceGlass: '#F0F3F7',
+  surfaceTint: color.cardGlass,
+  surfaceGlass: '#FAFAFA',
   /** Accessible accent — safe for text and filled surfaces with inverse text */
   primary: color.accent,
   accent: color.accent,
@@ -18,14 +18,14 @@ export const systemPalette = {
   info: color.accent,
   badge: color.tint,
   textPrimary: color.text,
-  textSecondary: '#5C6670',
+  textSecondary: '#666666',
   textMuted: color.textMuted,
   textDisabled: '#8A93A0',
   textInverse: '#FFFFFF',
   icon: color.text,
   border: color.divider,
-  borderMuted: '#E8EDF3',
-  overlay: 'rgba(15, 22, 38, 0.28)',
+  borderMuted: color.cardGlass,
+  overlay: 'rgba(0, 0, 0, 0.28)',
 };
 
 export const systemStatus = {
@@ -41,16 +41,14 @@ export const systemStatus = {
 };
 
 export const systemGradients = {
-  background: [color.bg, '#F5F7FA'] as const,
-  action: [color.card, color.cardGlass] as const,
-  weather: [color.card, '#EEF2F7'] as const,
+  background: [color.bg, color.bg] as const,
+  action: [color.card, color.card] as const,
+  weather: [color.card, color.card] as const,
 };
 
 export const systemFonts = {
   regular: 'Inter',
   medium: 'Inter-Medium',
-  semibold: 'Inter-SemiBold',
-  bold: 'Inter-Bold',
 };
 
 export const systemTypography = {
@@ -69,17 +67,17 @@ export const systemTypography = {
     color: systemPalette.textPrimary,
   },
   headingMd: {
-    fontFamily: systemFonts.semibold,
+    fontFamily: systemFonts.medium,
     fontSize: typeScale.md,
-    fontWeight: '600' as const,
+    fontWeight: '500' as const,
     lineHeight: 22,
     color: systemPalette.textPrimary,
   },
   /** Shared section title (replaces divergent sectionTitle / workspaceSectionTitle) */
   sectionTitle: {
-    fontFamily: systemFonts.semibold,
+    fontFamily: systemFonts.medium,
     fontSize: typeScale.md,
-    fontWeight: '600' as const,
+    fontWeight: '500' as const,
     lineHeight: 22,
     letterSpacing: -0.2,
     color: systemPalette.textPrimary,
@@ -87,7 +85,7 @@ export const systemTypography = {
   title: {
     fontFamily: systemFonts.medium,
     fontSize: typeScale.md,
-    fontWeight: '600' as const,
+    fontWeight: '500' as const,
     lineHeight: 22,
     color: systemPalette.textPrimary,
   },
@@ -115,15 +113,15 @@ export const systemTypography = {
   label: {
     fontFamily: systemFonts.medium,
     fontSize: typeScale.xs,
-    fontWeight: '600' as const,
+    fontWeight: '500' as const,
     letterSpacing: 0.4,
     textTransform: 'uppercase' as const,
     color: systemPalette.textSecondary,
   },
   hero: {
-    fontFamily: systemFonts.semibold,
+    fontFamily: systemFonts.medium,
     fontSize: typeScale.hero,
-    fontWeight: '600' as const,
+    fontWeight: '500' as const,
     lineHeight: 38,
     color: systemPalette.textPrimary,
   },

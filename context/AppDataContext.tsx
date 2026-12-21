@@ -9,9 +9,10 @@ import { chatUnreadIds, peerMessageIds, requestChatReadReceipt } from '@/lib/cha
 import type { ChatReadReceipt } from '@/lib/chatReadReceipts';
 import { hasCustomChatAccess, isMissingChatKindColumn, loadMemberGroupAccess, parseMemberGroupReceipt, requestMemberGroup, resolveChatKind } from '@/lib/memberGroups';
 import type { ChatKind, ChatMemberRole, CreateMemberGroupInput, ManageMemberGroupInput, LeaveMemberGroupInput, LeaveMemberGroupReceipt } from '@/lib/memberGroups';
+import { arenaClosureConflict } from '@/lib/arenaClosure';
 import { isValidISODate, isValidTime } from '@/lib/dateValidation';
 import { MAX_RECURRING_ASSIGNMENTS_PER_BATCH } from '@/lib/schedule';
-import { fetchAllAssignments, mapSeasonAssignment } from '@/lib/seasonSchedule';
+import { fetchAllAssignments, mapSeasonAssignment, stockholmScheduleNow } from '@/lib/seasonSchedule';
 import { readDemoSchedule, recordDemoSeasonUpdate } from '@/lib/seasonScheduleDemo';
 import { isFutureOpenSeriesAssignment, updateRecurringSeries, validateRecurringSeriesEdit,
   type RecurringSeriesEdit, type RecurringSeriesResult } from '@/lib/recurringSeries';
@@ -784,6 +785,7 @@ export type UpdateCareEventInput = {
 
 export type CompleteCareEventInput = {
   id: string;
+  performedDate: string;
   note?: string;
 };
 
@@ -1237,6 +1239,11 @@ type RefreshOptions = {
 };
 
 type AppDataContextValue = {
+  chatDrafts: Map<string, {
+    text: string;
+    requestId?: string;
+    pending?: Promise<ActionResult<ConversationMessage>>;
+  }>;
   state: AppDataState;
   hydrating: boolean;
   refreshing: boolean;
@@ -1601,12 +1608,6 @@ const initialState: AppDataState = {
 // Browser history can remount the demo provider within the same document.
 const qaDemoBlockedUsers = new Map<string, string[]>();
 
-function addDaysIso(days: number) {
-  const date = new Date();
-  date.setDate(date.getDate() + days);
-  return date.toISOString().slice(0, 10);
-}
-
 function createQaDemoState(): AppDataState {
   const now = new Date().toISOString();
   const stableId = 'qa-stable-main';
@@ -1616,8 +1617,8 @@ function createQaDemoState(): AppDataState {
   const conversationId = 'qa-conversation-private';
   const groupConversationId = 'qa-conversation-stable';
   const groupId = 'qa-group-paddock';
-  const today = addDaysIso(0);
-  const tomorrow = addDaysIso(1);
+  const today = stockholmScheduleNow().slice(0, 10);
+  const tomorrow = new Date(Date.parse(today) + 86_400_000).toISOString().slice(0, 10);
   const stableSettings = createDefaultStableSettings();
 
   stableSettings.arena = {
@@ -1882,9 +1883,7 @@ function createQaDemoState(): AppDataState {
       },
     ],
     postsHasMore: false,
-    ridingSchedule: [
-      { id: 'qa-ride-day-1', stableId, label: 'Idag', upcomingRides: 'Saga 18:00', isToday: true },
-    ],
+    ridingSchedule: [],
     competitionEvents: [
       { id: 'qa-competition-1', start: today, end: tomorrow, title: 'Pay and ride', status: 'open' },
     ],
@@ -3155,6 +3154,11 @@ export function AppDataProvider({ children }: PropsWithChildren) {
   React.useEffect(() => { recurringScopeRef.current = recurringScope;
     return () => { if (recurringScopeRef.current === recurringScope) recurringScopeRef.current = null; };
   }, [recurringScope]);
+  // Keep unsent text across screen changes, outside persisted app data.
+  const chatDrafts = React.useMemo<AppDataContextValue['chatDrafts']>(
+    () => new Map(),
+    [user?.id, state.sessionUserId, state.currentUserId],
+  );
   const chatReadScope = React.useRef({ userId: user?.id ?? null, epoch: 0 });
   if (chatReadScope.current.userId !== (user?.id ?? null)) {
     chatReadScope.current = { userId: user?.id ?? null, epoch: chatReadScope.current.epoch + 1 };
@@ -3424,6 +3428,7 @@ export function AppDataProvider({ children }: PropsWithChildren) {
           .eq('id', assignment.id)
           .eq('stable_id', assignment.stableId)
           .eq('status', 'assigned')
+          .eq('date', assignment.date)
           .eq('assignee_id', user.id)
           .select(assignment.templateId ? '*' : 'id')
           .abortSignal(controller.signal);
@@ -4015,6 +4020,7 @@ export function AppDataProvider({ children }: PropsWithChildren) {
         const query = previous
           ? supabase.from('care_events').update(write).eq('id', event.id).eq('stable_id', event.stableId).eq('status', previous.status)
           : supabase.from('care_events').insert(write);
+        if (previous && updates?.status === 'done') query.eq('date', previous.date);
         const result = await query.select('*').abortSignal(controller.signal).single();
         let data = result.data;
         const recoverCreate = !previous && result.error?.code === '23505';
@@ -6364,7 +6370,7 @@ export function AppDataProvider({ children }: PropsWithChildren) {
     const currentRole = membership?.role ?? 'guest';
     const permissions = resolvePermissions(state, currentStableId, currentUserId);
     const activeAssignments = assignments.filter((assignment) => assignment.stableId === currentStableId);
-    const todayIso = toISODate(new Date());
+    const todayIso = stockholmScheduleNow().slice(0, 10);
     const missedAssignments = assignments.filter(
       (assignment) => assignment.status !== 'completed' && assignment.date < todayIso,
     );
@@ -6690,7 +6696,11 @@ export function AppDataProvider({ children }: PropsWithChildren) {
         return { success: false, reason: 'Du kan bara markera egna pass som klara.' };
       }
 
-      const completedAt = new Date().toISOString();
+      const now = new Date();
+      if (!isValidISODate(assignment.date) || assignment.date > stockholmScheduleNow(now).slice(0, 10)) {
+        return { success: false, reason: 'Passet kan markeras som klart först på passdagen.' };
+      }
+      const completedAt = now.toISOString();
 
       const saved = await persistOwnAssignmentUpdate(assignment, { status: 'completed', completedAt });
       if (!saved.success) return saved;
@@ -7886,6 +7896,12 @@ export function AppDataProvider({ children }: PropsWithChildren) {
       if (!isValidISODate(input.date)) {
         return { success: false, reason: 'Ange ett giltigt datum i formatet ÅÅÅÅ-MM-DD.' };
       }
+      if (input.checked && !current.feedPlans.some((plan) =>
+        plan.stableId === stableId && plan.slot === input.slot && plan.active &&
+        (plan.isStableDefault ? !plan.horseId : plan.horseId === horse.id),
+      )) {
+        return { success: false, reason: 'Foderplan saknas för det här målet. Lägg till en plan eller registrera en avvikelse.' };
+      }
       const existing = current.feedChecks.find(
         (check) =>
           check.horseId === input.horseId &&
@@ -8017,6 +8033,8 @@ export function AppDataProvider({ children }: PropsWithChildren) {
       if (input.startTime >= input.endTime) {
         return { success: false, reason: 'Sluttiden måste vara efter starttiden.' };
       }
+      const closure = arenaClosureConflict(current.arenaStatuses, { ...input, stableId });
+      if (closure) return { success: false, reason: closure };
       const hasOverlap = current.arenaBookings.some((booking) => {
         if (booking.id === input.requestId || booking.stableId !== stableId || booking.date !== input.date) {
           return false;
@@ -8072,6 +8090,8 @@ export function AppDataProvider({ children }: PropsWithChildren) {
       if (!updated.purpose || !isValidISODate(updated.date) || !isValidTime(updated.startTime) || !isValidTime(updated.endTime) || updated.startTime >= updated.endTime) {
         return { success: false, reason: 'Ange syfte, giltigt datum och en sluttid efter starttiden.' };
       }
+      const closure = arenaClosureConflict(current.arenaStatuses, updated);
+      if (closure) return { success: false, reason: closure };
       const hasOverlap = current.arenaBookings.some((booking) => {
         if (booking.id === existing.id) {
           return false;
@@ -8202,6 +8222,9 @@ export function AppDataProvider({ children }: PropsWithChildren) {
       }
       if (!isValidISODate(input.date)) {
         return { success: false, reason: 'Ange ett giltigt datum i formatet ÅÅÅÅ-MM-DD.' };
+      }
+      if (input.date > stockholmScheduleNow().slice(0, 10)) {
+        return { success: false, reason: 'Ridloggen gäller genomförda pass. Planera framtida pass på hästens profil under Ridning.' };
       }
       if (!input.horseId) {
         return { success: false, reason: 'Välj en häst.' };
@@ -8411,6 +8434,9 @@ export function AppDataProvider({ children }: PropsWithChildren) {
       if (!stable) {
         return { success: false, reason: 'Stallet kunde inte hittas.' };
       }
+      if (!isValidISODate(existing.date) || existing.date > stockholmScheduleNow().slice(0, 10)) {
+        return { success: false, reason: 'Ridpasset kan slutföras först på passdagen.' };
+      }
       // Falla tillbaka till ride type från planet om det finns, annars kräv att stallet har en
       const rideTypeId = existing.rideTypeId ?? stable.rideTypes?.[0]?.id;
       if (!rideTypeId) {
@@ -8612,6 +8638,9 @@ export function AppDataProvider({ children }: PropsWithChildren) {
       if (input.updates.status && (existing.status !== 'planned' || input.updates.status === 'done')) {
         return { success: false, reason: 'Vårdhändelsen har ändrats. Använd Slutför vård för att logga den.' };
       }
+      if (existing.status === 'done' && input.updates.date && next.date > stockholmScheduleNow().slice(0, 10)) {
+        return { success: false, reason: 'Utförandedatum kan inte ligga i framtiden.' };
+      }
       if (!next.title?.trim()) return { success: false, reason: 'Vårdhändelsen behöver en titel.' };
       if (!isValidISODate(next.date)) return { success: false, reason: 'Ange ett giltigt datum i formatet ÅÅÅÅ-MM-DD.' };
       if (next.time?.trim() && !isValidTime(next.time.trim())) return { success: false, reason: 'Ange en giltig tid i formatet HH:MM (00:00–23:59).' };
@@ -8677,8 +8706,17 @@ export function AppDataProvider({ children }: PropsWithChildren) {
       if (existing.status !== 'planned') {
         return { success: false, reason: 'Vårdhändelsen är redan klar eller avbokad. Uppdatera sidan.' };
       }
+      const today = stockholmScheduleNow().slice(0, 10);
+      if (!isValidISODate(existing.date) || existing.date > today) {
+        return { success: false, reason: 'Vården kan slutföras först på den planerade dagen.' };
+      }
+      if (!isValidISODate(input.performedDate) || input.performedDate > today) {
+        return { success: false, reason: 'Ange ett giltigt utförandedatum senast idag.' };
+      }
       const next: CareEvent = {
         ...existing,
+        date: input.performedDate,
+        time: input.performedDate === existing.date ? existing.time : undefined,
         status: 'done',
         completedAt: new Date().toISOString(),
         note: input.note?.trim() || existing.note,
@@ -8688,7 +8726,10 @@ export function AppDataProvider({ children }: PropsWithChildren) {
       pendingDataWrites.current.add(writeKey);
       dataWriteVersion.current += 1;
       try {
-        const saved = await persistCareEventUpsert(next, existing, { status: 'done', note: next.note, completedAt: next.completedAt });
+        const saved = await persistCareEventUpsert(next, existing, {
+          status: 'done', note: next.note, completedAt: next.completedAt,
+          ...(next.date !== existing.date ? { date: next.date, time: next.time } : {}),
+        });
         dispatch({ type: 'CARE_EVENT_UPSERT', payload: saved });
         return { success: true, data: saved };
       } catch (error) {
@@ -10040,6 +10081,7 @@ export function AppDataProvider({ children }: PropsWithChildren) {
   const value = React.useMemo<AppDataContextValue>(
     () => ({
       state,
+      chatDrafts,
       hydrating,
       refreshing,
       refreshError,
@@ -10129,6 +10171,7 @@ export function AppDataProvider({ children }: PropsWithChildren) {
     }),
     [
       state,
+      chatDrafts,
       hydrating,
       refreshing,
       refreshError,

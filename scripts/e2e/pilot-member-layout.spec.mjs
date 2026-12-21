@@ -12,7 +12,11 @@ for (const width of [390, 1024, 1280]) {
     expect(memberBox.width).toBeGreaterThan(0);
     expect(memberBox.x + memberBox.width).toBeLessThanOrEqual(width);
     const row = member.locator('..').locator('..');
-    const role = row.getByRole('button', { name: 'Ryttare', exact: true });
+    if (width < 1024) {
+      await expect(row.getByText(/qa-member@example\.com/)).toHaveCount(0);
+      await row.getByRole('button', { name: 'Fler val för QA Medlem' }).click();
+    }
+    const role = row.getByRole('button', { name: width < 1024 ? 'Byt roll för QA Medlem' : 'Ryttare', exact: true });
     await expect(role).toBeVisible();
     const roleBox = await role.boundingBox();
     expect(roleBox.x + roleBox.width).toBeLessThanOrEqual(width);
@@ -20,7 +24,10 @@ for (const width of [390, 1024, 1280]) {
       await expect(contact).toBeVisible();
       const contactBox = await contact.boundingBox();
       expect(contactBox.width).toBeGreaterThan(0);
-      expect(contactBox.x + contactBox.width).toBeLessThanOrEqual(roleBox.x);
+      if (width < 1024) {
+        expect(contactBox.y + contactBox.height).toBeLessThanOrEqual(roleBox.y);
+        expect(contactBox.x + contactBox.width).toBeLessThanOrEqual(width);
+      } else expect(contactBox.x + contactBox.width).toBeLessThanOrEqual(roleBox.x);
       if (width < 1280) {
         const contactFits = await contact.evaluate(element => element.scrollWidth <= element.clientWidth);
         expect(contactFits).toBe(true);

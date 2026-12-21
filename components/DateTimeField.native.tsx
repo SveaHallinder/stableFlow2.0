@@ -1,5 +1,6 @@
+import { MotionModal as Modal } from '@/components/Motion';
 import React from 'react';
-import { Modal, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import DateTimePicker, {
   DateTimePickerAndroid, type DateTimePickerEvent,
 } from '@react-native-community/datetimepicker';
@@ -233,10 +234,10 @@ const styles = StyleSheet.create({
   error: { color: '#F95F5F', fontSize: 13, marginTop: space.xs },
   backdrop: { flex: 1, backgroundColor: 'rgba(15, 22, 34, 0.35)', alignItems: 'center', justifyContent: 'center', padding: space.lg },
   card: { width: '100%', maxWidth: 380, padding: space.md, borderRadius: radius.md, backgroundColor: color.card },
-  title: { color: color.text, fontSize: 16, fontWeight: '600' },
+  title: { color: color.text, fontSize: 16, fontWeight: '500' },
   actions: { flexDirection: 'row', gap: space.sm, marginTop: space.sm },
   button: { flex: 1, padding: space.md, borderRadius: radius.sm, alignItems: 'center' },
   primary: { backgroundColor: color.tint },
   cancelText: { color: color.text },
-  primaryText: { color: '#FFFFFF', fontWeight: '600' },
+  primaryText: { color: '#FFFFFF', fontWeight: '500' },
 });

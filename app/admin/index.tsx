@@ -20,7 +20,7 @@ import { theme } from '@/components/theme';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { DesktopNav } from '@/components/DesktopNav';
 import { StableSwitcher } from '@/components/StableSwitcher';
-import { Card, HeaderIconButton } from '@/components/Primitives';
+import { mobileUI, Card, HeaderIconButton } from '@/components/Primitives';
 import { radius } from '@/design/tokens';
 import { useAppData } from '@/context/AppDataContext';
 import { useToast } from '@/components/ToastProvider';
@@ -404,18 +404,18 @@ export default function AdminDashboard() {
 
   if (!canManageOnboarding) {
     return (
-      <LinearGradient colors={theme.gradients.background} style={styles.background}>
-        <SafeAreaView style={styles.safeArea}>
+      <LinearGradient colors={isDesktopWeb ? theme.gradients.background : theme.gradients.mobileDashboard} locations={isDesktopWeb ? undefined : [0, 0.1, 0.24, 1]} style={styles.background}>
+        <SafeAreaView style={[styles.safeArea, !isDesktopWeb && { backgroundColor: 'transparent' }]}>
           {wrapDesktop(
             <View style={styles.centerState}>
               <Text style={styles.centerTitle}>Du har inte adminbehörighet.</Text>
               <Text style={styles.centerSubtitle}>Kontakta en admin om du behöver ändra stallinställningar.</Text>
               <TouchableOpacity
-                style={styles.primaryButton}
+                style={[styles.primaryButton, !isDesktopWeb && mobileUI.primary]}
                 onPress={() => router.replace('/')}
                 activeOpacity={0.85}
               >
-                <Text style={styles.primaryLabel}>Till överblick</Text>
+                <Text style={[styles.primaryLabel, !isDesktopWeb && mobileUI.primaryLabel]}>Till överblick</Text>
               </TouchableOpacity>
             </View>,
           )}
@@ -425,8 +425,8 @@ export default function AdminDashboard() {
   }
 
   return (
-    <LinearGradient colors={theme.gradients.background} style={styles.background}>
-      <SafeAreaView style={styles.safeArea}>
+    <LinearGradient colors={isDesktopWeb ? theme.gradients.background : theme.gradients.mobileDashboard} locations={isDesktopWeb ? undefined : [0, 0.1, 0.24, 1]} style={styles.background}>
+      <SafeAreaView style={[styles.safeArea, !isDesktopWeb && { backgroundColor: 'transparent' }]}>
         {wrapDesktop(
           <>
             <ScreenHeader
@@ -453,32 +453,32 @@ export default function AdminDashboard() {
               keyboardShouldPersistTaps="handled"
             >
               <View style={styles.workspaceIntro}>
-                <Text style={styles.workspaceTitle}>{state.stables.find(stable => stable.id === currentStableId)?.name || 'Din stallverksamhet'}</Text>
+                {isDesktopWeb && <Text style={styles.workspaceTitle}>{state.stables.find(stable => stable.id === currentStableId)?.name || 'Din stallverksamhet'}</Text>}
                 <Text style={styles.sectionHint}>{memberCount} {memberCount === 1 ? 'medlem' : 'medlemmar'} · {horseCount} {horseCount === 1 ? 'häst' : 'hästar'} · {stableCount} stall{farmCount ? ` · ${farmCount} ${farmCount === 1 ? 'gård' : 'gårdar'}` : ''}</Text>
               </View>
               {!derived.onboardingComplete ? <Card style={styles.card}>
                 <Text style={styles.sectionTitle}>Gör klart ditt stall</Text>
                 <Text style={styles.sectionHint}>Fortsätt där du slutade. Dina sparade stall, hästar och pass finns kvar.</Text>
                 <View style={styles.actionRow}>
-                  <TouchableOpacity accessibilityRole="button" style={styles.primaryButton} onPress={handleStartOnboarding} activeOpacity={0.85}>
-                    <Text style={styles.primaryLabel}>Fortsätt komma igång</Text>
+                  <TouchableOpacity accessibilityRole="button" style={[styles.primaryButton, !isDesktopWeb && mobileUI.primary]} onPress={handleStartOnboarding} activeOpacity={0.85}>
+                    <Text style={[styles.primaryLabel, !isDesktopWeb && mobileUI.primaryLabel]}>Fortsätt komma igång</Text>
                   </TouchableOpacity>
                   {!currentUser?.onboardingDismissed ? <TouchableOpacity accessibilityRole="button" style={styles.secondaryButton} onPress={handleDismissOnboarding} activeOpacity={0.85}><Text style={styles.secondaryLabel}>Påminn mig senare</Text></TouchableOpacity> : null}
                 </View>
               </Card> : <TouchableOpacity accessibilityRole="button" style={styles.onboardingLink} onPress={handleStartOnboarding}><Text style={styles.linkCardCta}>Visa stallets introduktion</Text></TouchableOpacity>}
               <Card tone="muted" style={styles.card}>
                 <Text style={styles.sectionTitle}>Vad vill du göra?</Text>
-                <Text style={styles.sectionHint}>Välj en uppgift. Du kan ändra detaljer och roller i respektive verktyg nedanför.</Text>
+                {isDesktopWeb && <Text style={styles.sectionHint}>Välj en uppgift. Du kan ändra detaljer och roller i respektive verktyg nedanför.</Text>}
                 <View style={styles.quickActionGrid}>
                   {([
                     { id: 'invite', title: 'Bjud in medlem', description: 'Få med hela stallet', icon: 'user-plus' },
                     { id: 'horse', title: 'Lägg till häst', description: 'En ny häst i stallet', icon: 'plus-circle' },
                     { id: 'paddock', title: 'Skapa hage', description: 'Fördela stallets hästar', icon: 'map' },
                     { id: 'stable', title: 'Skapa stall', description: 'Utöka din verksamhet', icon: 'home' },
-                  ] as const).map(item => <TouchableOpacity key={item.id} accessibilityRole="button" accessibilityState={{ expanded: activeQuickAction === item.id }} style={[styles.quickActionTile, activeQuickAction === item.id && styles.quickActionTileActive]} disabled={creatingStable || savingInvite || savingHorse || savingPaddock} onPress={() => setActiveQuickAction(activeQuickAction === item.id ? null : item.id)}>
+                  ] as const).map(item => <TouchableOpacity key={item.id} accessibilityRole="button" accessibilityState={{ expanded: activeQuickAction === item.id }} style={[styles.quickActionTile, !isDesktopWeb && styles.mobileTile, activeQuickAction === item.id && styles.quickActionTileActive]} disabled={creatingStable || savingInvite || savingHorse || savingPaddock} onPress={() => setActiveQuickAction(activeQuickAction === item.id ? null : item.id)}>
                     <Feather name={item.icon} size={21} color={palette.primaryText} />
                     <Text style={styles.quickActionTitle}>{item.title}</Text>
-                    <Text style={styles.sectionHint}>{item.description}</Text>
+                    {isDesktopWeb && <Text style={styles.sectionHint}>{item.description}</Text>}
                   </TouchableOpacity>)}
                 </View>
                 {activeQuickAction ? <View style={styles.formHeading}><Text style={styles.sectionHint}>Formuläret sparas först när du väljer knappen nedan.</Text><TouchableOpacity accessibilityRole="button" accessibilityLabel="Stäng formulär" style={styles.closeForm} disabled={creatingStable || savingInvite || savingHorse || savingPaddock} onPress={() => setActiveQuickAction(null)}><Feather name="x" size={20} color={palette.primaryText} /></TouchableOpacity></View> : null}
@@ -563,7 +563,7 @@ export default function AdminDashboard() {
                     ) : null}
                     <TouchableOpacity
                       style={[
-                        styles.primaryButton,
+                        styles.primaryButton, !isDesktopWeb && mobileUI.primary,
                         styles.buttonFull,
                         !canQuickCreateStable && styles.primaryButtonDisabled,
                       ]}
@@ -571,7 +571,7 @@ export default function AdminDashboard() {
                       activeOpacity={0.85}
                       disabled={!canQuickCreateStable}
                     >
-                      <Text style={styles.primaryLabel}>Skapa stall</Text>
+                      <Text style={[styles.primaryLabel, !isDesktopWeb && mobileUI.primaryLabel]}>Skapa stall</Text>
                     </TouchableOpacity>
                   </View> : null}
 
@@ -628,7 +628,7 @@ export default function AdminDashboard() {
                     />
                     <TouchableOpacity
                       style={[
-                        styles.primaryButton,
+                        styles.primaryButton, !isDesktopWeb && mobileUI.primary,
                         styles.buttonFull,
                         !canQuickInvite && styles.primaryButtonDisabled,
                       ]}
@@ -636,7 +636,7 @@ export default function AdminDashboard() {
                       activeOpacity={0.85}
                       disabled={!canQuickInvite}
                     >
-                      <Text style={styles.primaryLabel}>{savingInvite ? 'Skapar inbjudan…' : 'Skapa inbjudan'}</Text>
+                      <Text style={[styles.primaryLabel, !isDesktopWeb && mobileUI.primaryLabel]}>{savingInvite ? 'Skapar inbjudan…' : 'Skapa inbjudan'}</Text>
                     </TouchableOpacity>
                   </View> : null}
 
@@ -658,7 +658,7 @@ export default function AdminDashboard() {
                     />
                     <TouchableOpacity
                       style={[
-                        styles.primaryButton,
+                        styles.primaryButton, !isDesktopWeb && mobileUI.primary,
                         styles.buttonFull,
                         !canQuickAddHorse && styles.primaryButtonDisabled,
                       ]}
@@ -666,7 +666,7 @@ export default function AdminDashboard() {
                       activeOpacity={0.85}
                       disabled={!canQuickAddHorse}
                     >
-                      <Text style={styles.primaryLabel}>{savingHorse ? 'Sparar…' : 'Lägg till häst'}</Text>
+                      <Text style={[styles.primaryLabel, !isDesktopWeb && mobileUI.primaryLabel]}>{savingHorse ? 'Sparar…' : 'Lägg till häst'}</Text>
                     </TouchableOpacity>
                   </View> : null}
 
@@ -722,7 +722,7 @@ export default function AdminDashboard() {
                     </View>
                     <TouchableOpacity
                       style={[
-                        styles.primaryButton,
+                        styles.primaryButton, !isDesktopWeb && mobileUI.primary,
                         styles.buttonFull,
                         !canQuickAddPaddock && styles.primaryButtonDisabled,
                       ]}
@@ -730,13 +730,13 @@ export default function AdminDashboard() {
                       activeOpacity={0.85}
                       disabled={!canQuickAddPaddock}
                     >
-                      <Text style={styles.primaryLabel}>Skapa hage</Text>
+                      <Text style={[styles.primaryLabel, !isDesktopWeb && mobileUI.primaryLabel]}>Skapa hage</Text>
                     </TouchableOpacity>
                   </View> : null}
                 </View>
               </Card>
 
-              <StableInviteList confirmation={inviteReceipt} />
+              <StableInviteList confirmation={inviteReceipt} mobile={!isDesktopWeb} />
 
               <View style={styles.toolsHeading}><Text style={styles.sectionTitle}>Hantera stallet</Text><Text style={styles.sectionHint}>Medlemmar, planering och allt runt hästarna.</Text></View>
               <View style={[styles.cardGrid, isDesktopWeb && styles.cardGridDesktop]}>
@@ -777,14 +777,15 @@ export default function AdminDashboard() {
 }
 
 const styles = StyleSheet.create({
+  mobileTile: { minWidth: 100, padding: 13, minHeight: 96, gap: 14, borderWidth: 0, borderRadius: 16 },
   fieldLabel: { fontSize: 13, fontFamily: 'Inter-Medium', color: palette.primaryText },
   workspaceIntro: { gap: 8, paddingVertical: 12 },
-  workspaceTitle: { fontSize: 28, lineHeight: 34, letterSpacing: -0.8, fontFamily: 'Inter-SemiBold', color: palette.primaryText },
+  workspaceTitle: { fontSize: 28, lineHeight: 34, letterSpacing: -0.8, fontFamily: 'Inter-Medium', color: palette.primaryText },
   onboardingLink: { minHeight: 44, justifyContent: 'center' },
   quickActionGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   quickActionTile: { flexBasis: '46%', flexGrow: 1, minWidth: 130, padding: 18, gap: 8, minHeight: 140, borderWidth: 1, borderColor: palette.border, borderRadius: radius.lg, backgroundColor: palette.surface },
   quickActionTileActive: { borderColor: palette.primaryText, backgroundColor: palette.surfaceMuted },
-  quickActionTitle: { fontSize: 15, fontFamily: 'Inter-SemiBold', color: palette.primaryText },
+  quickActionTitle: { fontSize: 15, fontFamily: 'Inter-Medium', color: palette.primaryText },
   formHeading: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   closeForm: { minWidth: 44, minHeight: 44, justifyContent: 'center', alignItems: 'center', marginLeft: 'auto' },
   toolsHeading: { gap: 6, paddingTop: 12 },
@@ -831,7 +832,7 @@ const styles = StyleSheet.create({
   },
   linkCardTitle: {
     fontSize: 15,
-    fontWeight: '700',
+    fontWeight: '500',
     color: palette.primaryText,
     marginTop: 4,
   },
@@ -842,11 +843,11 @@ const styles = StyleSheet.create({
   },
   linkCardCta: {
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '500',
     color: palette.primary,
     marginTop: 4,
   },
-  sectionTitle: { fontSize: 16, fontWeight: '700', color: palette.primaryText },
+  sectionTitle: { fontSize: 16, fontWeight: '500', color: palette.primaryText },
   sectionHint: { fontSize: 13, color: palette.secondaryText, lineHeight: 18 },
   statRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   statItem: {
@@ -858,7 +859,7 @@ const styles = StyleSheet.create({
     borderColor: palette.border,
     minWidth: 90,
   },
-  statValue: { fontSize: 18, fontWeight: '700', color: palette.primaryText },
+  statValue: { fontSize: 18, fontWeight: '500', color: palette.primaryText },
   statLabel: { fontSize: 12, color: palette.secondaryText },
   actionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   primaryButton: {
@@ -876,7 +877,7 @@ const styles = StyleSheet.create({
     alignSelf: 'stretch',
     maxWidth: 400,
   },
-  primaryLabel: { color: palette.primaryText, fontWeight: '600' },
+  primaryLabel: { color: palette.primaryText, fontWeight: '500' },
   secondaryButton: {
     paddingVertical: 10,
     paddingHorizontal: 16,
@@ -886,7 +887,7 @@ const styles = StyleSheet.create({
     backgroundColor: palette.surface,
     alignItems: 'center',
   },
-  secondaryLabel: { color: palette.primaryText, fontWeight: '600' },
+  secondaryLabel: { color: palette.primaryText, fontWeight: '500' },
   input: {
     minHeight: 48,
     borderWidth: StyleSheet.hairlineWidth,
@@ -910,7 +911,7 @@ const styles = StyleSheet.create({
   },
   chipActive: { backgroundColor: palette.surface, borderColor: palette.primary },
   chipText: { fontSize: 12, color: palette.primaryText },
-  chipTextActive: { color: palette.primaryText, fontWeight: '600' },
+  chipTextActive: { color: palette.primaryText, fontWeight: '500' },
   quickStack: { gap: 16 },
   quickStackDesktop: { maxWidth: 620 },
   quickSection: {
@@ -922,7 +923,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   quickSectionDesktop: { maxWidth: 620 },
-  quickTitle: { fontSize: 14, fontWeight: '600', color: palette.primaryText },
+  quickTitle: { fontSize: 14, fontWeight: '500', color: palette.primaryText },
   desktopShell: { flex: 1, flexDirection: 'row' },
   desktopSidebar: { width: 280, paddingHorizontal: 24, paddingTop: 24 },
   desktopMain: { flex: 1, paddingRight: 24 },
@@ -933,6 +934,6 @@ const styles = StyleSheet.create({
     gap: 12,
     paddingHorizontal: 24,
   },
-  centerTitle: { fontSize: 20, fontWeight: '700', color: palette.primaryText, textAlign: 'center' },
+  centerTitle: { fontSize: 20, fontWeight: '500', color: palette.primaryText, textAlign: 'center' },
   centerSubtitle: { fontSize: 14, color: palette.secondaryText, textAlign: 'center' },
 });

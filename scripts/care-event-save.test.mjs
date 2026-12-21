@@ -23,7 +23,7 @@ for (const name of ['createCareEvent', 'updateCareEvent', 'completeCareEvent', '
     const event = { id: 'care', stableId: 'stable', horseIds: ['horse'], title: 'Skoning', type: 'farrier', date: '2026-09-08', status: 'planned' };
     const dependencies = {
       stateRef: { current: { currentStableId: 'stable', currentUserId: 'user', careEvents: [event], horses: [{ id: 'horse', stableId: 'stable' }] } },
-      ensureCareEventAccess: () => ({ success: true }), isValidISODate: () => true, isValidTime: () => true,
+      stockholmScheduleNow: () => event.date, ensureCareEventAccess: () => ({ success: true }), isValidISODate: () => true, isValidTime: () => true,
       generateId: () => 'new-care', dispatch: action => dispatched.push(action), console: { warn() {} },
       pendingDataWrites: { current: new Set() }, dataWriteVersion: { current: 0 },
       trackDataWrite: promise => promise.catch(() => {}),
@@ -33,7 +33,7 @@ for (const name of ['createCareEvent', 'updateCareEvent', 'completeCareEvent', '
     const action = await loadAction(name, dependencies);
     const input = name === 'createCareEvent' ? { ...event, requestId: 'new-care' }
       : name === 'updateCareEvent' ? { id: event.id, updates: { status: 'cancelled' } }
-        : name === 'completeCareEvent' ? { id: event.id, note: 'Behåll slutkommentaren' } : event.id;
+        : name === 'completeCareEvent' ? { id: event.id, performedDate: event.date, note: 'Behåll slutkommentaren' } : event.id;
     assert.equal((await action(input)).success, false);
     assert.equal(dispatched.length, 0);
   });
@@ -73,7 +73,29 @@ test('care completion retry preserves the original server timestamp after a lost
   const persist = await loadAction('persistCareEventUpsert', dependencies);
   const saved = await persist(event, existing, { status: 'done', note: event.note, completedAt: event.completedAt });
   assert.equal(saved.completedAt, row.completed_at);
+  assert.ok(calls.some(call => call.method === 'eq' && call.args[0] === 'date' && call.args[1] === existing.date));
   assert.ok(calls.some(call => call.method === 'eq' && call.args[0] === 'status' && call.args[1] === 'planned'));
   const fields = calls.find(call => call.method === 'update').args[0];
   assert.deepEqual(Object.keys(fields).sort(), ['completed_at', 'note', 'status', 'updated_at']);
+});
+
+test('care completion requires a due appointment and a valid performed date, and saves the actual date', async () => {
+  const event = { id: 'care', stableId: 's', status: 'planned', date: '2026-10-08', time: '14:00' };
+  let saved;
+  const complete = await loadAction('completeCareEvent', {
+    stateRef: { current: { careEvents: [event] } }, stockholmScheduleNow: () => '2026-10-07',
+    ensureCareEventAccess: () => ({ success: true }), isValidISODate: date => Boolean(date),
+    pendingDataWrites: { current: new Set() }, dataWriteVersion: { current: 0 },
+    persistCareEventUpsert: async (next, previous, fields) => { saved = fields; return next; }, dispatch() {},
+  });
+  assert.equal((await complete({ id: 'care', performedDate: '2026-10-07' })).success, false);
+  event.date = '2026-10-05';
+  for (const performedDate of ['', '2026-10-08']) {
+    assert.equal((await complete({ id: 'care', performedDate })).success, false);
+  }
+  assert.equal(saved, undefined);
+  assert.equal((await complete({ id: 'care', performedDate: '2026-10-06' })).success, true);
+  assert.equal(saved.date, '2026-10-06');
+  assert.equal(saved.time, undefined);
+  assert.equal(saved.status, 'done');
 });

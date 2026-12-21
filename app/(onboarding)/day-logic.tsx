@@ -285,7 +285,7 @@ export default function OnboardingDayLogic() {
 
 const styles = StyleSheet.create({
   card: { padding: 16, gap: 12, borderRadius: radius.lg },
-  sectionTitle: { fontSize: 16, fontWeight: '700', color: palette.primaryText },
+  sectionTitle: { fontSize: 16, fontWeight: '500', color: palette.primaryText },
   input: {
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: palette.border,
@@ -308,7 +308,7 @@ const styles = StyleSheet.create({
   },
   chipActive: { backgroundColor: palette.surface, borderColor: palette.primaryText },
   chipText: { fontSize: 12, color: palette.primaryText },
-  chipTextActive: { color: palette.primaryText, fontWeight: '600' },
+  chipTextActive: { color: palette.primaryText, fontWeight: '500' },
   optionGrid: { gap: 10 },
   optionCard: {
     padding: 12,
@@ -319,7 +319,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   optionCardActive: { borderColor: palette.primaryText, backgroundColor: palette.surfaceTint },
-  optionTitle: { fontSize: 14, fontWeight: '600', color: palette.primaryText },
+  optionTitle: { fontSize: 14, fontWeight: '500', color: palette.primaryText },
   optionTitleActive: { color: palette.primary },
   optionText: { fontSize: 12, color: palette.secondaryText },
   list: { gap: 12 },
@@ -331,7 +331,7 @@ const styles = StyleSheet.create({
     backgroundColor: palette.surface,
     gap: 10,
   },
-  listTitle: { fontSize: 14, fontWeight: '600', color: palette.primaryText },
+  listTitle: { fontSize: 14, fontWeight: '500', color: palette.primaryText },
   emptyText: { fontSize: 12, color: palette.secondaryText },
   choiceRow: { flexDirection: 'row', gap: 8 },
   choiceChip: {
@@ -343,6 +343,6 @@ const styles = StyleSheet.create({
     backgroundColor: palette.surface,
   },
   choiceChipActive: { backgroundColor: palette.surface, borderColor: palette.primaryText },
-  choiceText: { fontSize: 12, color: palette.primaryText, fontWeight: '600' },
+  choiceText: { fontSize: 12, color: palette.primaryText, fontWeight: '500' },
   choiceTextActive: { color: palette.primaryText },
 });

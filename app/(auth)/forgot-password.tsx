@@ -1,3 +1,4 @@
+import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
 import React from 'react';
 import {
   KeyboardAvoidingView,
@@ -12,16 +13,16 @@ import {
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Card } from '@/components/Primitives';
+import { mobileUI, Card } from '@/components/Primitives';
 import { theme } from '@/components/theme';
 import { clearRecoveryCodeSession, getRecoveryCodeState, requestRecoveryCode, supabaseConfig } from '@/lib/supabase';
 import { useToast } from '@/components/ToastProvider';
-import { radius } from '@/design/tokens';
 import { authRedirectUrl } from '@/lib/authRedirect';
 
 const palette = theme.colors;
 
 export default function ForgotPasswordScreen() {
+  const mobile = !useIsDesktopWeb();
   const router = useRouter();
   const toast = useToast();
   const [email, setEmail] = React.useState('');
@@ -112,7 +113,7 @@ export default function ForgotPasswordScreen() {
           >
             <Card elevated style={styles.card}>
               <View style={styles.header}>
-                <Text style={styles.title}>Återställ lösenord</Text>
+                <Text style={[styles.title, mobile && mobileUI.heading]}>Återställ lösenord</Text>
                 <Text style={styles.subtitle}>Ange din e-post så skickar vi en återställningskod.</Text>
               </View>
 
@@ -125,7 +126,7 @@ export default function ForgotPasswordScreen() {
                   onChangeText={setEmail}
                   placeholder="namn@exempel.se"
                   placeholderTextColor={palette.secondaryText}
-                  style={styles.input}
+                  style={[styles.input, mobile && mobileUI.field]}
                   autoCapitalize="none"
                   keyboardType="email-address"
                 />
@@ -138,12 +139,12 @@ export default function ForgotPasswordScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="Skicka återställningskod"
                 accessibilityState={{ disabled: submitting, busy: submitting }}
-                style={[styles.primaryButton, submitting && styles.primaryButtonDisabled]}
+                style={[styles.primaryButton, mobile && mobileUI.primary, submitting && styles.primaryButtonDisabled]}
                 onPress={handleSend}
                 activeOpacity={0.9}
                 disabled={submitting}
               >
-                <Text style={styles.primaryButtonText}>
+                <Text style={[styles.primaryButtonText, mobile && mobileUI.primaryLabel]}>
                   {submitting ? 'Skickar...' : 'Skicka återställningskod'}
                 </Text>
               </TouchableOpacity>
@@ -182,15 +183,15 @@ const styles = StyleSheet.create({
     paddingVertical: 32,
   },
   card: {
-    padding: 20,
+    padding: 24,
     gap: 16,
   },
   header: {
-    gap: 6,
+    gap: 8,
   },
   title: {
     fontSize: 20,
-    fontWeight: '700',
+    fontWeight: '500',
     color: palette.primaryText,
   },
   subtitle: {
@@ -203,18 +204,18 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: 11,
-    fontWeight: '600',
+    fontWeight: '500',
     color: palette.secondaryText,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
-  input: {
-    borderRadius: radius.lg,
+  input: { minHeight: 56,
+    borderRadius: 8,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: palette.border,
     backgroundColor: palette.surfaceMuted,
-    paddingHorizontal: 14,
-    paddingVertical: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 16,
     fontSize: 15,
     lineHeight: 20,
     color: palette.primaryText,
@@ -227,10 +228,10 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: palette.error,
   },
-  primaryButton: {
-    borderRadius: radius.full,
+  primaryButton: { justifyContent: 'center', minHeight: 56,
+    borderRadius: 8,
     backgroundColor: palette.primary,
-    paddingVertical: 12,
+    paddingVertical: 16,
     alignItems: 'center',
   },
   primaryButtonDisabled: {
@@ -238,16 +239,16 @@ const styles = StyleSheet.create({
   },
   primaryButtonText: {
     fontSize: 14,
-    fontWeight: '700',
+    fontWeight: '500',
     color: palette.inverseText,
   },
   secondaryButton: {
     alignSelf: 'center',
-    paddingVertical: 6,
+    paddingVertical: 8,
   },
   secondaryButtonText: {
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '500',
     color: palette.primary,
   },
 });

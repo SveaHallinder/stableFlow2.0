@@ -199,6 +199,7 @@ function modal(assignments = [row(20)], onSave = async () => ({ success: true, d
   const native = { StyleSheet: { create: value => value } };
   for (const name of ['Modal', 'ScrollView', 'Text', 'TextInput', 'TouchableOpacity', 'View']) native[name] = name;
   const Component = load('components/RecurringSeriesModal.tsx', { react, 'react-native': native,
+    '@/components/Motion': { MotionModal: native.Modal },
     '@/components/DateTimeField': { DateTimeField: 'DateTimeField' } }).RecurringSeriesModal;
   class Driver {
     constructor() { this.slots = []; this.live = true; this.closes = 0;

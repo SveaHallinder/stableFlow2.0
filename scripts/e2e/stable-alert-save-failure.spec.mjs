@@ -33,6 +33,7 @@ for (const mode of ['create', 'resolve']) {
       await page.getByText('Akut', { exact: true }).click();
       await draft.fill('QA vatten avstängt');
     }
+    if (mode === 'resolve') page.on('dialog', dialog => dialog.accept());
     const submit = () => mode === 'create'
       ? page.getByText('Skicka', { exact: true }).click()
       : page.getByRole('button', { name: 'Markera QA vatten avstängt som löst', exact: true }).click();

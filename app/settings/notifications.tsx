@@ -265,8 +265,8 @@ export default function NotificationSettingsScreen() {
       ? 'Notisbehörigheten är aktiverad, men enheten kunde inte registreras. Försök igen.' : null;
 
   return (
-    <LinearGradient colors={theme.gradients.background} style={styles.background}>
-      <SafeAreaView style={styles.safeArea}>
+    <LinearGradient colors={isDesktopWeb ? theme.gradients.background : theme.gradients.mobileDashboard} locations={isDesktopWeb ? undefined : [0, 0.1, 0.24, 1]} style={styles.background}>
+      <SafeAreaView style={[styles.safeArea, !isDesktopWeb && { backgroundColor: 'transparent' }]}>
         <ScreenHeader
           style={[styles.pageHeader, isDesktopWeb && styles.pageHeaderDesktop]}
           title="Notiser"
@@ -490,7 +490,7 @@ const styles = StyleSheet.create({
   },
   permissionTitle: {
     fontSize: 15,
-    fontWeight: '700',
+    fontWeight: '500',
     color: palette.warning,
   },
   permissionBody: {
@@ -507,7 +507,7 @@ const styles = StyleSheet.create({
   },
   permissionButtonText: {
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '500',
     color: palette.inverseText,
   },
   toggleCard: {
@@ -520,7 +520,7 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontSize: 16,
-    fontWeight: '700',
+    fontWeight: '500',
     color: palette.primaryText,
     marginBottom: 8,
   },
@@ -537,7 +537,7 @@ const styles = StyleSheet.create({
   },
   toggleLabel: {
     fontSize: 14,
-    fontWeight: '600',
+    fontWeight: '500',
     color: palette.primaryText,
   },
   toggleLabelDisabled: {
@@ -561,7 +561,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 16,
-    fontWeight: '700',
+    fontWeight: '500',
     color: palette.primaryText,
   },
   body: {
@@ -584,13 +584,13 @@ const styles = StyleSheet.create({
   },
   missedTitle: {
     fontSize: 16,
-    fontWeight: '700',
+    fontWeight: '500',
     color: palette.primaryText,
   },
   missedMeta: {
     fontSize: 12,
     color: palette.secondaryText,
-    fontWeight: '600',
+    fontWeight: '500',
   },
   missedList: {
     gap: 10,
@@ -634,7 +634,7 @@ const styles = StyleSheet.create({
   },
   missedActionText: {
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '500',
     color: palette.primary,
   },
 });

@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 const fixtureId = 'b752bfe6-cc98-42b9-a52b-2be43e99cde6';
 const title = 'QA bekräftad passändring';
 
-for (const action of ['Klart', 'Kan inte']) {
+for (const action of ['Pass klart', 'Kan inte']) {
   test(`${action} waits for the server and retains the assignment after failure`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     let release;

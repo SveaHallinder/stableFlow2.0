@@ -16,7 +16,7 @@ test.describe('onboarding routing — no collision with management screens', () 
     await page.goto(`${BASE_URL}/create-stable?qaDemo=1`, { waitUntil: 'domcontentloaded' });
     await page.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {});
     // Onboarding step chrome, NOT the standalone "Stall och hästar / Snabbstart" manager.
-    await expect(page.getByText('Onboarding').first()).toBeVisible({ timeout: 30000 });
+    await expect(page.getByText(page.viewportSize().width < 1024 ? 'Kom igång' : 'Onboarding').first()).toBeVisible({ timeout: 30000 });
     await expect(page.getByText('Skapa stall').first()).toBeVisible();
     await expect(page.getByText('Snabbstart')).toHaveCount(0);
   });

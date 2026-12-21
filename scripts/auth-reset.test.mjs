@@ -58,7 +58,7 @@ async function gate(name, segments, overrides = {}) {
       state: { currentStableId: null, currentUserId: 'offline-user' }, actions: { refreshData() {} } }),
     useSegments: () => segments, useGlobalSearchParams: () => ({}),
     useRouter: () => ({ replace: route => redirects.push(route) }),
-    View: 'View', Text: 'Text', ActivityIndicator: 'ActivityIndicator', TouchableOpacity: 'TouchableOpacity',
+    BrandSplash: 'BrandSplash', LoadingOverlay: 'LoadingOverlay', View: 'View', Text: 'Text', ActivityIndicator: 'ActivityIndicator', TouchableOpacity: 'TouchableOpacity',
     StyleSheet: { absoluteFillObject: {} }, loadingStyles: {}, errorStyles: {},
     ...overrides,
   };

@@ -106,6 +106,7 @@ async function createPeriod(page, { name = 'QA vinter', from = '2026-11-01', to 
 
 test('Schema opens named periods and five daily passes fit on mobile with inclusive dates', async ({ page }, testInfo) => {
   await page.goto('/calendar?qaDemo=1&view=all');
+  if (page.viewportSize().width < 1024) await page.getByRole('button', { name: 'Planera', exact: true }).click();
   const entry = page.getByRole('button', { name: 'Fasta pass', exact: true });
   await expect(entry).toBeVisible();
   const entryBounds = await entry.boundingBox();
@@ -418,10 +419,15 @@ test('Ordinary calendar take, release and complete actions on seasonal passes pe
   expect(released).toMatchObject({ status: 'open', isScheduleOverride: true });
   expect(released.assigneeId).toBeUndefined();
   await page.getByRole('button', { name: 'Ta Morgonfodring', exact: true }).click();
-  await page.getByRole('button', { name: 'Markera Morgonfodring klart', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Släpp Morgonfodring', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Markera Morgonfodring klart', exact: true })).toHaveCount(0);
+  await page.clock.setFixedTime(new Date('2026-11-01T07:00:00Z'));
+  // The demo also seeds a different morning pass on the current date.
+  await page.goto(`/calendar?qaDemo=1&date=2026-11-01&assignmentId=${morning.id}`);
+  await page.getByRole('button', { name: 'Markera detta pass klart', exact: true }).click();
+  await expect(visibleText(page, 'Passet är klart.')).toBeVisible();
   await page.reload();
-  await expect(visibleText(page, 'Klart')).toBeVisible();
+  await expect(visibleText(page, 'Passet är klart.')).toBeVisible();
   const completed = (await qaState(page)).assignments.find(item => item.id === morning.id);
   expect(completed).toMatchObject({ status: 'completed', assigneeId: currentUserId, isScheduleOverride: true });
   expect(completed.completedAt).toBeTruthy();

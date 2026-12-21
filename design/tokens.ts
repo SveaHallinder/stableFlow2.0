@@ -41,24 +41,21 @@ export const typeScale = {
 };
 
 export const layout = {
-  tabBarHeight: 64,
+  tabBarHeight: 52,
   screenMargin: space.screenMargin,
   cardPadding: space.cardPadding,
   touchTarget: space.touchTarget,
 };
 
 export const color = {
-  /** Cool off-white canvas */
-  bg: '#F4F6F9',
-  /** Elevated white surfaces on the cool canvas */
+  bg: '#FFFFFF',
   card: '#FFFFFF',
-  /** Cool-muted surface / chip fill */
-  cardGlass: '#EEF1F5',
-  text: '#111827',
-  textMuted: '#6B7580',
-  divider: '#E4E8EE',
+  cardGlass: '#F5F5F5',
+  text: '#14181F',
+  textMuted: '#6A6A6A',
+  divider: '#E8EDF3',
   /** Bright brand blue — fills, icons, decorative accents only */
-  tint: '#0099FF',
+  tint: '#2196F3',
   /** Accessible accent for text/links (≥ 4.5:1 on white and cool off-white) */
   accent: '#0066B8',
 };
@@ -80,8 +77,8 @@ export const shadow = {
     small: {
       shadowColor: '#0F1626',
       shadowOpacity: 0.06,
-      shadowRadius: 10,
-      shadowOffset: { width: 0, height: 3 },
+      shadowRadius: 16,
+      shadowOffset: { width: 0, height: 4 },
     },
     medium: {
       shadowColor: 'rgba(15, 22, 38, 0.12)',

@@ -36,7 +36,7 @@ for (const entry of [
     await expect(page.getByText(entry.title, { exact: true }).first()).toBeVisible();
     if (entry.section) await page.getByRole('button', { name: entry.section, exact: true }).click();
     await page.getByRole('button', { name: 'Sök', exact: true }).click();
-    const search = page.getByPlaceholder('Sök personer, hästar, pass, loggar...', { exact: true });
+    const search = page.getByRole('textbox', { name: 'Sök i stallet', exact: true });
     await expect(search).toBeVisible();
     await search.fill('Saga');
     await expect(page.getByText('Saga', { exact: true }).first()).toBeVisible();
@@ -120,6 +120,9 @@ test('care events expose a reachable horse profile action on narrow mobile', asy
   await profile.click();
   await expect(page).toHaveURL(/\/horses\//);
   await expect(page.getByText('Saga', { exact: true }).filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Hästar', selected: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Tillbaka', exact: true }).click();
+  await expect(page.getByRole('tab', { name: 'Schema', selected: true })).toBeVisible();
 });
 
 for (const width of [320, 390]) {
@@ -132,7 +135,7 @@ for (const width of [320, 390]) {
     await expect(label).toHaveCSS('color', 'rgb(255, 255, 255)');
     const other = page.getByRole('button', { name: 'Morgon, Tis', exact: true });
     await expect(other).toHaveAttribute('aria-pressed', 'false');
-    await expect(other.getByText('Tis', { exact: true })).toHaveCSS('color', 'rgb(92, 102, 112)');
+    await expect(other.getByText('Tis', { exact: true })).toHaveCSS('color', 'rgb(102, 102, 102)');
     await day.scrollIntoViewIfNeeded();
     const bounds = await day.boundingBox();
     expect(bounds.height).toBeGreaterThanOrEqual(44);

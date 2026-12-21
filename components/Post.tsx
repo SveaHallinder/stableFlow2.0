@@ -41,6 +41,7 @@ type PostCardProps = {
   currentUserId?: string;
   onToggleLike?: () => Promise<ActionResult>;
   onAddComment?: (text: string, requestId: string) => Promise<ActionResult<PostComment>>;
+  flat?: boolean;
   canInteract?: boolean;
   canDelete?: boolean;
   onDelete?: () => void;
@@ -53,6 +54,7 @@ export const PostCard = React.memo(function PostCard({
   currentUserId,
   onToggleLike,
   onAddComment,
+  flat = false,
   canInteract = true,
   canDelete = false,
   onDelete,
@@ -115,14 +117,16 @@ export const PostCard = React.memo(function PostCard({
   };
 
   return (
-    <Card elevated style={styles.card}>
+    <Card style={[styles.card, flat && styles.flat]}>
       <View style={styles.header}>
-        <View style={styles.avatarWrapper}>
+        <View style={[styles.avatarWrapper, flat && styles.flatAvatar]}>
           <Avatar source={data.avatar} style={styles.avatar} />
         </View>
         <View style={styles.authorBlock}>
           <Text style={styles.author}>{data.author}</Text>
-          <Text style={styles.timestamp}>{data.timeAgo}</Text>
+          <Text style={styles.timestamp}>
+            {data.timeAgo}{flat && data.groupLabels?.length ? ` · ${data.groupLabels.join(' · ')}` : ''}
+          </Text>
         </View>
         {onReport ? (
           <TouchableOpacity
@@ -143,12 +147,12 @@ export const PostCard = React.memo(function PostCard({
             accessibilityRole="button"
             accessibilityLabel="Ta bort inlägg"
           >
-            <Ionicons name="trash-outline" size={19} color={palette.secondaryText} />
+            <Ionicons name="trash-outline" size={flat ? 17 : 19} color={palette.secondaryText} />
           </TouchableOpacity>
         ) : null}
       </View>
 
-      {data.groupLabels?.length ? (
+      {!flat && data.groupLabels?.length ? (
         <View style={styles.groupRow}>
           {data.groupLabels.map((label) => (
             <View key={label} style={styles.groupChip}>
@@ -253,9 +257,12 @@ export const PostCard = React.memo(function PostCard({
 });
 
 const styles = StyleSheet.create({
+  flatAvatar: { width: 36, height: 36 },
+  flat: { paddingHorizontal: 0, paddingVertical: 20, borderRadius: 0, borderTopWidth: 1, borderTopColor: palette.border, backgroundColor: 'transparent', shadowOpacity: 0, elevation: 0, gap: 10 },
   card: {
-    gap: space.default,
-    borderRadius: radius.lg,
+    gap: 16,
+    padding: 16,
+    borderRadius: 16,
   },
   header: {
     flexDirection: 'row',
@@ -277,9 +284,9 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   author: {
-    fontSize: 16,
-    fontFamily: theme.fonts.semibold,
-    fontWeight: '600',
+    fontSize: 15,
+    fontFamily: theme.fonts.medium,
+    fontWeight: '500',
     color: color.text,
   },
   timestamp: {
@@ -295,7 +302,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   content: {
-    fontSize: 16,
+    fontSize: 15,
     fontFamily: theme.fonts.regular,
     color: color.text,
     lineHeight: 23,
@@ -320,7 +327,7 @@ const styles = StyleSheet.create({
     backgroundColor: palette.surfaceMuted,
   },
   groupChipText: {
-    fontSize: 12,
+    fontSize: 11,
     fontFamily: theme.fonts.regular,
     fontWeight: '400',
     color: palette.secondaryText,
@@ -342,8 +349,8 @@ const styles = StyleSheet.create({
   },
   commentAuthor: {
     fontSize: 12,
-    fontFamily: theme.fonts.semibold,
-    fontWeight: '600',
+    fontFamily: theme.fonts.medium,
+    fontWeight: '500',
     color: palette.primaryText,
   },
   commentText: {
@@ -368,7 +375,7 @@ const styles = StyleSheet.create({
     opacity: 1,
   },
   actionText: {
-    fontSize: 16,
+    fontSize: 15,
     fontFamily: theme.fonts.regular,
     color: color.text,
     fontWeight: '400',
@@ -410,8 +417,8 @@ const styles = StyleSheet.create({
   },
   commentSendText: {
     fontSize: 12,
-    fontFamily: theme.fonts.semibold,
-    fontWeight: '600',
+    fontFamily: theme.fonts.medium,
+    fontWeight: '500',
     color: palette.primaryText,
   },
 });

@@ -36,6 +36,7 @@ function fixture(platform = 'ios') {
     } });
     const module = { exports: {} };
     const resolve = name => name === 'react' ? react : name === 'react-native' ? native
+      : name === '@/components/Motion' ? { MotionModal: native.Modal }
       : name === '@react-native-community/datetimepicker' ? sdk
       : name.startsWith('@/') ? load(name.slice(2) + '.ts')
       : assert.fail('Unexpected component dependency: ' + name);

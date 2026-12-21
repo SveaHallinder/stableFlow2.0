@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, type ColorValue } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import FilledHorse from '@/assets/images/figma/horse-filled.svg';
 import HorseIcon from '@/assets/images/figma/profile-horse.svg';
 import { theme } from '@/components/theme';
 
@@ -39,9 +40,10 @@ const symbols = {
 
 export function AppIcon({ name, size = 22, color = theme.colors.primaryText, focused = false }: AppIconProps) {
   if (name === 'horse') {
+    const Horse = focused ? FilledHorse : HorseIcon;
     return (
-      <View accessible={false} style={{ width: size, height: size, opacity: focused ? 1 : 0.65 }}>
-        <HorseIcon width={size} height={size} preserveAspectRatio="xMidYMid meet" />
+      <View accessible={false} style={{ width: size, height: size, opacity: 1 }}>
+        <Horse color={color} width={size} height={size} preserveAspectRatio="xMidYMid meet" />
       </View>
     );
   }

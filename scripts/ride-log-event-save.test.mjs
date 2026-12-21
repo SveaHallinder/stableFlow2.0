@@ -30,7 +30,7 @@ test('ride-log creation requires the confirmed row and keeps the request id for 
   const dispatched = [];
   const action = await loadAction('addRideLog', {
     stateRef: { current: { currentStableId: 'stable', currentUserId: 'user', stables: [{ id: 'stable', rideTypes: [{ id: 'type' }] }], horses: [{ id: 'horse', stableId: 'stable' }] } },
-    ensurePermission: () => ({ success: true }), isValidISODate: () => true,
+    stockholmScheduleNow: () => '2026-09-08', ensurePermission: () => ({ success: true }), isValidISODate: () => true,
     dispatch: value => dispatched.push(value), generateId: () => 'wrong-new-id', trackDataWrite() {},
     pendingDataWrites: { current: new Set() }, dataWriteVersion: { current: 0 },
     persistRideLogInsert: async (log, confirm) => { assert.equal(log.id, 'same-request'); assert.equal(confirm, true); return undefined; },
@@ -50,4 +50,12 @@ test('ride-log deletion preserves the row when the server refuses it', async () 
   });
   assert.equal((await action('log')).success, false);
   assert.deepEqual(dispatched, []);
+});
+
+test('the standalone ride log rejects future dates before writing', async () => {
+  const action = await loadAction('addRideLog', {
+    stateRef: { current: { currentStableId: 's', stables: [{ id: 's' }] } },
+    ensurePermission: () => ({ success: true }), isValidISODate: () => true, stockholmScheduleNow: () => '2026-10-07',
+  });
+  assert.match((await action({ date: '2026-10-08' })).reason, /framtida pass/);
 });

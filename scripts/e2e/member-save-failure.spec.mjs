@@ -54,7 +54,9 @@ for (const screen of ['members', 'detail', 'stables']) {
     ] }));
     await page.goto(screen === 'detail' ? `/members/${memberId}?stableId=${owner.stable_id}` : `/${screen}`);
     await expect(page.getByText(memberName, { exact: true }).first()).toBeVisible({ timeout: 20_000 });
-    const roleButton = () => page.getByRole('button', { name: screen === 'detail' ? 'Byt roll' : 'Personal', exact: true });
+    const compactList = screen !== 'detail' && page.viewportSize().width < 1024;
+    if (compactList) await page.getByRole('button', { name: `Fler val för ${memberName}` }).click();
+    const roleButton = () => page.getByRole('button', { name: screen === 'detail' ? 'Byt roll' : compactList ? `Byt roll för ${memberName}` : 'Personal', exact: true });
     await roleButton().click();
     try {
       await expect.poll(() => Boolean(release)).toBe(true);

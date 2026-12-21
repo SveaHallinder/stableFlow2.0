@@ -1,9 +1,11 @@
+import { mobileDate } from '@/lib/mobileDate';
+import { MotionButton } from '@/components/Motion';
+import { MotionModal as Modal } from '@/components/Motion';
 import { generateId } from '@/lib/ids';
 import { confirmAction } from '@/lib/confirm';
 import React from 'react';
 import {
   KeyboardAvoidingView,
-  Modal,
   Platform,
   ScrollView,
   StyleSheet,
@@ -22,7 +24,7 @@ import { Card, Pill, Button } from '@/components/Primitives';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { DataSyncStatus } from '@/components/DataSyncStatus';
 import { StableSwitcher } from '@/components/StableSwitcher';
-import { color, radius, space } from '@/design/tokens';
+import { radius, space } from '@/design/tokens';
 import { useAppData, resolveStableSettings, stripAssignmentNoteMetadata } from '@/context/AppDataContext';
 import type {
   ArenaBooking,
@@ -35,6 +37,7 @@ import type {
   CreateRecurringAssignmentsInput,
   DayEvent,
   DayEventTone,
+  PlannedRide,
   RideLogEntry,
   RideType,
   UpdateAssignmentInput,
@@ -51,8 +54,10 @@ import {
   type GroupedAssignmentDay,
   toISODate,
 } from '@/lib/schedule';
+import { stockholmScheduleNow } from '@/lib/seasonSchedule';
 import { NewAssignmentModal } from '@/components/NewAssignmentModal';
 import { RecurringSeriesModal } from '@/components/RecurringSeriesModal';
+import { arenaClosureConflict } from '@/lib/arenaClosure';
 import { isValidTime } from '@/lib/dateValidation';
 import { useToast } from '@/components/ToastProvider';
 import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
@@ -95,6 +100,14 @@ type EmptyStateConfig = {
 };
 
 const WEEKDAY_LABELS = ['Mån', 'Tis', 'Ons', 'Tor', 'Fre', 'Lör', 'Sön'];
+
+const filterSections: Record<Filter, string> = {
+  Pass: 'pass',
+  Riddagar: 'riding',
+  Ridhus: 'arena',
+  Tävling: 'competition',
+  Vård: 'care',
+};
 
 const filterLabels: Record<Filter, string> = {
   Pass: 'Stallpass',
@@ -162,6 +175,8 @@ const slotIconMap: Record<AssignmentSlot, RegularSlotIcon> = {
   Evening: 'moon',
 };
 
+const MOBILE_DAY_TARGET = 44;
+
 const dayEventColorMap: Record<DayEventTone, string> = {
   feeding: statusColors.feeding,
   cleaning: statusColors.cleaning,
@@ -213,22 +228,7 @@ function resolvePassView(raw?: string | string[]): PassView {
 
 function resolveFilterFromSection(raw?: string | string[]): Filter | undefined {
   const value = Array.isArray(raw) ? raw[0] : raw;
-  if (value === 'riding') {
-    return 'Riddagar';
-  }
-  if (value === 'arena') {
-    return 'Ridhus';
-  }
-  if (value === 'competition') {
-    return 'Tävling';
-  }
-  if (value === 'pass') {
-    return 'Pass';
-  }
-  if (value === 'care') {
-    return 'Vård';
-  }
-  return undefined;
+  return filters.find((filter) => filterSections[filter] === value);
 }
 
 function weekdayIndexFromDate(date: Date) {
@@ -372,9 +372,11 @@ export default function CalendarScreen() {
   const viewParam = Array.isArray(view) ? view[0] : view;
   const [activeFilter, setActiveFilter] = React.useState<Filter>(resolvedFilter ?? 'Pass');
   const [passView, setPassView] = React.useState<PassView>(() => resolvePassView(view));
+  const [planningOpen, setPlanningOpen] = React.useState(false);
   const [legendExpanded, setLegendExpanded] = React.useState(false);
   const [showMonthView, setShowMonthView] = React.useState(false);
-  const [selectedAgendaDate, setSelectedAgendaDate] = React.useState<string | null>(focusDate ?? toISODate(new Date()));
+  const todayIso = stockholmScheduleNow().slice(0, 10);
+  const [selectedAgendaDate, setSelectedAgendaDate] = React.useState<string | null>(focusDate ?? todayIso);
   const weekNavigationScope = JSON.stringify([dateTimeScope, focusDate]);
   const [weekNavigation, setWeekNavigation] = React.useState<{ scope: string; date: string } | null>(null);
   const browsedWeekDate = weekNavigation?.scope === weekNavigationScope ? weekNavigation.date : undefined;
@@ -389,8 +391,8 @@ export default function CalendarScreen() {
     setDetailAssignmentId(undefined);
     setDetailLoadError(null);
     openedAssignmentParam.current = undefined;
-    setSelectedAgendaDate(focusDate ?? toISODate(new Date()));
-  }, [currentStableId, currentUserId, focusDate]);
+    setSelectedAgendaDate(focusDate ?? todayIso);
+  }, [currentStableId, currentUserId, focusDate, todayIso]);
 
   React.useEffect(() => {
     if (hydrating || !assignmentParam || openedAssignmentParam.current === assignmentParam) return;
@@ -404,6 +406,13 @@ export default function CalendarScreen() {
     setActiveFilter('Pass');
     setDetailAssignmentId(item.id);
   }, [assignmentParam, assignments, currentStableId, hydrating, isStableMember]);
+  const closeAssignmentDetail = () => {
+    setDetailAssignmentId(undefined);
+    if (assignmentParam) {
+      openedAssignmentParam.current = undefined;
+      router.setParams({ assignmentId: undefined });
+    }
+  };
   const [categoryIndex, setCategoryIndex] = React.useState(0);
   const [monthCursor, setMonthCursor] = React.useState(() => startOfMonth(new Date()));
   const [arenaModalVisible, setArenaModalVisible] = React.useState(false);
@@ -447,7 +456,10 @@ export default function CalendarScreen() {
   const [arenaStatusForm, setArenaStatusForm] = React.useState(() => ({
     date: toISODate(new Date()),
     label: 'Harvat',
+    startTime: '',
+    endTime: '',
   }));
+  const closingArena = arenaStatusForm.label.trim().toLowerCase() === 'stängt';
   const [rideLogModalVisible, setRideLogModalVisible] = React.useState(false);
   const [rideLogSaving, setRideLogSaving] = React.useState(false);
   const rideLogSavingRef = React.useRef(false);
@@ -456,6 +468,8 @@ export default function CalendarScreen() {
   const [rideLogDeletingId, setRideLogDeletingId] = React.useState<string | null>(null);
   const rideLogDeletingRef = React.useRef(false);
   const [rideLogDeleteError, setRideLogDeleteError] = React.useState<{ id: string; reason: string } | null>(null);
+  const [linkedRideId, setLinkedRideId] = React.useState<string | null>(null);
+  const [separateRide, setSeparateRide] = React.useState(false);
   const [rideLogForm, setRideLogForm] = React.useState(() => ({
     date: toISODate(new Date()),
     horseId: '',
@@ -465,8 +479,9 @@ export default function CalendarScreen() {
   }));
 
   React.useEffect(() => {
+    if (!resolvedFilter && !focusDate && viewParam === undefined) return;
     if (resolvedFilter) setActiveFilter(resolvedFilter);
-    else if (focusDate || viewParam !== undefined) setActiveFilter('Pass');
+    else setActiveFilter('Pass');
     setPassView(resolvePassView(viewParam));
   }, [focusDate, resolvedFilter, viewParam]);
 
@@ -502,6 +517,16 @@ export default function CalendarScreen() {
   );
   const canRegisterRide =
     canManageRideLogs && activeRideTypes.length > 0 && activeHorses.length > 0;
+  const plannedRides = React.useMemo(() => state.plannedRides
+    .filter((ride) => ride.stableId === currentStableId && ride.status === 'planned')
+    .sort((a, b) => (a.date + (a.time ?? '')).localeCompare(b.date + (b.time ?? ''))),
+  [currentStableId, state.plannedRides]);
+  const matchingRides = plannedRides.filter((ride) => ride.date <= todayIso && ride.horseId === rideLogForm.horseId &&
+    ride.date === rideLogForm.date && (ride.rideTypeId ?? activeRideTypes[0]?.id) === rideLogForm.rideTypeId);
+  const linkedRide = matchingRides.find((ride) => ride.id === linkedRideId);
+  const needsRideChoice = !linkedRideId && !separateRide && matchingRides.length > 0;
+  const rideSaveDisabled = rideLogSaving || needsRideChoice || Boolean(linkedRideId && !linkedRide) ||
+    !rideLogForm.horseId || !rideLogForm.rideTypeId;
   const activeRidingSchedule = React.useMemo(
     () =>
       ridingSchedule.filter(
@@ -526,12 +551,13 @@ export default function CalendarScreen() {
     () => arenaStatuses.filter((status) => status.stableId === currentStableId),
     [arenaStatuses, currentStableId],
   );
+  const closureConflict = arenaClosureConflict(activeArenaStatuses, { ...arenaForm, stableId: currentStableId });
   const activeRideLogs = React.useMemo(
     () =>
       rideLogs
-        .filter((log) => log.stableId === currentStableId)
+        .filter((log) => log.stableId === currentStableId && log.date <= todayIso)
         .sort((a, b) => b.date.localeCompare(a.date)),
-    [rideLogs, currentStableId],
+    [rideLogs, currentStableId, todayIso],
   );
   const rideTypeById = React.useMemo(
     () =>
@@ -705,7 +731,6 @@ export default function CalendarScreen() {
     [activeDayEvents],
   );
 
-  const todayIso = toISODate(new Date());
   const weekGroups = React.useMemo(() => {
     const grouped = new Map<string, { start: Date; end: Date; days: GroupedAssignmentDay[] }>();
 
@@ -752,35 +777,49 @@ export default function CalendarScreen() {
   );
 
   const activeWeek = weekGroups[weekIndex] ?? weekGroups[0];
+  const dateStrip = React.useRef<ScrollView>(null);
+  const [dateStripWidth, setDateStripWidth] = React.useState(0);
   const activeDays = React.useMemo(() => activeWeek?.days ?? [], [activeWeek]);
+  const spaciousDay = !isDesktopWeb && dateStripWidth >= 340;
+  const canScrollDates = dateStripWidth > 0 && activeDays.length * (isDesktopWeb ? space.touchTarget : MOBILE_DAY_TARGET) > dateStripWidth;
+  const revealSelectedDay = React.useCallback(() => {
+    const index = activeDays.findIndex(day => day.isoDate === selectedAgendaDate);
+    if (index >= 5) dateStrip.current?.scrollToEnd({ animated: false });
+    else if (index < 2) dateStrip.current?.scrollTo({ x: 0, animated: false });
+  }, [activeDays, selectedAgendaDate]);
+  React.useEffect(revealSelectedDay, [revealSelectedDay, dateStripWidth]);
   React.useEffect(() => {
     if (selectedAgendaDate && activeDays.length && !activeDays.some(day => day.isoDate === selectedAgendaDate)) {
       setSelectedAgendaDate(activeDays[0].isoDate);
     }
   }, [activeDays, selectedAgendaDate]);
 
-  const upcomingDayGroups = React.useMemo(
-    () =>
+  const upcomingDayGroups = React.useCallback(
+    (mode: PassView) =>
       groupedDays
         .filter((day) => {
           if (day.isoDate < todayIso) return false;
-          if (passView === 'mine') {
+          if (mode === 'mine') {
             return day.assignments.some(
               (assignment) => assignment.assigneeId === currentUserId && assignment.status !== 'open',
             );
           }
-          if (passView === 'open') {
+          if (mode === 'open') {
             return day.assignments.some((assignment) => assignment.status === 'open');
           }
           return true;
         })
         .slice(0, 7),
-    [groupedDays, todayIso, passView, currentUserId],
+    [groupedDays, todayIso, currentUserId],
   );
 
+  const openDays = React.useMemo(() => upcomingDayGroups('open'), [upcomingDayGroups]);
+  const openPassCount = openDays.reduce(
+    (count, day) => count + day.assignments.filter(item => item.status === 'open').length, 0,
+  );
   const visiblePassDays = React.useMemo(
-    () => (passView === 'all' ? activeDays : upcomingDayGroups),
-    [activeDays, passView, upcomingDayGroups],
+    () => passView === 'all' ? activeDays : passView === 'open' ? openDays : upcomingDayGroups('mine'),
+    [activeDays, openDays, passView, upcomingDayGroups],
   );
 
   const regularDays = React.useMemo<RegularDayView[]>(() => {
@@ -916,7 +955,7 @@ export default function CalendarScreen() {
     arenaRequestIdRef.current = generateId();
     setArenaSaveError(null);
     setArenaForm({
-      date: toISODate(new Date()),
+      date: stockholmScheduleNow().slice(0, 10),
       startTime: '',
       endTime: '',
       purpose: '',
@@ -936,27 +975,30 @@ export default function CalendarScreen() {
     setDayEventModalVisible(true);
   }, []);
 
-  const openRideLogModal = React.useCallback(() => {
+  const startRideLog = React.useCallback((ride?: PlannedRide) => {
     rideLogRequestIdRef.current = generateId();
     setRideLogSaveError(null);
-    const defaultHorseId = activeHorses[0]?.id ?? '';
-    const defaultRideTypeId = activeRideTypes[0]?.id ?? '';
+    setLinkedRideId(ride?.id ?? null);
+    setSeparateRide(false);
     setRideLogForm({
-      date: toISODate(new Date()),
-      horseId: defaultHorseId,
-      rideTypeId: defaultRideTypeId,
+      date: ride?.date ?? todayIso,
+      horseId: ride?.horseId ?? activeHorses[0]?.id ?? '',
+      rideTypeId: ride?.rideTypeId ?? activeRideTypes[0]?.id ?? '',
       length: '',
-      note: '',
+      note: ride?.note ?? '',
     });
     setRideLogModalVisible(true);
-  }, [activeHorses, activeRideTypes]);
+  }, [activeHorses, activeRideTypes, todayIso]);
+  const openRideLogModal = React.useCallback(() => startRideLog(), [startRideLog]);
 
   const openArenaStatusModal = React.useCallback((label?: string) => {
     arenaStatusRequestIdRef.current = generateId();
     setNoticeSaveError(null);
     setArenaStatusForm({
-      date: toISODate(new Date()),
+      date: stockholmScheduleNow().slice(0, 10),
       label: label ?? 'Harvat',
+      startTime: '',
+      endTime: '',
     });
     setArenaStatusModalVisible(true);
   }, []);
@@ -1105,14 +1147,6 @@ export default function CalendarScreen() {
     [assignments, currentUserId, router, toast],
   );
 
-  const handleRegisterRide = React.useCallback(() => {
-    if (activeRideTypes.length === 0 || activeHorses.length === 0) {
-      toast.showToast('Lägg till hästar och ridpass-typer först.', 'info');
-      return;
-    }
-    openRideLogModal();
-  }, [activeHorses.length, activeRideTypes.length, openRideLogModal, toast]);
-
   const handlePrevWeek = React.useCallback(() => {
     if (!activeWeek) return;
     const target = new Date(activeWeek.start);
@@ -1205,6 +1239,99 @@ export default function CalendarScreen() {
     [actions, toast],
   );
 
+  // Keep the route in sync so a repeated shortcut can override a manual choice.
+  const selectPassView = React.useCallback((next: PassView) => {
+    router.setParams({ section: 'pass', view: next });
+  }, [router]);
+
+  const passFilters = (
+    <View style={[styles.passViewGroup, !isDesktopWeb && styles.mobileFilters]}>
+      {passViewOptions.map(option => <TouchableOpacity key={option.id} onPress={() => selectPassView(option.id)}
+        style={[styles.passViewButton, !isDesktopWeb && styles.mobilePassButton, isDesktopWeb && option.id === passView && styles.passViewButtonActive]} activeOpacity={0.8}
+        accessibilityRole="button" accessibilityLabel={option.label} accessibilityState={{ selected: option.id === passView }}
+        {...(Platform.OS === 'web' ? { 'aria-pressed': option.id === passView } : {})}>
+        {!isDesktopWeb && option.id === passView && <View pointerEvents="none" style={styles.mobileActiveFilter} />}
+        <Text style={[styles.passViewText, option.id === passView && styles.passViewTextActive]}>
+          {option.label}{option.id === 'open' ? ` (${openPassCount})` : ''}
+        </Text>
+      </TouchableOpacity>)}
+    </View>
+  );
+
+  const fixedPasses = (
+    <TouchableOpacity style={[styles.recurringButton, !isDesktopWeb && styles.recurringMobile]} onPress={() => router.push('/season-schedule')} accessibilityRole="button" accessibilityLabel="Fasta pass">
+      {isDesktopWeb && <Feather name="calendar" size={16} color={palette.primaryText} />}
+      <Text style={styles.recurringButtonText}>Fasta pass</Text>
+    </TouchableOpacity>
+  );
+  const legend = activeFilter === 'Pass' && legendExpanded && (
+    <View style={[styles.legendCard, isDesktopWeb && styles.legendCardDesktop]}>
+      {legendItems.map((item) => (
+        <View key={item.label} style={styles.legendItem}>
+          <CalendarLegendIcon id={item.id} color={item.color} />
+          <Text style={styles.legendLabel}>{item.label}</Text>
+        </View>
+      ))}
+    </View>
+  );
+  const planningTools = (
+    <View style={[styles.recurringRow, isDesktopWeb ? styles.recurringRowDesktop : styles.mobileTools]}>
+      {!isDesktopWeb && fixedPasses}
+      <TouchableOpacity
+        style={styles.legendToggle}
+        onPress={() => setLegendExpanded((expanded) => !expanded)}
+        activeOpacity={0.85}
+        accessibilityRole="button"
+        accessibilityLabel="Färgförklaring"
+        accessibilityState={{ expanded: legendExpanded }}
+        aria-expanded={legendExpanded}
+      >
+        <Feather name="info" size={15} color={palette.secondaryText} />
+        <Text style={styles.legendToggleText}>Färgförklaring</Text>
+        <Feather name={legendExpanded ? 'chevron-up' : 'chevron-down'} size={14} color={palette.secondaryText} />
+      </TouchableOpacity>
+      {canManageAssignments ? (
+        <TouchableOpacity
+          style={styles.recurringButton}
+          onPress={openRecurringModal}
+          activeOpacity={0.85}
+          accessibilityRole="button"
+          accessibilityLabel="Skapa återkommande pass"
+        >
+          <Feather name="repeat" size={14} color={palette.primary} />
+          <Text style={styles.recurringButtonText}>Återkommande pass</Text>
+        </TouchableOpacity>
+      ) : null}
+      {canManageAssignments ? (
+        <TouchableOpacity
+          style={styles.recurringButton}
+          onPress={() => setSeriesEditor({})}
+          accessibilityRole="button"
+          accessibilityLabel="Redigera återkommande pass"
+        >
+          <Feather name="edit-3" size={14} color={palette.primary} />
+          <Text style={styles.recurringButtonText}>Redigera serier</Text>
+        </TouchableOpacity>
+      ) : null}
+
+      {!isDesktopWeb && legend}
+    </View>
+  );
+  const planningRow = (
+    <View style={[styles.planningRow, !isDesktopWeb && styles.planningRowMobile]}>
+      {isDesktopWeb ? fixedPasses : <>
+        {passFilters}
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Planera"
+          accessibilityState={{ expanded: planningOpen }} aria-expanded={planningOpen}
+          onPress={() => setPlanningOpen(value => !value)}
+          style={styles.recurringButton}>
+          <Text style={styles.recurringButtonText}>Planera</Text>
+          <Feather name={planningOpen ? 'chevron-up' : 'chevron-down'} size={15} color={palette.primary} />
+        </TouchableOpacity>
+      </>}
+    </View>
+  );
+
   const passEmptyState = React.useMemo<EmptyStateConfig>(() => {
     if (passView === 'mine') {
       return {
@@ -1216,7 +1343,7 @@ export default function CalendarScreen() {
           canManageAssignments
             ? { label: 'Skapa pass', onPress: handleCreateSlot, variant: 'primary' }
             : { label: 'Ställ in standardpass', onPress: handleOpenProfile, variant: 'primary' },
-          { label: 'Se lediga pass', onPress: () => setPassView('open'), variant: 'secondary' },
+          { label: 'Se lediga pass', onPress: () => selectPassView('open'), variant: 'secondary' },
         ],
       };
     }
@@ -1230,9 +1357,9 @@ export default function CalendarScreen() {
         actions: canManageAssignments
           ? [
               { label: 'Skapa pass', onPress: handleCreateSlot, variant: 'primary' },
-              { label: 'Visa hela schemat', onPress: () => setPassView('all'), variant: 'secondary' },
+              { label: 'Visa hela schemat', onPress: () => selectPassView('all'), variant: 'secondary' },
             ]
-          : [{ label: 'Visa hela schemat', onPress: () => setPassView('all'), variant: 'primary' }],
+          : [{ label: 'Visa hela schemat', onPress: () => selectPassView('all'), variant: 'primary' }],
       };
     }
 
@@ -1245,7 +1372,7 @@ export default function CalendarScreen() {
         ? [{ label: 'Skapa pass', onPress: handleCreateSlot, variant: 'primary' }]
         : [{ label: 'Ställ in standardpass', onPress: handleOpenProfile, variant: 'primary' }],
     };
-  }, [canManageAssignments, handleCreateSlot, handleOpenProfile, passView, setPassView]);
+  }, [canManageAssignments, handleCreateSlot, handleOpenProfile, passView, selectPassView]);
 
   const handleCreateArenaBooking = React.useCallback(async () => {
     if (arenaSavingRef.current) return;
@@ -1269,7 +1396,7 @@ export default function CalendarScreen() {
       if (arenaDeletingRef.current) return;
       arenaDeletingRef.current = true;
       try {
-        if (!(await confirmAction({ title: 'Avboka ridhustiden?', message: 'Tiden blir ledig för andra i stallet.', confirmLabel: 'Avboka', destructive: true }))) return;
+        if (!(await confirmAction({ title: 'Avboka ridhustiden?', message: 'Tiden blir ledig för andra i stallet.', confirmLabel: 'Avboka ridhustid', destructive: true }))) return;
         setArenaDeletingId(bookingId);
         setArenaDeleteError(null);
         const result = await actions.removeArenaBooking(bookingId);
@@ -1302,7 +1429,7 @@ export default function CalendarScreen() {
     if (noticeSavingRef.current) return;
     noticeSavingRef.current = true;
     try {
-      if (!(await confirmAction({ title: 'Ta bort händelsen?', confirmLabel: 'Ta bort', destructive: true }))) return;
+      if (!(await confirmAction({ title: 'Ta bort händelsen?', confirmLabel: 'Ta bort händelsen', destructive: true }))) return;
       setNoticeSaving(true);
       setNoticeSaveError(null);
       const result = await actions.removeDayEvent(eventId);
@@ -1316,7 +1443,7 @@ export default function CalendarScreen() {
     noticeSavingRef.current = true;
     setNoticeSaving(true);
     setNoticeSaveError(null);
-    const date = toISODate(new Date());
+    const date = stockholmScheduleNow().slice(0, 10);
     const key = `${currentStableId}:${date}:${label}`;
     const requestId = quickStatusRequestIdsRef.current.get(key) ?? generateId();
     quickStatusRequestIdsRef.current.set(key, requestId);
@@ -1331,23 +1458,38 @@ export default function CalendarScreen() {
 
   const handleCreateArenaStatus = React.useCallback(async () => {
     if (noticeSavingRef.current) return;
+    const { date, startTime, endTime } = arenaStatusForm;
+    let label = arenaStatusForm.label.trim();
+    if (closingArena) {
+      label = 'Stängt';
+      if (startTime || endTime) {
+        if (!isValidTime(startTime) || !isValidTime(endTime) || startTime >= endTime) {
+          setNoticeSaveError('Ange start och slut i formatet HH:MM med sluttiden efter start, eller lämna båda tomma.');
+          return;
+        }
+        label = `Stängt ${startTime}–${endTime}`;
+      }
+    } else if (/^stängt\s/i.test(label)) {
+      setNoticeSaveError('Välj statusen Stängt och ange tiderna i fälten som visas.');
+      return;
+    }
     noticeSavingRef.current = true;
     setNoticeSaving(true);
     setNoticeSaveError(null);
     try {
-      const result = await actions.addArenaStatus({ requestId: arenaStatusRequestIdRef.current ?? undefined, ...arenaStatusForm });
+      const result = await actions.addArenaStatus({ requestId: arenaStatusRequestIdRef.current ?? undefined, date, label });
       if (result.success) {
         toast.showToast('Ridhusstatus uppdaterad.', 'success');
         setArenaStatusModalVisible(false);
       } else { setNoticeSaveError(result.reason); toast.showToast(result.reason, 'error'); }
     } finally { noticeSavingRef.current = false; setNoticeSaving(false); }
-  }, [actions, arenaStatusForm, toast]);
+  }, [actions, arenaStatusForm, closingArena, toast]);
 
   const handleRemoveArenaStatus = React.useCallback(async (statusId: string) => {
     if (noticeSavingRef.current) return;
     noticeSavingRef.current = true;
     try {
-      if (!(await confirmAction({ title: 'Ta bort ridhusstatus?', confirmLabel: 'Ta bort', destructive: true }))) return;
+      if (!(await confirmAction({ title: 'Ta bort ridhusstatus?', confirmLabel: 'Ta bort ridhusstatus', destructive: true }))) return;
       setNoticeSaving(true);
       setNoticeSaveError(null);
       const result = await actions.removeArenaStatus(statusId);
@@ -1366,7 +1508,13 @@ export default function CalendarScreen() {
     setRideLogSaving(true);
     setRideLogSaveError(null);
     try {
-      const result = await actions.addRideLog({ requestId: rideLogRequestIdRef.current ?? undefined, ...rideLogForm });
+      if (needsRideChoice || (linkedRideId && !linkedRide)) {
+        setRideLogSaveError('Kontrollera det planerade passet och välj igen.');
+        return;
+      }
+      const result = linkedRide
+        ? await actions.completePlannedRide({ id: linkedRide.id, length: rideLogForm.length, note: rideLogForm.note })
+        : await actions.addRideLog({ requestId: rideLogRequestIdRef.current ?? undefined, ...rideLogForm });
       if (result.success) {
         toast.showToast('Ridpass registrerat.', 'success');
         setRideLogModalVisible(false);
@@ -1375,7 +1523,7 @@ export default function CalendarScreen() {
         toast.showToast(result.reason, 'error');
       }
     } finally { rideLogSavingRef.current = false; setRideLogSaving(false); }
-  }, [actions, canManageRideLogs, rideLogForm, toast]);
+  }, [actions, canManageRideLogs, linkedRide, linkedRideId, needsRideChoice, rideLogForm, toast]);
 
   const handleRemoveRideLog = React.useCallback(
     async (rideLogId: string) => {
@@ -1386,7 +1534,7 @@ export default function CalendarScreen() {
       }
       rideLogDeletingRef.current = true;
       try {
-        if (!(await confirmAction({ title: 'Ta bort registrerat ridpass?', message: 'Registreringen tas bort från hästens ridlogg.', confirmLabel: 'Ta bort', destructive: true }))) return;
+        if (!(await confirmAction({ title: 'Ta bort registrerat ridpass?', message: 'Registreringen tas bort från hästens ridlogg.', confirmLabel: 'Ta bort ridpass', destructive: true }))) return;
         setRideLogDeletingId(rideLogId);
         setRideLogDeleteError(null);
         const result = await actions.removeRideLog(rideLogId);
@@ -1436,10 +1584,13 @@ export default function CalendarScreen() {
 
   if (hydrating) {
     return (
-      <LinearGradient colors={gradients.background} style={styles.background}>
-        <SafeAreaView style={styles.safeArea}>
+      <LinearGradient colors={isDesktopWeb ? gradients.dashboard : gradients.mobileDashboard} locations={isDesktopWeb ? [0, 0.18, 1] : [0, 0.1, 0.24, 1]} style={styles.background}>
+        <SafeAreaView edges={showOnboardingBack ? undefined : ['top', 'left', 'right']} style={styles.safeArea}>
           <ScreenHeader
+            compact={!isDesktopWeb}
             style={[styles.pageHeader, isDesktopWeb && styles.pageHeaderDesktop]}
+            showLogo={false}
+            meta={!isDesktopWeb ? <StableSwitcher variant="caption" /> : null}
             title="Schema"
           />
           <View style={styles.loadingContainer}>
@@ -1451,16 +1602,19 @@ export default function CalendarScreen() {
   }
 
   return (
-    <LinearGradient colors={gradients.background} style={styles.background}>
-      <SafeAreaView style={styles.safeArea}>
+    <LinearGradient colors={isDesktopWeb ? gradients.dashboard : gradients.mobileDashboard} locations={isDesktopWeb ? [0, 0.18, 1] : [0, 0.1, 0.24, 1]} style={styles.background}>
+      <SafeAreaView edges={showOnboardingBack ? undefined : ['top', 'left', 'right']} style={styles.safeArea}>
         <ScreenHeader
+          compact={!isDesktopWeb}
           style={[styles.pageHeader, isDesktopWeb && styles.pageHeaderDesktop]}
+          showLogo={false}
+          meta={!isDesktopWeb ? <StableSwitcher variant="caption" /> : null}
           title="Schema"
           primaryActionLabel={headerAction?.label}
           onPressPrimaryAction={headerAction?.onPress}
           primaryActionDisabled={headerAction?.disabled}
         />
-        {!isDesktopWeb ? <StableSwitcher /> : null}
+        {!isDesktopWeb ? <StableSwitcher multipleOnly showLocation={false} /> : null}
         {showOnboardingBack ? (
           <TouchableOpacity
             style={styles.onboardingBackButton}
@@ -1474,50 +1628,37 @@ export default function CalendarScreen() {
         ) : null}
         <ScrollView
           style={styles.scroll}
-          contentContainerStyle={[styles.content, isDesktopWeb && styles.contentDesktop, { paddingBottom: bottomInset }]}
+          contentContainerStyle={[styles.content, isDesktopWeb ? styles.contentDesktop : styles.contentMobile, { paddingBottom: bottomInset }]}
           showsVerticalScrollIndicator={false}
         >
           <DataSyncStatus />
           {detailLoadError ? <Text accessibilityRole="alert" style={styles.detailLoadError}>{detailLoadError}</Text> : null}
           {noticeSaveError && !dayEventModalVisible && !arenaStatusModalVisible && <Text accessibilityRole="alert" style={{ color: palette.error }}>{noticeSaveError}</Text>}
           {noticeSaving && !dayEventModalVisible && !arenaStatusModalVisible && <Text style={styles.modalHint}>Sparar…</Text>}
-          <View style={styles.calendarIntro}>
-            <Text style={styles.calendarEyebrow}>{showOnboardingBack ? 'STEG 4 AV 4 · FÖRSTA PASSET' : 'STALLETS KALENDER'}</Text>
-            <Text style={styles.calendarHeading}>{showOnboardingBack ? 'Ditt första pass.' : 'En tydlig plan för dagen.'}</Text>
-            <Text style={styles.calendarDescription}>{showOnboardingBack ? 'Skapa ett pass och välj vem som ansvarar. Gå sedan tillbaka för att slutföra introduktionen.' : 'Välj vad du vill se och hitta nästa uppgift i schemat.'}</Text>
-          </View>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categoryRow}>
+          {isDesktopWeb || showOnboardingBack ? (
+            <View style={styles.calendarIntro}>
+              <Text style={styles.calendarEyebrow}>{showOnboardingBack ? 'STEG 4 AV 4 · FÖRSTA PASSET' : 'STALLETS KALENDER'}</Text>
+              <Text style={styles.calendarHeading}>{showOnboardingBack ? 'Ditt första pass.' : 'En tydlig plan för dagen.'}</Text>
+              <Text style={styles.calendarDescription}>{showOnboardingBack ? 'Skapa ett pass och välj vem som ansvarar. Gå sedan tillbaka för att slutföra introduktionen.' : 'Välj vad du vill se och hitta nästa uppgift i schemat.'}</Text>
+            </View>
+          ) : null}
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[styles.categoryRow, !isDesktopWeb && styles.categoryRowMobile]}>
             {filters.map(label => {
               const active = label === activeFilter;
               return (
-                <TouchableOpacity key={label} onPress={() => setActiveFilter(label)} activeOpacity={0.8}
-                  style={[styles.categoryButton, active && styles.categoryButtonActive]}
+                <TouchableOpacity key={label} onPress={() => router.setParams({ section: filterSections[label], view: passView })} activeOpacity={0.8}
+                  style={[styles.categoryButton, !isDesktopWeb && styles.categoryButtonMobile, active && (isDesktopWeb ? styles.categoryButtonActive : styles.selectedCategory)]}
                   accessibilityRole="button" accessibilityLabel={filterLabels[label]} accessibilityState={{ selected: active }}
                   {...(Platform.OS === 'web' ? { 'aria-pressed': active } : {})}>
-                  <Text style={[styles.categoryText, active && styles.categoryTextActive]}>{filterLabels[label]}</Text>
+                  <Text style={[styles.categoryText, !isDesktopWeb && styles.categoryTextMobile, active && styles.categoryTextActive]}>{filterLabels[label]}</Text>
                 </TouchableOpacity>
               );
             })}
           </ScrollView>
 
-          {activeFilter === 'Pass' ? (
-            <View style={styles.planningRow}>
-              <TouchableOpacity style={styles.recurringButton} onPress={() => router.push('/season-schedule')} accessibilityRole="button" accessibilityLabel="Fasta pass">
-                <Feather name="calendar" size={16} color={palette.primaryText} /><Text style={styles.recurringButtonText}>Fasta pass</Text>
-              </TouchableOpacity>
-            </View>
-          ) : null}
+          {isDesktopWeb && activeFilter === 'Pass' && planningRow}
 
-          {activeFilter === 'Pass' && legendExpanded && (
-            <View style={[styles.legendCard, isDesktopWeb && styles.legendCardDesktop]}>
-              {legendItems.map((item) => (
-                <View key={item.label} style={styles.legendItem}>
-                  <CalendarLegendIcon id={item.id} color={item.color} />
-                  <Text style={styles.legendLabel}>{item.label}</Text>
-                </View>
-              ))}
-            </View>
-          )}
+          {isDesktopWeb && legend}
 
           {activeFilter === 'Pass' && isDesktopWeb && showMonthView && passView === 'all' ? (
             <View style={styles.monthSection}>
@@ -1650,9 +1791,9 @@ export default function CalendarScreen() {
               </View>
             </View>
           ) : activeFilter === 'Pass' && passView === 'all' ? (
-            <View style={styles.weekRow}>
+            <View style={[styles.weekRow, !isDesktopWeb && styles.mobileWeek, spaciousDay && { marginVertical: 8 }]}>
               <TouchableOpacity
-                style={[styles.weekButton, !canGoPreviousWeek && styles.weekButtonDisabled]}
+                style={[styles.weekButton, !isDesktopWeb && styles.mobileWeekButton, !canGoPreviousWeek && styles.weekButtonDisabled]}
                 onPress={handlePrevWeek}
                 disabled={!canGoPreviousWeek}
                 accessibilityRole="button"
@@ -1668,7 +1809,7 @@ export default function CalendarScreen() {
                 {weekRangeLabel ? <Text style={styles.weekSubtitle}>{weekRangeLabel}</Text> : null}
               </View>
               <TouchableOpacity
-                style={[styles.weekButton, !canGoNextWeek && styles.weekButtonDisabled]}
+                style={[styles.weekButton, !isDesktopWeb && styles.mobileWeekButton, !canGoNextWeek && styles.weekButtonDisabled]}
                 onPress={handleNextWeek}
                 disabled={!canGoNextWeek}
                 accessibilityRole="button"
@@ -1677,6 +1818,11 @@ export default function CalendarScreen() {
               >
                 <Ionicons name="chevron-forward-outline" size={20} color={palette.primaryText} />
               </TouchableOpacity>
+              {!isDesktopWeb ? (
+                <TouchableOpacity style={styles.textControl} onPress={() => setSelectedAgendaDate(null)} accessibilityRole="button" accessibilityLabel="Visa hela veckan">
+                  <Text style={styles.recurringButtonText}>Hela veckan</Text>
+                </TouchableOpacity>
+              ) : null}
             </View>
           ) : activeFilter === 'Pass' ? (
             <View style={styles.listHeaderRow}>
@@ -1690,7 +1836,7 @@ export default function CalendarScreen() {
               </View>
               <TouchableOpacity
                 style={styles.listHeaderAction}
-                onPress={() => setPassView('all')}
+                onPress={() => selectPassView('all')}
                 activeOpacity={0.85}
               >
                 <Text style={styles.listHeaderActionText}>Veckovy</Text>
@@ -1699,37 +1845,43 @@ export default function CalendarScreen() {
           ) : null}
 
           {activeFilter === 'Pass' && (!isDesktopWeb || !showMonthView) && passView === 'all' ? (
-            <View style={styles.datePanel}>
-              <View style={styles.dateStrip}>
+            <View style={[styles.datePanel, !isDesktopWeb && styles.datePanelMobile]}>
+              <ScrollView ref={dateStrip} horizontal showsHorizontalScrollIndicator={false}
+                onLayout={event => setDateStripWidth(event.nativeEvent.layout.width)}
+                onContentSizeChange={revealSelectedDay} contentContainerStyle={styles.dateStrip}>
                 {activeDays.map(day => {
                   const active = day.isoDate === selectedAgendaDate;
-                  return <TouchableOpacity key={day.isoDate} style={[styles.dateButton, active && styles.dateButtonActive]}
+                  return <TouchableOpacity key={day.isoDate} style={[styles.dateButton, !isDesktopWeb && styles.dateButtonMobile, !isDesktopWeb && dateStripWidth < 340 && { minHeight: 48, paddingVertical: 3 }]}
                     onPress={() => setSelectedAgendaDate(day.isoDate)} activeOpacity={0.8}
                     accessibilityRole="button" accessibilityLabel={`Visa ${day.isoDate}`} accessibilityState={{ selected: active }}>
-                    <Text style={styles.dateWeekday}>{formatShortWeekday(day.date)}</Text>
-                    <Text style={styles.dateNumber}>{day.date.getDate()}</Text>
-                    <View style={[styles.dateDot, day.assignments.length > 0 && styles.dateDotScheduled]} />
+                    <View pointerEvents="none" style={[styles.dateSurface, !isDesktopWeb && styles.mobileDate, active && styles.dateButtonActive, active && !isDesktopWeb && styles.currentDate]} />
+                    <Text style={[styles.dateWeekday, active && styles.dateActiveText, active && !isDesktopWeb && { color: palette.inverseText }]}>{formatShortWeekday(day.date)}</Text>
+                    <Text style={[styles.dateNumber, !isDesktopWeb && styles.mobileNumber, active && styles.dateActiveText, active && !isDesktopWeb && { color: palette.inverseText }]}>{day.date.getDate()}</Text>
+                    <View style={[styles.dateDot, day.assignments.length > 0 && (active ? styles.dateDotSelected : styles.dateDotScheduled), active && !isDesktopWeb && day.assignments.length > 0 && { backgroundColor: '#86C8FF' }]} />
                   </TouchableOpacity>;
                 })}
-              </View>
-              <TouchableOpacity style={styles.textControl} onPress={() => setSelectedAgendaDate(null)} accessibilityRole="button" accessibilityLabel="Visa hela veckan">
-                <Text style={styles.textControlLabel}>Visa hela veckan</Text>
-              </TouchableOpacity>
+              </ScrollView>
+              {isDesktopWeb || canScrollDates ? <View style={styles.dateActions}>
+                {isDesktopWeb && <TouchableOpacity style={styles.textControl} onPress={() => setSelectedAgendaDate(null)} accessibilityRole="button" accessibilityLabel="Visa hela veckan">
+                  <Text style={styles.textControlLabel}>Visa hela veckan</Text>
+                </TouchableOpacity>}
+                {canScrollDates && (
+                  <View style={styles.dateHint}>
+                    <Ionicons name="swap-horizontal-outline" size={16} color={palette.secondaryText} accessible={false} />
+                    <Text style={styles.dateHintLabel}>Svep för fler dagar</Text>
+                  </View>
+                )}
+              </View> : null}
             </View>
           ) : null}
-          {activeFilter === 'Pass' ? <View style={styles.passToolbar}>
-            <View style={styles.passViewGroup}>
-              {passViewOptions.map(option => <TouchableOpacity key={option.id} onPress={() => setPassView(option.id)}
-                style={[styles.passViewButton, option.id === passView && styles.passViewButtonActive]} activeOpacity={0.8}
-                accessibilityRole="button" accessibilityLabel={option.label} accessibilityState={{ selected: option.id === passView }}
-                {...(Platform.OS === 'web' ? { 'aria-pressed': option.id === passView } : {})}>
-                <Text style={[styles.passViewText, option.id === passView && styles.passViewTextActive]}>{option.label}</Text>
-              </TouchableOpacity>)}
-            </View>
-            {isDesktopWeb ? <TouchableOpacity style={styles.textControl} onPress={() => setShowMonthView(value => !value)} accessibilityRole="button" accessibilityLabel={showMonthView ? 'Visa agenda' : 'Visa månad'}>
+          {!isDesktopWeb && activeFilter === 'Pass' && planningRow}
+          {!isDesktopWeb && activeFilter === 'Pass' && planningOpen && planningTools}
+          {activeFilter === 'Pass' && isDesktopWeb ? <View style={styles.passToolbar}>
+            {passFilters}
+            <TouchableOpacity style={styles.textControl} onPress={() => setShowMonthView(value => !value)} accessibilityRole="button" accessibilityLabel={showMonthView ? 'Visa agenda' : 'Visa månad'}>
               <Feather name={showMonthView ? 'list' : 'calendar'} size={16} color={palette.primaryText} />
               <Text style={styles.textControlLabel}>{showMonthView ? 'Agenda' : 'Månad'}</Text>
-            </TouchableOpacity> : null}
+            </TouchableOpacity>
           </View> : null}
 
           {activeFilter === 'Pass' && (!isDesktopWeb || !showMonthView || passView !== 'all') && (
@@ -1737,6 +1889,8 @@ export default function CalendarScreen() {
               {visibleRegularDays.map((day) => (
                 <RegularDayCard
                   key={day.id}
+                  isDesktopWeb={isDesktopWeb}
+                  spacious={spaciousDay}
                   day={day.day}
                   date={day.date}
                   isoDate={day.id}
@@ -1766,7 +1920,7 @@ export default function CalendarScreen() {
                   onEditAssignment={canManageAssignments ? handleEditAssignment : undefined}
                   onOpenSeasonAssignment={(id) => setDetailAssignmentId(id)}
                   onDeclineAssignment={canCompleteAssignments ? (id) => handleAssignmentStatus(id, 'decline') : undefined}
-                  onCompleteAssignment={canCompleteAssignments ? (id) => handleAssignmentStatus(id, 'complete') : undefined}
+                  onCompleteAssignment={canCompleteAssignments && day.id <= todayIso ? (id) => handleAssignmentStatus(id, 'complete') : undefined}
                 />
               ))}
               {visibleRegularDays.length === 0 ? (
@@ -1779,46 +1933,7 @@ export default function CalendarScreen() {
             </View>
           )}
 
-          {activeFilter === 'Pass' ? (
-            <View style={[styles.recurringRow, isDesktopWeb && styles.recurringRowDesktop]}>
-              <TouchableOpacity
-                  style={styles.legendToggle}
-                  onPress={() => setLegendExpanded((expanded) => !expanded)}
-                  activeOpacity={0.85}
-                  accessibilityRole="button"
-                  accessibilityLabel="Färgförklaring"
-                  accessibilityState={{ expanded: legendExpanded }}
-                  aria-expanded={legendExpanded}
-                >
-                  <Feather name="info" size={15} color={palette.secondaryText} />
-                  <Text style={styles.legendToggleText}>Färgförklaring</Text>
-                  <Feather name={legendExpanded ? 'chevron-up' : 'chevron-down'} size={14} color={palette.secondaryText} />
-                </TouchableOpacity>
-              {canManageAssignments ? (
-                <TouchableOpacity
-                  style={styles.recurringButton}
-                  onPress={openRecurringModal}
-                  activeOpacity={0.85}
-                  accessibilityRole="button"
-                  accessibilityLabel="Skapa återkommande pass"
-                >
-                  <Feather name="repeat" size={14} color={palette.primary} />
-                  <Text style={styles.recurringButtonText}>Återkommande pass</Text>
-                </TouchableOpacity>
-              ) : null}
-              {canManageAssignments ? (
-                <TouchableOpacity
-                  style={styles.recurringButton}
-                  onPress={() => setSeriesEditor({})}
-                  accessibilityRole="button"
-                  accessibilityLabel="Redigera återkommande pass"
-                >
-                  <Feather name="edit-3" size={14} color={palette.primary} />
-                  <Text style={styles.recurringButtonText}>Redigera serier</Text>
-                </TouchableOpacity>
-              ) : null}
-            </View>
-          ) : null}
+          {activeFilter === 'Pass' && isDesktopWeb && planningTools}
 
           {activeFilter === 'Riddagar' && (
             <View style={styles.ridingSection}>
@@ -1826,43 +1941,25 @@ export default function CalendarScreen() {
                 <Text style={styles.sectionTitle}>Ridschema</Text>
               </View>
               <View style={styles.ridingList}>
-                {activeRidingSchedule.map((day) => (
+                {plannedRides.map((ride) => (
                   <RidingDayRow
-                    key={day.id}
-                    label={day.label}
-                    upcoming={day.upcomingRides}
-                    isToday={day.isToday}
-                    onRegisterRide={canManageRideLogs ? handleRegisterRide : undefined}
+                    key={ride.id}
+                    label={`${ride.date === todayIso ? 'Idag' : formatShortDateLabel(ride.date)}${ride.time ? ' · ' + ride.time : ''}`}
+                    upcoming={[horseById[ride.horseId], ride.rideTypeId && rideTypeById[ride.rideTypeId]?.label].filter(Boolean).join(' · ')}
+                    isToday={ride.date === todayIso}
+                    onRegisterRide={canRegisterRide && ride.date <= todayIso ? () => startRideLog(ride) : undefined}
                   />
                 ))}
-                {activeRidingSchedule.length === 0 ? (
-                  <EmptyStateCard
-                    title="Ridschemat saknas"
-                    body={
-                      canManageOnboarding
-                        ? 'Ridschemat är tomt just nu. När det läggs in syns det här.'
-                        : 'Ridschemat läggs in av stalladmin. När det finns data syns det här.'
-                    }
-                    actions={
-                      canRegisterRide
-                        ? [
-                            {
-                              label: 'Registrera ridpass',
-                              onPress: openRideLogModal,
-                              variant: 'primary',
-                            },
-                          ]
-                        : undefined
-                    }
-                  />
+                {activeRidingSchedule.map((day) => (
+                  <RidingDayRow key={day.id} label={day.label} upcoming={day.upcomingRides} isToday={day.isToday} />
+                ))}
+                {!plannedRides.length && !activeRidingSchedule.length ? (
+                  <EmptyStateCard title="Inga planerade ridpass" body="Planera ett ridpass under Ridning på hästens profil." />
                 ) : null}
               </View>
 
               <View style={styles.sectionHeaderRow}>
                 <Text style={styles.sectionTitle}>Ridlogg</Text>
-                {canManageRideLogs ? (
-                  <Button variant="text" onPress={openRideLogModal} style={styles.sectionActionButton}><Feather name="plus" size={14} color={palette.primaryText} /><Text style={styles.sectionActionText}>Registrera</Text></Button>
-                ) : null}
               </View>
               {activeRideTypes.length === 0 ? (
                 <EmptyStateCard
@@ -1934,19 +2031,8 @@ export default function CalendarScreen() {
                   title="Ingen ridlogg ännu"
                   body={
                     canManageRideLogs
-                      ? 'Registrera första ridpasset så syns det här.'
+                      ? 'Välj Registrera ovan för ett extra pass eller slutför ett planerat pass i ridschemat.'
                       : 'Ridloggen fylls av de som får registrera ridpass.'
-                  }
-                  actions={
-                    canManageRideLogs
-                      ? [
-                          {
-                            label: 'Registrera ridpass',
-                            onPress: openRideLogModal,
-                            variant: 'primary',
-                          },
-                        ]
-                      : undefined
                   }
                 />
               )}
@@ -2065,7 +2151,7 @@ export default function CalendarScreen() {
             <View style={styles.ridingSection}>
               <View style={styles.sectionHeaderRow}>
                 <Text style={styles.sectionTitle}>Ridhus-bokningar</Text>
-                {canManageArenaBookings ? (
+                {isDesktopWeb && canManageArenaBookings ? (
                   <Button variant="text" onPress={openArenaModal} style={styles.sectionActionButton}><Feather name="plus" size={14} color={palette.primaryText} /><Text style={styles.sectionActionText}>Ny bokning</Text></Button>
                 ) : null}
               </View>
@@ -2099,6 +2185,9 @@ export default function CalendarScreen() {
                                   </TouchableOpacity>
                                 ) : null}
                               </View>
+                              {arenaClosureConflict(activeArenaStatuses, booking) ? (
+                                <Text style={{ color: palette.error }}>Bokningen ligger under en stängning. Kontakta den som bokat.</Text>
+                              ) : null}
                               {booking.note ? (
                                 <Text style={styles.bookingNote}>{booking.note}</Text>
                               ) : null}
@@ -2120,7 +2209,7 @@ export default function CalendarScreen() {
                       : 'Bokningar syns här när stalladmin lägger in dem.'
                   }
                   actions={
-                    canManageArenaBookings
+                    isDesktopWeb && canManageArenaBookings
                       ? [{ label: 'Ny bokning', onPress: openArenaModal, variant: 'primary' }]
                       : undefined
                   }
@@ -2145,7 +2234,7 @@ export default function CalendarScreen() {
                     <TouchableOpacity
                       key={label}
                       style={styles.statusQuickButton}
-                      onPress={() => handleQuickArenaStatus(label)}
+                      onPress={() => label === 'Stängt' ? openArenaStatusModal(label) : handleQuickArenaStatus(label)}
                       disabled={noticeSaving}
                       activeOpacity={0.85}
                     >
@@ -2289,7 +2378,7 @@ export default function CalendarScreen() {
       </SafeAreaView>
       <Modal
         transparent
-        animationType="fade"
+        animationType="slide"
         visible={arenaModalVisible}
         onRequestClose={() => { if (!arenaSavingRef.current) setArenaModalVisible(false); }}
       >
@@ -2301,6 +2390,7 @@ export default function CalendarScreen() {
             <Card tone="muted" style={[styles.modalCard, { maxHeight: '100%' }]}>
               <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 12 }} keyboardShouldPersistTaps="handled">
               <Text style={styles.modalTitle}>Ny ridhusbokning</Text>
+              {closureConflict ? <Text accessibilityRole="alert" style={{ color: palette.error }}>{closureConflict} Välj en annan tid eller dag.</Text> : null}
               {arenaSaveError && <Text accessibilityRole="alert" style={{ color: palette.error }}>{arenaSaveError}</Text>}
               <View style={styles.modalField}>
                 <Text style={styles.modalLabel}>Datum</Text>
@@ -2385,7 +2475,7 @@ export default function CalendarScreen() {
                 >
                   <Text style={styles.modalGhostText}>Avbryt</Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={styles.modalPrimaryButton} disabled={arenaSaving} onPress={handleCreateArenaBooking}>
+                <TouchableOpacity style={[styles.modalPrimaryButton, closureConflict && styles.modalPrimaryButtonDisabled]} disabled={arenaSaving || Boolean(closureConflict)} onPress={handleCreateArenaBooking}>
                   <Text style={styles.modalPrimaryText}>{arenaSaving ? 'Sparar…' : 'Skapa'}</Text>
                 </TouchableOpacity>
               </View>
@@ -2397,7 +2487,7 @@ export default function CalendarScreen() {
 
       <Modal
         transparent
-        animationType="fade"
+        animationType="slide"
         visible={dayEventModalVisible}
         onRequestClose={() => { if (!noticeSavingRef.current) setDayEventModalVisible(false); }}
       >
@@ -2485,7 +2575,7 @@ export default function CalendarScreen() {
 
       <Modal
         transparent
-        animationType="fade"
+        animationType="slide"
         visible={arenaStatusModalVisible}
         onRequestClose={() => { if (!noticeSavingRef.current) setArenaStatusModalVisible(false); }}
       >
@@ -2526,6 +2616,30 @@ export default function CalendarScreen() {
                   onChangeText={(value) => setArenaStatusForm((prev) => ({ ...prev, label: value }))}
                 />
               </View>
+              {closingArena ? (
+                <>
+                  <Text style={styles.modalHint}>Lämna båda tiderna tomma för hela dagen. Befintliga bokningar ligger kvar med en varning. Ta bort statusen för att öppna igen.</Text>
+                  <View style={styles.modalRow}>
+                    {(['startTime', 'endTime'] as const).map((field) => (
+                      <View key={field} style={styles.modalFieldFlex}>
+                        <Text style={styles.modalLabel}>{field === 'startTime' ? 'Stängt från' : 'Öppnar'}</Text>
+                        <DateTimeField
+                          mode="time"
+                          label={field === 'startTime' ? 'Stängt från' : 'Öppnar'}
+                          scopeKey={dateTimeScope}
+                          active={arenaStatusModalVisible}
+                          editable={!noticeSaving}
+                          style={styles.modalInput}
+                          placeholder="HH:MM"
+                          placeholderTextColor={palette.secondaryText}
+                          value={arenaStatusForm[field]}
+                          onChangeText={(value) => setArenaStatusForm((prev) => ({ ...prev, [field]: value }))}
+                        />
+                      </View>
+                    ))}
+                  </View>
+                </>
+              ) : null}
               <View style={styles.modalActions}>
                 <TouchableOpacity
                   disabled={noticeSaving}
@@ -2546,7 +2660,7 @@ export default function CalendarScreen() {
 
       <Modal
         transparent
-        animationType="fade"
+        animationType="slide"
         visible={rideLogModalVisible}
         onRequestClose={() => { if (!rideLogSavingRef.current) setRideLogModalVisible(false); }}
       >
@@ -2557,73 +2671,98 @@ export default function CalendarScreen() {
           >
             <Card tone="muted" style={[styles.modalCard, { maxHeight: '100%' }]}>
               <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 12 }} keyboardShouldPersistTaps="handled">
-              <Text style={styles.modalTitle}>Registrera ridpass</Text>
+              <Text style={styles.modalTitle}>{linkedRideId ? 'Slutför ridpass' : 'Registrera ridpass'}</Text>
               {rideLogSaveError && <Text accessibilityRole="alert" style={{ color: palette.error }}>{rideLogSaveError}</Text>}
-              <View style={styles.modalField}>
-                <Text style={styles.modalLabel}>Datum</Text>
-                <DateTimeField
-                  mode="date"
-                  label="Ridlogg: datum"
-                  scopeKey={JSON.stringify([dateTimeScope, rideLogForm.horseId])}
-                  active={rideLogModalVisible}
-                  editable={!rideLogSaving}
-                  style={styles.modalInput}
-                  placeholder="ÅÅÅÅ-MM-DD"
-                  placeholderTextColor={palette.secondaryText}
-                  keyboardType="numbers-and-punctuation"
-                  value={rideLogForm.date}
-                  onChangeText={(value) => setRideLogForm((prev) => ({ ...prev, date: value }))}
-                  autoCapitalize="none"
-                />
-              </View>
-              <View style={styles.modalField}>
-                <Text style={styles.modalLabel}>Häst</Text>
-                <View style={styles.selectorRow}>
-                  {activeHorses.map((horse) => {
-                    const active = rideLogForm.horseId === horse.id;
-                    return (
-                      <TouchableOpacity
-                        key={horse.id}
-                        disabled={rideLogSaving}
-                        onPress={() => setRideLogForm((prev) => ({ ...prev, horseId: horse.id }))}
-                      >
-                        <Pill style={[styles.selectorChip, active && styles.selectorChipActive]}>
-                          <Text style={[styles.selectorChipText, active && styles.selectorChipTextActive]}>
-                            {horse.name}
-                          </Text>
-                        </Pill>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-                {activeHorses.length === 0 ? (
-                  <Text style={styles.modalHint}>Inga hästar i stallet ännu.</Text>
-                ) : null}
-              </View>
-              <View style={styles.modalField}>
-                <Text style={styles.modalLabel}>Typ</Text>
-                <View style={styles.selectorRow}>
-                  {activeRideTypes.map((type) => {
-                    const active = rideLogForm.rideTypeId === type.id;
-                    return (
-                      <TouchableOpacity
-                        key={type.id}
-                        disabled={rideLogSaving}
-                        onPress={() => setRideLogForm((prev) => ({ ...prev, rideTypeId: type.id }))}
-                      >
-                        <Pill style={[styles.selectorChip, active && styles.selectorChipActive]}>
-                          <Text style={[styles.selectorChipText, active && styles.selectorChipTextActive]}>
-                            {type.code}
-                          </Text>
-                        </Pill>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-                {activeRideTypes.length === 0 ? (
-                  <Text style={styles.modalHint}>Lägg till ridpass-typer i onboarding.</Text>
-                ) : null}
-              </View>
+              {linkedRideId ? (
+                <Text style={styles.modalHint}>{linkedRide
+                  ? [horseById[linkedRide.horseId], rideTypeById[rideLogForm.rideTypeId]?.label, linkedRide.date, linkedRide.time].filter(Boolean).join(' · ')
+                  : 'Passet har ändrats. Stäng och öppna det igen.'}</Text>
+              ) : (
+                <>
+                  <View style={styles.modalField}>
+                    <Text style={styles.modalLabel}>Datum</Text>
+                    <DateTimeField
+                      mode="date"
+                      label="Ridlogg: datum"
+                      scopeKey={JSON.stringify([dateTimeScope, rideLogForm.horseId])}
+                      active={rideLogModalVisible}
+                      editable={!rideLogSaving}
+                      style={styles.modalInput}
+                      placeholder="ÅÅÅÅ-MM-DD"
+                      placeholderTextColor={palette.secondaryText}
+                      keyboardType="numbers-and-punctuation"
+                      value={rideLogForm.date}
+                      onChangeText={(value) => {
+                        setSeparateRide(false);
+                        setRideLogSaveError(null);
+                        setRideLogForm((prev) => ({ ...prev, date: value }));
+                      }}
+                      autoCapitalize="none"
+                    />
+                  </View>
+                  <View style={styles.modalField}>
+                    <Text style={styles.modalLabel}>Häst</Text>
+                    <View style={styles.selectorRow}>
+                      {activeHorses.map((horse) => {
+                        const active = rideLogForm.horseId === horse.id;
+                        return (
+                          <TouchableOpacity
+                            key={horse.id}
+                            disabled={rideLogSaving}
+                            onPress={() => { setSeparateRide(false); setRideLogForm((prev) => ({ ...prev, horseId: horse.id })); }}
+                          >
+                            <Pill style={[styles.selectorChip, active && styles.selectorChipActive]}>
+                              <Text style={[styles.selectorChipText, active && styles.selectorChipTextActive]}>
+                                {horse.name}
+                              </Text>
+                            </Pill>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+                    {activeHorses.length === 0 ? (
+                      <Text style={styles.modalHint}>Inga hästar i stallet ännu.</Text>
+                    ) : null}
+                  </View>
+                  <View style={styles.modalField}>
+                    <Text style={styles.modalLabel}>Typ</Text>
+                    <View style={styles.selectorRow}>
+                      {activeRideTypes.map((type) => {
+                        const active = rideLogForm.rideTypeId === type.id;
+                        return (
+                          <TouchableOpacity
+                            key={type.id}
+                            disabled={rideLogSaving}
+                            onPress={() => { setSeparateRide(false); setRideLogForm((prev) => ({ ...prev, rideTypeId: type.id })); }}
+                          >
+                            <Pill style={[styles.selectorChip, active && styles.selectorChipActive]}>
+                              <Text style={[styles.selectorChipText, active && styles.selectorChipTextActive]}>
+                                {type.code}
+                              </Text>
+                            </Pill>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+                    {activeRideTypes.length === 0 ? (
+                      <Text style={styles.modalHint}>Lägg till ridpass-typer i onboarding.</Text>
+                    ) : null}
+                  </View>
+                  {needsRideChoice ? (
+                    <View style={styles.modalField}>
+                      <Text style={styles.modalLabel}>Är det ett planerat pass?</Text>
+                      {matchingRides.map((ride) => (
+                        <Button key={ride.id} variant="secondary" label={`Slutför ${ride.time ?? 'planerat pass'}${ride.note ? ' · ' + ride.note : ''}`}
+                          onPress={() => {
+                            setLinkedRideId(ride.id);
+                            setRideLogForm((prev) => ({ ...prev, note: prev.note || ride.note || '' }));
+                          }} />
+                      ))}
+                      <Button variant="text" label="Registrera ett annat pass" onPress={() => setSeparateRide(true)} />
+                    </View>
+                  ) : null}
+                </>
+              )}
               <View style={styles.modalField}>
                 <Text style={styles.modalLabel}>Längd</Text>
                 <TextInput
@@ -2657,10 +2796,10 @@ export default function CalendarScreen() {
                 <TouchableOpacity
                   style={[
                     styles.modalPrimaryButton,
-                    (rideLogSaving || !rideLogForm.horseId || !rideLogForm.rideTypeId) && styles.modalPrimaryButtonDisabled,
+                    rideSaveDisabled && styles.modalPrimaryButtonDisabled,
                   ]}
                   onPress={handleCreateRideLog}
-                  disabled={rideLogSaving || !rideLogForm.horseId || !rideLogForm.rideTypeId}
+                  disabled={rideSaveDisabled}
                 >
                   <Text style={styles.modalPrimaryText}>{rideLogSaving ? 'Sparar…' : 'Spara'}</Text>
                 </TouchableOpacity>
@@ -2674,7 +2813,7 @@ export default function CalendarScreen() {
       {recurringModalVisible ? (
         <Modal
           transparent
-          animationType="fade"
+          animationType="slide"
           visible={recurringModalVisible}
           onRequestClose={() => setRecurringModalVisible(false)}
         >
@@ -2860,16 +2999,16 @@ export default function CalendarScreen() {
         onSave={actions.updateRecurringAssignmentSeries}
       /> : null}
 
-      <Modal visible={Boolean(detailAssignment)} transparent animationType="slide" onRequestClose={() => setDetailAssignmentId(undefined)}>
+      <Modal visible={Boolean(detailAssignment)} transparent animationType="slide" onRequestClose={closeAssignmentDetail}>
         <View style={styles.modalBackdrop}>
           <Card style={styles.modalCard}>
             {detailAssignment ? <ScrollView contentContainerStyle={styles.assignmentDetail}>
               <View style={styles.sectionHeaderRow}>
                 <Text style={styles.calendarEyebrow}>STALLPASS</Text>
-                <TouchableOpacity style={styles.weekButton} onPress={() => setDetailAssignmentId(undefined)} accessibilityRole="button" accessibilityLabel="Stäng passdetaljer"><Feather name="x" size={20} color={palette.primaryText} /></TouchableOpacity>
+                <TouchableOpacity style={styles.weekButton} onPress={closeAssignmentDetail} accessibilityRole="button" accessibilityLabel="Stäng passdetaljer"><Feather name="x" size={20} color={palette.primaryText} /></TouchableOpacity>
               </View>
               <Text style={styles.detailTitle}>{detailAssignment.label}</Text>
-              <Text style={styles.modalHint}>{detailAssignment.date} · {detailAssignment.time}</Text>
+              <Text style={styles.modalHint}>{isDesktopWeb ? detailAssignment.date : mobileDate(detailAssignment.date)} · {detailAssignment.time}</Text>
               <View style={styles.detailMeta}>
                 <Feather name="user" size={18} color={palette.secondaryText} />
                 <Text style={styles.detailBody}>{detailAssignment.assigneeId ? users[detailAssignment.assigneeId]?.name ?? 'Tilldelad medlem' : 'Ledigt pass'}</Text>
@@ -2877,24 +3016,26 @@ export default function CalendarScreen() {
               <Text style={styles.detailBody}>{stripAssignmentNoteMetadata(detailAssignment.note) || 'Inga särskilda instruktioner.'}</Text>
               <Text style={styles.modalHint}>{detailAssignment.status === 'completed' ? 'Passet är klart.' : detailAssignment.status === 'assigned' ? 'Passet har en ansvarig.' : 'Passet saknar ansvarig.'}</Text>
               {assignmentSaveErrors[detailAssignment.id] ? <Text accessibilityRole="alert" style={{ color: palette.error }}>{assignmentSaveErrors[detailAssignment.id]}</Text> : null}
-              {detailAssignment.templateId ? <TouchableOpacity style={styles.detailButton} onPress={() => { const id = detailAssignment.id; setDetailAssignmentId(undefined); router.push({ pathname: '/season-schedule', params: { assignmentId: id } }); }} accessibilityRole="button" accessibilityLabel="Öppna fast pass och veckoval">
+              {detailAssignment.templateId ? <TouchableOpacity style={styles.detailButton} onPress={() => { const id = detailAssignment.id; closeAssignmentDetail(); router.push({ pathname: '/season-schedule', params: { assignmentId: id } }); }} accessibilityRole="button" accessibilityLabel="Öppna fast pass och veckoval">
                 <Feather name="repeat" size={18} color={palette.primaryText} /><Text style={styles.modalPrimaryText}>Fast pass · datum och veckoval</Text>
               </TouchableOpacity> : null}
-              {canManageAssignments && !detailAssignment.templateId ? <TouchableOpacity style={styles.detailButton} onPress={() => { const id = detailAssignment.id; setDetailAssignmentId(undefined); handleEditAssignment(id); }} accessibilityRole="button" accessibilityLabel="Redigera detta pass">
+              {canManageAssignments && !detailAssignment.templateId ? <TouchableOpacity style={styles.detailButton} onPress={() => { const id = detailAssignment.id; closeAssignmentDetail(); handleEditAssignment(id); }} accessibilityRole="button" accessibilityLabel="Redigera detta pass">
                 <Feather name="edit-3" size={18} color={palette.primaryText} /><Text style={styles.modalPrimaryText}>{detailAssignment.seriesId ? 'Redigera och tilldela detta pass' : 'Redigera och tilldela'}</Text>
               </TouchableOpacity> : null}
               {canManageAssignments && detailAssignment.seriesId && !detailAssignment.templateId ? <>
-                <TouchableOpacity style={styles.detailButton} onPress={() => { const initialSeriesId = detailAssignment.seriesId; setDetailAssignmentId(undefined); setSeriesEditor({ initialSeriesId }); }} accessibilityRole="button" accessibilityLabel="Redigera framtida lediga pass i serien">
+                <TouchableOpacity style={styles.detailButton} onPress={() => { const initialSeriesId = detailAssignment.seriesId; closeAssignmentDetail(); setSeriesEditor({ initialSeriesId }); }} accessibilityRole="button" accessibilityLabel="Redigera framtida lediga pass i serien">
                   <Feather name="repeat" size={18} color={palette.primaryText} /><Text style={styles.modalPrimaryText}>Ändra framtida lediga pass i serien</Text>
                 </TouchableOpacity>
                 <Text style={styles.modalHint}>Serieändringar påverkar bara framtida lediga pass. Tilldelade och klara pass behålls.</Text>
               </> : null}
-              {canClaimAssignments && detailAssignment.status === 'open' ? <TouchableOpacity style={styles.detailButton} disabled={claimingAssignmentIds.has(detailAssignment.id)} onPress={() => { void handleClaimAssignment(detailAssignment.id); }} accessibilityRole="button" accessibilityLabel="Ta detta pass">
-                <Text style={styles.modalPrimaryText}>{claimingAssignmentIds.has(detailAssignment.id) ? 'Tar pass…' : 'Ta passet'}</Text>
+              {canClaimAssignments && detailAssignment.status === 'open' ? <TouchableOpacity style={[styles.detailButton, styles.schedulePrimaryButton]} disabled={claimingAssignmentIds.has(detailAssignment.id)} onPress={() => { void handleClaimAssignment(detailAssignment.id); }} accessibilityRole="button" accessibilityLabel="Ta detta pass">
+                <Text style={styles.schedulePrimaryLabel}>{claimingAssignmentIds.has(detailAssignment.id) ? 'Tar pass…' : 'Ta passet'}</Text>
               </TouchableOpacity> : null}
               {canCompleteAssignments && detailAssignment.assigneeId === currentUserId && detailAssignment.status === 'assigned' ? <View style={styles.modalActions}>
                 <TouchableOpacity style={styles.detailButton} disabled={savingAssignmentIds.has(detailAssignment.id)} onPress={() => { void handleAssignmentStatus(detailAssignment.id, 'decline'); }} accessibilityRole="button" accessibilityLabel="Släpp detta pass"><Text style={styles.modalPrimaryText}>Kan inte · släpp passet</Text></TouchableOpacity>
-                <TouchableOpacity style={styles.detailButton} disabled={savingAssignmentIds.has(detailAssignment.id)} onPress={() => { void handleAssignmentStatus(detailAssignment.id, 'complete'); }} accessibilityRole="button" accessibilityLabel="Markera detta pass klart"><Text style={styles.modalPrimaryText}>{savingAssignmentIds.has(detailAssignment.id) ? 'Sparar…' : 'Markera klart'}</Text></TouchableOpacity>
+                {detailAssignment.date <= todayIso ? (
+                  <TouchableOpacity style={[styles.detailButton, styles.schedulePrimaryButton]} disabled={savingAssignmentIds.has(detailAssignment.id)} onPress={() => { void handleAssignmentStatus(detailAssignment.id, 'complete'); }} accessibilityRole="button" accessibilityLabel="Markera detta pass klart"><Text style={styles.schedulePrimaryLabel}>{savingAssignmentIds.has(detailAssignment.id) ? 'Sparar…' : 'Pass klart'}</Text></TouchableOpacity>
+                ) : <Text style={styles.modalHint}>Du kan markera passet som klart på passdagen.</Text>}
               </View> : null}
             </ScrollView> : null}
           </Card>
@@ -2968,6 +3109,8 @@ export default function CalendarScreen() {
 }
 
 const RegularDayCard = React.memo(function RegularDayCard({
+  isDesktopWeb,
+  spacious,
   day,
   date,
   isoDate,
@@ -2987,6 +3130,8 @@ const RegularDayCard = React.memo(function RegularDayCard({
   onDeclineAssignment,
   onCompleteAssignment,
 }: {
+  isDesktopWeb: boolean;
+  spacious: boolean;
   day: string;
   date: string;
   isoDate: string;
@@ -3014,6 +3159,9 @@ const RegularDayCard = React.memo(function RegularDayCard({
         ? slots.filter((slot) => slot.status === 'open')
         : slots;
 
+  const primarySlot = visibleSlots.find(slot => slot.isMine && slot.status === 'assigned' && onCompleteAssignment)
+    ?? visibleSlots.find(slot => slot.status === 'open' && onClaimOpenAssignment);
+
   const handleActionPress = () => {
     if (!onCreateAssignment) {
       return;
@@ -3027,10 +3175,10 @@ const RegularDayCard = React.memo(function RegularDayCard({
   const showFooter = mode !== 'mine' && openSlots === 0 && Boolean(onCreateAssignment);
 
   return (
-    <Card style={[styles.dayCard, slots.length === 0 && styles.dayCardEmpty]}>
-      <View style={styles.dayHeader}>
-        <View style={[styles.dayBadge, selected ? styles.dayBadgeActive : styles.dayBadgeInactive]}>
-          <Text style={[styles.dayBadgeText, selected ? styles.dayBadgeTextActive : undefined]}>
+    <Card padded={false} style={[styles.dayCard, !isDesktopWeb && styles.mobileDay, spacious && { gap: 12, marginTop: 8 }, slots.length === 0 && styles.dayCardEmpty]}>
+      <View style={[styles.dayHeader, !isDesktopWeb && styles.mobileDayHeader]}>
+        <View style={[styles.dayBadge, selected && isDesktopWeb ? styles.dayBadgeActive : styles.dayBadgeInactive]}>
+          <Text style={[styles.dayBadgeText, selected ? styles.dayBadgeTextActive : undefined, !isDesktopWeb && styles.mobileDayTitle]}>
             {day} {date}
           </Text>
         </View>
@@ -3043,7 +3191,7 @@ const RegularDayCard = React.memo(function RegularDayCard({
             </View>
           ) : openSlots > 0 ? (
             <View style={styles.dayStatusPill}>
-              <Text style={styles.dayStatusPillText}>{openSlots} ledigt</Text>
+              <Text style={styles.dayStatusPillText}>{openSlots} {openSlots === 1 ? 'ledigt' : 'lediga'}</Text>
             </View>
           ) : slots.length === 0 ? (
             <Text style={styles.dayStatusLabel}>Inga pass</Text>
@@ -3064,19 +3212,20 @@ const RegularDayCard = React.memo(function RegularDayCard({
         </View>
       </View>
       {events.length ? (
-        <View style={styles.dayEventRow}>
+        <View style={[styles.dayEventRow, !isDesktopWeb && styles.mobileEvents]}>
           {events.map((event) => (
             <View key={event.id} style={styles.dayEventChip}>
               <View style={[styles.legendDot, { backgroundColor: event.color }]} />
-              <Text style={styles.dayEventText}>{event.label}</Text>
+              <Text style={[styles.dayEventText, spacious && { fontSize: 13, lineHeight: 18 }]}>{event.label}</Text>
             </View>
           ))}
         </View>
       ) : null}
-      {visibleSlots.length > 0 ? <View style={styles.daySlots}>
+      {visibleSlots.length > 0 ? <View style={[styles.daySlots, !isDesktopWeb && styles.mobileSlots]}>
         {visibleSlots.map((slot, index) => (
           <ScheduleIcon
             key={slot.id}
+            isDesktopWeb={isDesktopWeb}
             label={slot.label}
             icon={slot.icon}
             note={slot.note}
@@ -3085,6 +3234,7 @@ const RegularDayCard = React.memo(function RegularDayCard({
             isDefault={slot.isDefault}
             assignedVia={slot.assignedVia}
             time={slot.time}
+            primary={slot === primarySlot}
             isLast={index === visibleSlots.length - 1}
             status={slot.status}
             isMissed={slot.isMissed}
@@ -3134,10 +3284,12 @@ const RegularDayCard = React.memo(function RegularDayCard({
 });
 
 const ScheduleIcon = React.memo(function ScheduleIcon({
+  isDesktopWeb,
   label,
   icon,
   note,
   assignedTo,
+  primary,
   isMine,
   isDefault,
   assignedVia,
@@ -3155,10 +3307,12 @@ const ScheduleIcon = React.memo(function ScheduleIcon({
   onDecline,
   onComplete,
 }: {
+  isDesktopWeb: boolean;
   label: string;
   icon: RegularSlotIcon;
   note?: string;
   assignedTo?: string;
+  primary: boolean;
   isMine: boolean;
   isDefault: boolean;
   assignedVia?: Assignment['assignedVia'];
@@ -3183,6 +3337,9 @@ const ScheduleIcon = React.memo(function ScheduleIcon({
   const showDefaultTag =
     isMine && status === 'assigned' && (assignedVia === 'default' || isDefault);
 
+  const buttonSurface = !isDesktopWeb && (
+    <View testID="action-surface" pointerEvents="none" style={[styles.mobileButtonSurface, { backgroundColor: primary ? palette.primaryText : '#E4F2FF' }]} />
+  );
   const renderIcon = () => {
     if (icon === 'sun') {
       return <Ionicons name="sunny-outline" size={20} color={palette.primaryText} />;
@@ -3193,129 +3350,143 @@ const ScheduleIcon = React.memo(function ScheduleIcon({
     return <Ionicons name="time-outline" size={20} color={palette.primaryText} />;
   };
 
-  return (
-    <View style={[styles.scheduleIcon, isLast && styles.scheduleIconLast]}>
-      <View style={styles.scheduleRow}>
-        <View style={styles.scheduleIconBadge}>
-          {renderIcon()}
+  const metadata = (
+    <View style={styles.scheduleMeta}>
+      <View style={styles.scheduleTimeGroup}>
+        {renderIcon()}
+        {time ? <Text style={[styles.scheduleTime, !isDesktopWeb && { fontSize: 13 }]}>{time}</Text> : null}
+      </View>
+      {assignedTo ? (
+        <View style={styles.scheduleAssigneeRow}>
+          {isDesktopWeb ? <Feather name="user" size={12} color={palette.secondaryText} /> : <Text style={styles.scheduleTime}>·</Text>}
+          <Text style={[styles.scheduleAssignee, !isDesktopWeb && { fontSize: 13 }]}>{assignedTo}</Text>
         </View>
-        <View style={styles.scheduleBody}>
-          <View style={styles.scheduleHeaderRow}>
-            <View style={styles.scheduleTitleGroup}>
-              {onOpen ? (
-                <TouchableOpacity style={styles.scheduleTitleButton} onPress={onOpen} disabled={isSaving || isClaiming} accessibilityRole="button" accessibilityLabel={openLabel} activeOpacity={0.85}>
-                  <Text style={styles.scheduleLabel}>{label}</Text>
-                  <Feather name="chevron-right" size={16} color={palette.primary} />
-                </TouchableOpacity>
-              ) : <Text style={styles.scheduleLabel}>{label}</Text>}
-              {time ? <Text style={styles.scheduleTime}>{time}</Text> : null}
-              {assignedTo ? (
-                <View style={styles.scheduleAssigneeRow}>
-                  <Feather name="user" size={12} color={palette.secondaryText} />
-                  <Text style={styles.scheduleAssignee}>{assignedTo}</Text>
-                </View>
-              ) : null}
-            </View>
-            <View style={styles.scheduleActionColumn}>
-              {note ? (
-                <View style={styles.scheduleTag}>
-                  <View
-                    style={[
-                      styles.legendDot,
-                      noteColor ? { backgroundColor: noteColor } : styles.legendDotFallback,
-                    ]}
-                  />
-                  <Text style={styles.scheduleTagText}>{note}</Text>
-                </View>
-              ) : null}
-              {isMissed ? (
-                <View style={[styles.scheduleTag, styles.scheduleTagMissed]}>
-                  <Feather name="alert-triangle" size={12} color={palette.warning} />
-                  <Text style={[styles.scheduleTagText, styles.scheduleTagMissedText]}>
-                    Missat
-                  </Text>
-                </View>
-              ) : null}
-              {showOpenTag ? (
-                <View style={[styles.scheduleTag, styles.scheduleTagOpen]}>
-                  <Feather name="alert-circle" size={12} color={palette.primary} />
-                  <Text style={[styles.scheduleTagText, styles.scheduleTagOpenText]}>
-                    Ledigt pass
-                  </Text>
-                </View>
-              ) : null}
-              {isCompleted ? (
-                <View style={[styles.scheduleTag, styles.scheduleTagComplete]}>
-                  <Feather name="check" size={12} color={palette.success} />
-                  <Text style={[styles.scheduleTagText, styles.scheduleTagCompleteText]}>
-                    Klart
-                  </Text>
-                </View>
-              ) : null}
-              {showDefaultTag ? (
-                <View style={[styles.scheduleTag, styles.scheduleTagDefault]}>
-                  <Feather name="repeat" size={12} color={palette.secondaryText} />
-                  <Text style={styles.scheduleTagText}>Standard</Text>
-                </View>
-              ) : null}
-              {isMine && status === 'assigned' && onDecline && onComplete ? (
-                <View style={styles.scheduleMineActions}>
-                  <TouchableOpacity
-                    style={styles.scheduleCantButton}
-                    onPress={onDecline}
-                    disabled={isSaving}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Släpp ${label}`}
-                    activeOpacity={0.85}
-                  >
-                    <Feather name="x" size={14} color={palette.secondaryText} />
-                    <Text style={styles.scheduleCantLabel}>Kan inte</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[styles.scheduleManageButton, styles.scheduleCompleteButton]}
-                    onPress={onComplete}
-                    disabled={isSaving}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Markera ${label} klart`}
-                    accessibilityState={{ disabled: isSaving, busy: isSaving }}
-                    activeOpacity={0.85}
-                  >
-                    <Feather name="check" size={14} color={palette.primaryText} />
-                    <Text style={[styles.scheduleManageLabel, styles.scheduleTakeLabel]}>
-                      {isSaving ? 'Sparar…' : 'Klart'}
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-              ) : onTake ? (
-                <TouchableOpacity
+      ) : null}
+      {showDefaultTag ? (
+        <View style={[styles.scheduleTag, styles.scheduleTagDefault, !isDesktopWeb && { paddingVertical: 0 }]}>
+          {isDesktopWeb ? <Feather name="repeat" size={12} color={palette.secondaryText} /> : <Text style={styles.scheduleTime}>·</Text>}
+          <Text style={styles.scheduleTagText}>Standard</Text>
+        </View>
+      ) : null}
+    </View>
+  );
+
+  return (
+    <View style={[styles.scheduleIcon, !isDesktopWeb && styles.mobileSlot, isLast && styles.scheduleIconLast,
+      isDesktopWeb && isMine && !isCompleted && styles.myScheduleSlot, isDesktopWeb && isCompleted && styles.completedScheduleSlot]}>
+      <View style={styles.scheduleBody}>
+        {onOpen ? (
+          <TouchableOpacity style={styles.scheduleTitleButton} onPress={onOpen} disabled={isSaving || isClaiming} accessibilityRole="button" accessibilityLabel={openLabel}
+            accessibilityHint={isDesktopWeb ? undefined : [time, assignedTo, showDefaultTag && 'Standard'].filter(Boolean).join(' · ')}
+            activeOpacity={0.85}>
+            {!isDesktopWeb && <View style={[styles.shiftDot, { backgroundColor: isCompleted ? palette.success : isMine ? theme.brand.tint : isOpen ? '#E89B35' : palette.secondaryText }]} />}
+            {isDesktopWeb ? <Text style={styles.scheduleLabel}>{label}</Text> : (
+              <View style={styles.shiftTitle}>
+                {metadata}
+                <Text style={styles.mobileScheduleLabel}>{label}</Text>
+              </View>
+            )}
+            <Feather name="chevron-right" size={16} color={palette.primary} />
+          </TouchableOpacity>
+        ) : <Text style={styles.scheduleLabel}>{label}</Text>}
+        <View style={styles.scheduleHeaderRow}>
+          {isDesktopWeb || !onOpen ? metadata : null}
+          <View style={styles.scheduleActions}>
+            {note ? (
+              <View style={styles.scheduleTag}>
+                <View
                   style={[
-                    styles.scheduleManageButton,
-                    styles.scheduleTakeButton,
-                    isClaiming && styles.scheduleManageButtonDisabled,
+                    styles.legendDot,
+                    noteColor ? { backgroundColor: noteColor } : styles.legendDotFallback,
                   ]}
-                  onPress={onTake}
-                  activeOpacity={0.85}
-                  disabled={isClaiming}
+                />
+                <Text style={styles.scheduleTagText}>{note}</Text>
+              </View>
+            ) : null}
+            {isMissed ? (
+              <View style={[styles.scheduleTag, styles.scheduleTagMissed]}>
+                <Feather name="alert-triangle" size={12} color={palette.warning} />
+                <Text style={[styles.scheduleTagText, styles.scheduleTagMissedText]}>
+                  Missat
+                </Text>
+              </View>
+            ) : null}
+            {showOpenTag ? (
+              <View style={[styles.scheduleTag, isDesktopWeb ? styles.scheduleTagOpen : styles.plainStatus]}>
+                <Feather name="alert-circle" size={12} color={palette.primary} />
+                <Text style={[styles.scheduleTagText, styles.scheduleTagOpenText]}>
+                  Ledigt pass
+                </Text>
+              </View>
+            ) : null}
+            {isCompleted ? (
+              <View style={[styles.scheduleTag, isDesktopWeb ? styles.scheduleTagComplete : styles.plainStatus]}>
+                <Feather name="check" size={12} color={palette.success} />
+                <Text style={[styles.scheduleTagText, styles.scheduleTagCompleteText]}>
+                  Klart
+                </Text>
+              </View>
+            ) : null}
+            {isMine && status === 'assigned' && onDecline ? (
+              <View style={styles.scheduleMineActions}>
+                <TouchableOpacity
+                  style={styles.scheduleCantButton}
+                  onPress={onDecline}
+                  disabled={isSaving}
                   accessibilityRole="button"
-                  accessibilityLabel={isClaiming ? `Tar ${label}` : `Ta ${label}`}
-                  accessibilityState={{ disabled: isClaiming, busy: isClaiming }}
+                  accessibilityLabel={`Släpp ${label}`}
+                  activeOpacity={0.85}
                 >
-                  {isClaiming ? (
-                    <ActivityIndicator size="small" color={palette.primaryText} />
-                  ) : (
-                    <Feather name="plus" size={14} color={palette.primaryText} />
-                  )}
-                  <Text style={[styles.scheduleManageLabel, styles.scheduleTakeLabel]}>
-                    {isClaiming ? 'Tar pass...' : 'Ta pass'}
+                  <Text style={styles.scheduleCantLabel}>Kan inte</Text>
+                </TouchableOpacity>
+                {onComplete ? <MotionButton
+                  style={[styles.scheduleManageButton, styles.schedulePrimaryButton, !primary && styles.scheduleSecondaryButton, !isDesktopWeb && styles.mobileTarget, isSaving && styles.scheduleManageButtonDisabled]}
+                  onPress={onComplete}
+                  disabled={isSaving}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Markera ${label} klart`}
+                  accessibilityState={{ disabled: isSaving, busy: isSaving }}
+                  activeOpacity={0.85}
+                >
+                  {buttonSurface}
+                  <Feather name="check" size={16} color={primary ? palette.inverseText : palette.primary} />
+                  <Text style={[styles.schedulePrimaryLabel, !isDesktopWeb && styles.mobileButtonLabel, !primary && styles.scheduleSecondaryLabel]}>
+                    {isSaving ? 'Sparar…' : 'Pass klart'}
                   </Text>
-                </TouchableOpacity>
-              ) : onManage ? (
-                <TouchableOpacity style={styles.scheduleManageButton} onPress={onManage} activeOpacity={0.85}>
-                  <Feather name="edit-3" size={14} color={palette.primary} />
-                  <Text style={styles.scheduleManageLabel}>Hantera</Text>
-                </TouchableOpacity>
-              ) : null}
-            </View>
+                </MotionButton> : null}
+              </View>
+            ) : onTake ? (
+              <MotionButton
+                style={[
+                  styles.scheduleManageButton,
+                  styles.schedulePrimaryButton,
+                  !primary && styles.scheduleSecondaryButton,
+                  !isDesktopWeb && styles.mobileTarget,
+                  isClaiming && styles.scheduleManageButtonDisabled,
+                ]}
+                onPress={onTake}
+                activeOpacity={0.85}
+                disabled={isClaiming}
+                accessibilityRole="button"
+                accessibilityLabel={isClaiming ? `Tar ${label}` : `Ta ${label}`}
+                accessibilityState={{ disabled: isClaiming, busy: isClaiming }}
+              >
+                {buttonSurface}
+                {isClaiming ? (
+                  <ActivityIndicator size="small" color={primary ? palette.inverseText : palette.primary} />
+                ) : (
+                  <Feather name="plus" size={16} color={primary ? palette.inverseText : palette.primary} />
+                )}
+                <Text style={[styles.schedulePrimaryLabel, !isDesktopWeb && styles.mobileButtonLabel, !primary && styles.scheduleSecondaryLabel]}>
+                  {isClaiming ? 'Tar pass…' : 'Ta pass'}
+                </Text>
+              </MotionButton>
+            ) : onManage ? (
+              <TouchableOpacity style={styles.scheduleManageButton} onPress={onManage} activeOpacity={0.85}>
+                <Feather name="edit-3" size={14} color={palette.primary} />
+                <Text style={styles.scheduleManageLabel}>Hantera</Text>
+              </TouchableOpacity>
+            ) : null}
           </View>
         </View>
       </View>
@@ -3364,10 +3535,10 @@ const RidingDayRow = React.memo(function RidingDayRow({
           onPress={onRegisterRide}
           activeOpacity={0.7}
           accessibilityRole="button"
-          accessibilityLabel={`Registrera ridpass ${label}`}
+          accessibilityLabel={`Slutför ridpass ${upcoming} ${label}`}
         >
-          <Ionicons name="add-outline" size={20} color={palette.primaryText} />
-          <Text style={styles.ridingRegisterText}>Registrera ridpass</Text>
+          <Ionicons name="checkmark" size={20} color={palette.primaryText} />
+          <Text style={styles.ridingRegisterText}>Slutför ridpass</Text>
         </TouchableOpacity>
       ) : null}
     </Card>
@@ -3375,6 +3546,7 @@ const RidingDayRow = React.memo(function RidingDayRow({
 });
 
 function CareEventsSection() {
+  const mobile = !useIsDesktopWeb();
   const { state } = useAppData();
   const router = useRouter();
   const stableId = state.currentStableId;
@@ -3403,7 +3575,7 @@ function CareEventsSection() {
     <Card key={event.id} tone="muted" style={styles.careEventCard}>
       <View style={styles.careEventHeader}>
         <Text style={styles.careEventDate}>
-          {`${event.date}${event.time ? ` · ${event.time}` : ''}`}
+          {`${mobile ? mobileDate(event.date) : event.date}${event.time ? ` · ${event.time}` : ''}`}
         </Text>
         <Text style={styles.careEventStatus}>
           {event.status === 'done' ? 'Klart' : event.status === 'cancelled' ? 'Avbokat' : careEventTypeLabels[event.type]}
@@ -3421,7 +3593,7 @@ function CareEventsSection() {
       </Text>
       {event.horseIds.length === 1 ? (
         <TouchableOpacity
-          onPress={() => router.push(`/horses/${event.horseIds[0]}?from=calendar`)}
+          onPress={() => router.push(`/horses/${event.horseIds[0]}?from=calendar&section=care`)}
           style={styles.careEventLink}
           activeOpacity={0.85}
           accessibilityRole="button"
@@ -3451,6 +3623,23 @@ function CareEventsSection() {
 }
 
 const CompetitionCard = React.memo(function CompetitionCard({ event }: { event: CompetitionEvent }) {
+  const mobile = !useIsDesktopWeb();
+  if (mobile) {
+    const open = event.status === 'open';
+    return (
+      <View style={styles.mobileCompetition}>
+        <View style={{ flex: 1, gap: 5 }}>
+          <Text style={styles.mobileRaceDate}>
+            {event.start === event.end ? mobileDate(event.start) : `${mobileDate(event.start)} – ${mobileDate(event.end)}`}
+          </Text>
+          <Text style={styles.mobileScheduleLabel}>{event.title}</Text>
+        </View>
+        <Text style={[styles.mobileRaceStatus, !open && { backgroundColor: theme.tints.error, color: palette.error }]}>
+          {open ? 'Öppen' : 'Stängd'}
+        </Text>
+      </View>
+    );
+  }
   const statusLabel = event.status === 'open' ? 'ÖPPEN' : 'STÄNGD';
   const statusColor = event.status === 'open' ? palette.primary : palette.error;
 
@@ -3675,38 +3864,80 @@ function resolveNoteColor(note: string) {
 }
 
 const styles = StyleSheet.create({
-  calendarIntro: { gap: 8, paddingTop: 6, paddingBottom: 4 },
-  calendarEyebrow: { fontFamily: theme.fonts.semibold, fontSize: 11, letterSpacing: 1.4, color: palette.secondaryText },
-  calendarHeading: { fontFamily: theme.fonts.semibold, fontSize: 27, lineHeight: 34, letterSpacing: -0.7, color: palette.primaryText },
+  selectedCategory: { backgroundColor: palette.surface, borderRadius: 22 },
+  mobileCompetition: { flexDirection: 'row', alignItems: 'center', padding: 16, gap: 12, borderRadius: 18, backgroundColor: '#F6F8FB' },
+  mobileRaceDate: { fontSize: 14, lineHeight: 20, color: palette.secondaryText, fontFamily: theme.fonts.regular },
+  mobileRaceStatus: { fontSize: 13, fontFamily: theme.fonts.medium, color: palette.primary, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 16, overflow: 'hidden', backgroundColor: palette.surfaceTint },
+  mobileTools: { flexDirection: 'column', alignItems: 'stretch', gap: 0, borderRadius: 18, backgroundColor: '#F6F8FB', padding: 8 },
+  mobileNumber: { fontSize: 18 },
+  mobileFilters: { backgroundColor: 'transparent', paddingHorizontal: 0 },
+  mobileActiveFilter: { position: 'absolute', top: 6, bottom: 6, left: 0, right: 0, borderRadius: 16, backgroundColor: '#DCEEFF' },
+  mobileTarget: { backgroundColor: 'transparent', borderWidth: 0 },
+  mobileButtonSurface: { position: 'absolute', top: 4, bottom: 4, left: 0, right: 0, borderRadius: 20 },
+  mobileButtonLabel: { fontSize: 13 },
+  mobileWeekButton: { width: 44, height: 44 },
+  mobileWeek: { gap: 4, paddingHorizontal: 0, flexWrap: 'wrap' },
+  mobileDate: { backgroundColor: 'transparent', left: 2, right: 2, borderRadius: 18 },
+  currentDate: { backgroundColor: palette.primaryText, borderWidth: 0 },
+  mobileDay: { marginTop: 0, borderRadius: 0, backgroundColor: 'transparent', shadowOpacity: 0, elevation: 0, gap: 4 },
+  mobileDayHeader: { paddingHorizontal: 0, paddingTop: 2 },
+  mobileDayTitle: { fontSize: 18, color: palette.primaryText, textTransform: 'capitalize' },
+  mobileEvents: { paddingHorizontal: 0, gap: 6 },
+  mobileSlots: { paddingHorizontal: 0, gap: 10 },
+  mobileSlot: { paddingHorizontal: 12, paddingTop: 6, paddingBottom: 5, borderRadius: 18, borderBottomWidth: 0, backgroundColor: '#F6F8FB' },
+  shiftTitle: { flex: 1, minWidth: 0, gap: 3 },
+  mobileScheduleLabel: { fontSize: 17, fontFamily: theme.fonts.medium, color: palette.primaryText },
+  shiftDot: { width: 7, height: 7, borderRadius: 4, marginRight: 3 },
+  plainStatus: { paddingHorizontal: 0 },
+  calendarIntro: { gap: 8, paddingTop: 8, paddingBottom: 8 },
+  calendarEyebrow: { fontFamily: theme.fonts.medium, fontSize: 11, letterSpacing: 1.4, color: palette.secondaryText },
+  calendarHeading: { fontFamily: theme.fonts.medium, fontSize: 27, lineHeight: 34, letterSpacing: -0.7, color: palette.primaryText },
   calendarDescription: { fontFamily: theme.fonts.regular, fontSize: 14, lineHeight: 21, color: palette.secondaryText },
-  categoryRow: { gap: 8, paddingVertical: 2 },
-  categoryButton: { minHeight: 44, paddingHorizontal: 18, borderRadius: 14, borderWidth: 1, borderColor: palette.border, justifyContent: 'center', backgroundColor: palette.surface },
-  categoryButtonActive: { backgroundColor: palette.surfaceMuted, borderColor: palette.primaryText },
+  categoryRow: { gap: 12, borderBottomWidth: 1, borderBottomColor: palette.border },
+  categoryRowMobile: { flexGrow: 1, gap: 3, borderBottomWidth: 0 },
+  categoryButtonMobile: { flexGrow: 1, minWidth: 48, paddingHorizontal: 0, alignItems: 'center' },
+  categoryTextMobile: { fontSize: 13 },
+  categoryButton: { minHeight: 44, paddingHorizontal: 12, borderBottomWidth: 2, borderBottomColor: 'transparent', justifyContent: 'center' },
+  categoryButtonActive: { borderBottomColor: theme.brand.tint },
   categoryText: { fontFamily: theme.fonts.regular, fontSize: 14, color: palette.secondaryText },
-  categoryTextActive: { fontFamily: theme.fonts.semibold, color: palette.primaryText },
+  categoryTextActive: { fontFamily: theme.fonts.medium, color: palette.primaryText },
   planningRow: { flexDirection: 'row', alignItems: 'center' },
+  planningRowMobile: { justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 },
+  mobilePassButton: { paddingHorizontal: 5, minWidth: 48, alignItems: 'center' },
+  recurringMobile: { paddingHorizontal: 8 },
   datePanel: { gap: 8 },
-  dateStrip: { flexDirection: 'row', gap: 6 },
-  dateButton: { flex: 1, minWidth: 0, minHeight: 78, paddingVertical: 10, alignItems: 'center', justifyContent: 'center', gap: 6, borderWidth: 1, borderColor: palette.border, borderRadius: 18, backgroundColor: palette.surface },
-  dateButtonActive: { backgroundColor: palette.surfaceMuted, borderColor: palette.primaryText },
-  dateWeekday: { fontFamily: theme.fonts.regular, fontSize: 11, color: palette.secondaryText },
-  dateNumber: { fontFamily: theme.fonts.semibold, fontSize: 18, color: palette.primaryText },
+  datePanelMobile: { gap: 0, marginHorizontal: -10, backgroundColor: '#F6F8FB', borderRadius: 18, paddingVertical: 4 },
+  dateActiveText: { color: '#084778' },
+  dateDotSelected: { backgroundColor: palette.primary },
+  dateStrip: { flexGrow: 1, flexDirection: 'row', gap: 0},
+  dateActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' },
+  dateHint: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8 },
+  dateHintLabel: { fontFamily: theme.fonts.regular, fontSize: 12, color: palette.secondaryText },
+  dateButton: { flex: 1, minWidth: space.touchTarget, minHeight: 80, paddingVertical: 8, alignItems: 'center', justifyContent: 'center', gap: 8, borderWidth: 0, borderColor: palette.border, borderRadius: 18, backgroundColor: 'transparent' },
+  dateButtonMobile: { minWidth: MOBILE_DAY_TARGET, minHeight: 56, paddingVertical: 6, gap: 2 },
+  dateSurface: {
+    ...StyleSheet.absoluteFill, left: 2, right: 2, borderRadius: 16,
+    backgroundColor: palette.surface, borderWidth: 0, borderColor: palette.border,
+  },
+  dateButtonActive: { backgroundColor: '#D4EAFF', borderColor: theme.brand.tint, borderWidth: 1 },
+  dateWeekday: { fontFamily: theme.fonts.regular, fontSize: 12, color: palette.secondaryText },
+  dateNumber: { fontVariant: ['tabular-nums'], fontFamily: theme.fonts.medium, fontSize: 18, color: palette.primaryText },
   dateDot: { width: 4, height: 4, borderRadius: 2, backgroundColor: 'transparent' },
   dateDotScheduled: { backgroundColor: palette.primary },
-  textControl: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 7, alignSelf: 'flex-start', paddingHorizontal: 4 },
+  textControl: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingHorizontal: 4 },
   textControlLabel: { fontFamily: theme.fonts.medium, fontSize: 12, color: palette.secondaryText },
-  passToolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  passViewGroup: { flexDirection: 'row', padding: 4, borderRadius: 14, backgroundColor: palette.surfaceMuted, gap: 3 },
-  passViewButton: { minHeight: 44, paddingHorizontal: 16, borderRadius: 10, justifyContent: 'center', borderWidth: 1, borderColor: 'transparent' },
-  passViewButtonActive: { backgroundColor: palette.surface, borderColor: palette.border },
+  passToolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16 },
+  passViewGroup: { flexDirection: 'row', borderRadius: 24, backgroundColor: '#E6EDF5', paddingHorizontal: 2 },
+  passViewButton: { minHeight: 44, paddingHorizontal: 16, borderRadius: 21, justifyContent: 'center' },
+  passViewButtonActive: { backgroundColor: palette.surface },
   passViewText: { fontFamily: theme.fonts.regular, fontSize: 13, color: palette.secondaryText },
-  passViewTextActive: { fontFamily: theme.fonts.semibold, color: palette.primaryText },
+  passViewTextActive: { fontFamily: theme.fonts.medium, color: palette.primaryText },
   assignmentDetail: { gap: 16 },
-  detailTitle: { fontFamily: theme.fonts.semibold, fontSize: 25, lineHeight: 32, color: palette.primaryText, letterSpacing: -0.5 },
+  detailTitle: { fontFamily: theme.fonts.medium, fontSize: 25, lineHeight: 32, color: palette.primaryText, letterSpacing: -0.5 },
   detailBody: { fontFamily: theme.fonts.regular, fontSize: 14, lineHeight: 21, color: palette.primaryText },
   detailLoadError: { fontFamily: theme.fonts.regular, fontSize: 13, lineHeight: 20, color: palette.error },
-  detailMeta: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 14, borderTopWidth: 1, borderBottomWidth: 1, borderColor: palette.border },
-  detailButton: { minHeight: 48, flexShrink: 1, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 14, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surface, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  detailMeta: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 16, borderTopWidth: 1, borderBottomWidth: 1, borderColor: palette.border },
+  detailButton: { minHeight: 48, flexShrink: 1, paddingHorizontal: 16, paddingVertical: 16, borderRadius: 14, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surface, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
 
   filterButton: {
     flex: 1,
@@ -3746,7 +3977,7 @@ const styles = StyleSheet.create({
   },
   safeArea: {
     flex: 1,
-    backgroundColor: color.bg,
+    backgroundColor: 'transparent',
   },
   loadingContainer: {
     flex: 1,
@@ -3762,6 +3993,7 @@ const styles = StyleSheet.create({
     gap: 20,
     paddingTop: 10,
   },
+  contentMobile: { gap: 4, paddingTop: 2 },
   contentDesktop: {
     maxWidth: 1120,
     width: '100%',
@@ -3790,9 +4022,9 @@ const styles = StyleSheet.create({
     borderColor: palette.border,
   },
   onboardingBackText: {
-    fontFamily: theme.fonts.semibold,
+    fontFamily: theme.fonts.medium,
     color: palette.primaryText,
-    fontWeight: '600',
+    fontWeight: '500',
   },
   filterRow: {
     flexDirection: 'row',
@@ -3832,7 +4064,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 4,
     paddingVertical: 10,
-    minHeight: 44,
+    minHeight: 48,
     borderRadius: 8,
     borderWidth: 0,
     backgroundColor: 'transparent',
@@ -3846,7 +4078,7 @@ const styles = StyleSheet.create({
     width: '100%',
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 44,
+    minHeight: 48,
     borderRadius: 8,
     borderWidth: 0,
     backgroundColor: 'transparent',
@@ -3900,7 +4132,7 @@ const styles = StyleSheet.create({
   legendToggle: {
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: 44,
+    minHeight: 48,
     paddingHorizontal: 8,
     gap: 6,
   },
@@ -3912,24 +4144,8 @@ const styles = StyleSheet.create({
   recurringRowDesktop: {
     paddingHorizontal: 6,
   },
-  recurringButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    minHeight: 44,
-    borderRadius: 33,
-    backgroundColor: palette.surface,
-    borderWidth: 1,
-    borderColor: palette.border,
-  },
-  recurringButtonText: {
-    fontFamily: theme.fonts.regular,
-    fontSize: 12,
-    fontWeight: '400',
-    color: palette.primaryText,
-  },
+  recurringButton: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, minHeight: 44 },
+  recurringButtonText: { fontFamily: theme.fonts.medium, fontSize: 13, color: palette.primary },
   legendItem: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -3968,8 +4184,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
   },
   monthNavButton: {
-    width: 44,
-    height: 44,
+    width: 48,
+    height: 48,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -3986,10 +4202,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   monthWeekHeaderLabel: {
-    fontFamily: theme.fonts.semibold,
+    fontFamily: theme.fonts.medium,
     flex: 1,
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '500',
     color: palette.secondaryText,
     textAlign: 'center',
     letterSpacing: 0.3,
@@ -4013,10 +4229,10 @@ const styles = StyleSheet.create({
     paddingTop: 10,
   },
   monthWeekNumberText: {
-    fontFamily: theme.fonts.semibold,
+    fontFamily: theme.fonts.medium,
     fontSize: 11,
     color: palette.secondaryText,
-    fontWeight: '600',
+    fontWeight: '500',
   },
   monthDayCell: {
     flex: 1,
@@ -4045,9 +4261,9 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   monthDayNumber: {
-    fontFamily: theme.fonts.bold,
+    fontFamily: theme.fonts.medium,
     fontSize: 14,
-    fontWeight: '700',
+    fontWeight: '500',
     color: palette.primaryText,
   },
   monthDayNumberMuted: {
@@ -4060,9 +4276,9 @@ const styles = StyleSheet.create({
     backgroundColor: palette.surfaceMuted,
   },
   todayPillText: {
-    fontFamily: theme.fonts.bold,
+    fontFamily: theme.fonts.medium,
     fontSize: 10,
-    fontWeight: '700',
+    fontWeight: '500',
     color: palette.primaryText,
   },
   monthEventRow: {
@@ -4094,12 +4310,12 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
   },
   monthAssignmentText: {
-    fontFamily: theme.fonts.semibold,
+    fontFamily: theme.fonts.medium,
     flex: 1,
     minWidth: 0,
     fontSize: 12,
     lineHeight: 17,
-    fontWeight: '600',
+    fontWeight: '500',
     color: palette.primaryText,
   },
   monthAssignmentOpen: {
@@ -4140,14 +4356,14 @@ const styles = StyleSheet.create({
     borderColor: palette.border,
   },
   listHeaderActionText: {
-    fontFamily: theme.fonts.semibold,
+    fontFamily: theme.fonts.medium,
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '500',
     color: palette.primary,
   },
   weekButton: {
-    width: 44,
-    height: 44,
+    width: 48,
+    height: 48,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -4213,9 +4429,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   emptyStateActionText: {
-    fontFamily: theme.fonts.semibold,
+    fontFamily: theme.fonts.medium,
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '500',
   },
   emptyStatePrimary: {
     backgroundColor: palette.surface,
@@ -4223,9 +4439,9 @@ const styles = StyleSheet.create({
     borderColor: palette.border,
   },
   emptyStatePrimaryText: {
-    fontFamily: theme.fonts.bold,
+    fontFamily: theme.fonts.medium,
     color: palette.primaryText,
-    fontWeight: '700',
+    fontWeight: '500',
   },
   emptyStateSecondary: {
     backgroundColor: palette.surface,
@@ -4235,16 +4451,7 @@ const styles = StyleSheet.create({
   emptyStateSecondaryText: {
     color: palette.primaryText,
   },
-  dayCard: {
-    paddingBottom: 10,
-    gap: 10,
-    borderRadius: 12,
-    borderWidth: 1.5,
-    borderColor: palette.border,
-    backgroundColor: palette.surface,
-    shadowOpacity: 0,
-    elevation: 0,
-  },
+  dayCard: { paddingBottom: 6, gap: 6, borderRadius: 20, backgroundColor: palette.surface },
   dayCardEmpty: {
     paddingBottom: 15,
   },
@@ -4252,8 +4459,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 15,
-    paddingTop: 15,
+    paddingHorizontal: 16,
+    paddingTop: 16,
     gap: 8,
   },
   dayBadge: {
@@ -4299,9 +4506,9 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   dayEventText: {
-    fontFamily: theme.fonts.semibold,
+    fontFamily: theme.fonts.medium,
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '500',
     color: palette.secondaryText,
   },
   dayStatusPill: {
@@ -4310,9 +4517,9 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
   },
   dayStatusPillText: {
-    fontFamily: theme.fonts.semibold,
+    fontFamily: theme.fonts.medium,
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '500',
     color: palette.primary,
   },
   dayStatusLabel: {
@@ -4321,22 +4528,13 @@ const styles = StyleSheet.create({
     color: palette.secondaryText,
   },
   daySlots: {
-    flexDirection: 'column',
+    flexDirection: 'column', paddingHorizontal: 8, gap: 6,
   },
-  scheduleIcon: {
-    width: '100%',
-    paddingHorizontal: 15,
-    paddingVertical: 15,
-    minHeight: 45,
-  },
+  myScheduleSlot: { borderLeftColor: theme.brand.tint, borderLeftWidth: 3, backgroundColor: '#F3F9FF', borderRadius: 12 },
+  completedScheduleSlot: { borderLeftColor: '#75BC99', borderLeftWidth: 3, backgroundColor: '#F4FBF7', borderRadius: 12 },
+  scheduleIcon: { width: '100%', paddingHorizontal: 12, paddingVertical: 5, minHeight: 44 },
   scheduleIconLast: {
     borderBottomWidth: 0,
-  },
-  scheduleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    width: '100%',
   },
   scheduleContent: {
     flex: 1,
@@ -4353,23 +4551,14 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   scheduleBody: {
-    flex: 1,
-    gap: 8,
+    gap: 4,
   },
   scheduleHeaderRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    gap: 10,
-  },
-  scheduleTitleGroup: {
-    flexGrow: 1,
-    flexShrink: 1,
-    flexBasis: 160,
-    minWidth: 0,
-    alignItems: 'flex-start',
-    gap: 4,
+    alignItems: 'center',
+    gap: 8,
   },
   scheduleTitleButton: {
     minHeight: 44,
@@ -4380,36 +4569,46 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-start',
     gap: 6,
   },
-  scheduleActionColumn: {
-    alignItems: 'flex-end',
+  scheduleActions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    flexGrow: 1,
+    justifyContent: 'flex-end',
+    alignItems: 'center',
     maxWidth: '100%',
-    gap: 6,
+    gap: 8,
   },
-  scheduleTime: {
+  scheduleMeta: {
+    maxWidth: '100%',
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 8,
+  },
+  scheduleTime: { fontVariant: ['tabular-nums'],
     fontFamily: theme.fonts.regular,
     fontSize: 12,
     fontWeight: '400',
     color: palette.secondaryText,
   },
-  scheduleIconBadge: {
-    width: 20,
-    height: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  scheduleLabel: {
-    fontFamily: theme.fonts.semibold,
-    flex: 1,
-    flexShrink: 1,
-    fontSize: 16,
-    fontWeight: '600',
-    color: palette.primaryText,
-  },
-  scheduleTag: {
+  scheduleTimeGroup: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    alignSelf: 'flex-end',
+  },
+  scheduleLabel: {
+    fontFamily: theme.fonts.medium,
+    flex: 1,
+    flexShrink: 1,
+    fontSize: 16,
+    fontWeight: '500',
+    color: palette.primaryText,
+  },
+  scheduleTag: {
+    maxWidth: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: radius.full,
@@ -4423,10 +4622,9 @@ const styles = StyleSheet.create({
   scheduleTagComplete: {
     backgroundColor: 'rgba(27,169,122,0.14)',
   },
-  scheduleTagDefault: {
-    backgroundColor: 'rgba(15,22,34,0.06)',
-  },
+  scheduleTagDefault: { backgroundColor: 'transparent', paddingHorizontal: 0 },
   scheduleTagText: {
+    flexShrink: 1,
     fontFamily: theme.fonts.regular,
     fontSize: 12,
     fontWeight: '400',
@@ -4442,11 +4640,13 @@ const styles = StyleSheet.create({
     color: palette.success,
   },
   scheduleAssigneeRow: {
+    maxWidth: '100%',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
   },
   scheduleAssignee: {
+    flexShrink: 1,
     fontFamily: theme.fonts.regular,
     fontSize: 12,
     fontWeight: '400',
@@ -4456,14 +4656,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    alignSelf: 'flex-end',
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 33,
     backgroundColor: palette.surface,
     borderWidth: 1,
     borderColor: palette.primaryText,
-    minHeight: 44,
+    minHeight: 48,
     justifyContent: 'center',
   },
   scheduleMineActions: {
@@ -4474,22 +4673,14 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   scheduleCantButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 33,
-    backgroundColor: palette.surface,
-    borderWidth: 1,
-    borderColor: palette.border,
-    minHeight: 44,
+    paddingHorizontal: 10,
+    minHeight: 48,
     justifyContent: 'center',
   },
   scheduleCantLabel: {
-    fontFamily: theme.fonts.semibold,
+    fontFamily: theme.fonts.medium,
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '500',
     color: palette.secondaryText,
   },
   scheduleManageLabel: {
@@ -4498,20 +4689,16 @@ const styles = StyleSheet.create({
     fontWeight: '400',
     color: palette.primaryText,
   },
-  scheduleTakeButton: {
-    backgroundColor: palette.surface,
-    borderWidth: 1,
-    borderColor: palette.primaryText,
-  },
+  schedulePrimaryButton: { backgroundColor: palette.primaryText, borderColor: palette.primaryText, borderRadius: 24, minHeight: 44 },
   scheduleManageButtonDisabled: {
     opacity: 0.65,
   },
-  scheduleCompleteButton: {
-    backgroundColor: palette.surface,
-    borderColor: palette.border,
-  },
-  scheduleTakeLabel: {
-    color: palette.primaryText,
+  scheduleSecondaryButton: { backgroundColor: '#E4F2FF', borderColor: '#E4F2FF' },
+  scheduleSecondaryLabel: { color: palette.primary },
+  schedulePrimaryLabel: {
+    fontFamily: theme.fonts.medium,
+    fontSize: 14,
+    color: palette.inverseText,
   },
   dayFooterRow: {
     flexDirection: 'row',
@@ -4530,9 +4717,9 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
   },
   dayStatusBadgeText: {
-    fontFamily: theme.fonts.semibold,
+    fontFamily: theme.fonts.medium,
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '500',
     color: palette.warning,
   },
   dayActionButton: {
@@ -4542,7 +4729,7 @@ const styles = StyleSheet.create({
     backgroundColor: palette.surface,
     borderWidth: 1,
     borderColor: palette.border,
-    minHeight: 44,
+    minHeight: 48,
     justifyContent: 'center',
   },
   dayActionButtonPrimary: {
@@ -4568,7 +4755,12 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 12,
   },
-  sectionTitle: { fontFamily: theme.fonts.semibold, fontSize: 16, lineHeight: 22, letterSpacing: -0.2, color: palette.primaryText, fontWeight: '600' },
+  sectionTitle: {
+    fontFamily: theme.fonts.regular,
+    fontSize: 17,
+    fontWeight: '400',
+    color: palette.primaryText,
+  },
   sectionMeta: {
     fontFamily: theme.fonts.regular,
     fontSize: 12,
@@ -4587,9 +4779,9 @@ const styles = StyleSheet.create({
     borderColor: palette.border,
   },
   sectionActionText: {
-    fontFamily: theme.fonts.semibold,
+    fontFamily: theme.fonts.medium,
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '500',
     color: palette.primaryText,
   },
   ridingList: {
@@ -4608,9 +4800,9 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   bookingDate: {
-    fontFamily: theme.fonts.semibold,
+    fontFamily: theme.fonts.medium,
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '500',
     color: palette.secondaryText,
     letterSpacing: 0.3,
   },
@@ -4653,15 +4845,15 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   bookingTime: {
-    fontFamily: theme.fonts.semibold,
+    fontFamily: theme.fonts.medium,
     fontSize: 14,
-    fontWeight: '600',
+    fontWeight: '500',
     color: palette.primaryText,
   },
   rideLogHorse: {
-    fontFamily: theme.fonts.semibold,
+    fontFamily: theme.fonts.medium,
     fontSize: 14,
-    fontWeight: '600',
+    fontWeight: '500',
     color: palette.primaryText,
   },
   bookingPurpose: {
@@ -4686,8 +4878,8 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   bookingDelete: {
-    width: 44,
-    height: 44,
+    width: 48,
+    height: 48,
     borderRadius: radius.full,
     alignItems: 'center',
     justifyContent: 'center',
@@ -4716,9 +4908,9 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   dayEventLabel: {
-    fontFamily: theme.fonts.semibold,
+    fontFamily: theme.fonts.medium,
     fontSize: 14,
-    fontWeight: '600',
+    fontWeight: '500',
     color: palette.primaryText,
   },
   dayEventMeta: {
@@ -4727,8 +4919,8 @@ const styles = StyleSheet.create({
     color: palette.secondaryText,
   },
   dayEventDelete: {
-    width: 44,
-    height: 44,
+    width: 48,
+    height: 48,
     borderRadius: radius.full,
     alignItems: 'center',
     justifyContent: 'center',
@@ -4745,7 +4937,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   statusQuickButton: {
-    minHeight: 44,
+    minHeight: 48,
     justifyContent: 'center',
     paddingHorizontal: 14,
     paddingVertical: 8,
@@ -4755,34 +4947,34 @@ const styles = StyleSheet.create({
     backgroundColor: palette.surface,
   },
   statusQuickText: {
-    fontFamily: theme.fonts.semibold,
+    fontFamily: theme.fonts.medium,
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '500',
     color: palette.primaryText,
   },
   modalBackdrop: {
     flex: 1,
     backgroundColor: 'rgba(9,13,25,0.45)',
     alignItems: 'center',
-    justifyContent: 'center',
-    padding: 24,
+    justifyContent: 'flex-end',
+    padding: 0,
   },
   modalKeyboard: {
     width: '100%',
     maxHeight: '100%',
     alignItems: 'center',
   },
-  modalCard: {
+  modalCard: { paddingBottom: 32, borderTopRightRadius: 24, borderTopLeftRadius: 24,
     maxHeight: '90%',
     width: '100%',
-    maxWidth: 420,
+    maxWidth: 560,
     padding: space.lg,
-    gap: 12,
+    gap: 16,
   },
   modalTitle: {
-    fontFamily: theme.fonts.semibold,
+    fontFamily: theme.fonts.medium,
     fontSize: 18,
-    fontWeight: '600',
+    fontWeight: '500',
     color: palette.primaryText,
   },
   modalField: {
@@ -4794,9 +4986,9 @@ const styles = StyleSheet.create({
     color: palette.secondaryText,
   },
   modalLabel: {
-    fontFamily: theme.fonts.semibold,
+    fontFamily: theme.fonts.medium,
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '500',
     color: palette.secondaryText,
   },
   modalInput: {
@@ -4835,9 +5027,9 @@ const styles = StyleSheet.create({
     borderColor: palette.border,
   },
   weekdayText: {
-    fontFamily: theme.fonts.semibold,
+    fontFamily: theme.fonts.medium,
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '500',
     color: palette.secondaryText,
   },
   weekdayTextActive: {
@@ -4860,9 +5052,9 @@ const styles = StyleSheet.create({
     borderColor: palette.border,
   },
   recurringAssignText: {
-    fontFamily: theme.fonts.semibold,
+    fontFamily: theme.fonts.medium,
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '500',
     color: palette.secondaryText,
   },
   recurringAssignTextActive: {
@@ -4875,8 +5067,8 @@ const styles = StyleSheet.create({
     gap: 10,
     marginTop: 4,
   },
-  modalGhostButton: {
-    minHeight: 44,
+  modalGhostButton: { borderWidth: 0,
+    minHeight: 48,
     justifyContent: 'center',
     paddingHorizontal: 14,
     paddingVertical: 10,
@@ -4884,17 +5076,17 @@ const styles = StyleSheet.create({
     backgroundColor: palette.surfaceMuted,
   },
   modalGhostText: {
-    fontFamily: theme.fonts.semibold,
+    fontFamily: theme.fonts.medium,
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '500',
     color: palette.primaryText,
   },
   modalPrimaryButton: {
-    minHeight: 44,
+    minHeight: 56,
     justifyContent: 'center',
     paddingHorizontal: 16,
     paddingVertical: 10,
-    borderRadius: radius.full,
+    borderRadius: 8,
     backgroundColor: palette.surface,
     borderWidth: 1,
     borderColor: palette.border,
@@ -4903,9 +5095,9 @@ const styles = StyleSheet.create({
     opacity: 0.5,
   },
   modalPrimaryText: {
-    fontFamily: theme.fonts.semibold,
+    fontFamily: theme.fonts.medium,
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '500',
     color: palette.primaryText,
   },
   toneRow: {
@@ -4931,9 +5123,9 @@ const styles = StyleSheet.create({
     backgroundColor: palette.surfaceMuted,
   },
   selectorChipText: {
-    fontFamily: theme.fonts.semibold,
+    fontFamily: theme.fonts.medium,
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '500',
     color: palette.secondaryText,
   },
   selectorChipTextActive: {
@@ -4955,9 +5147,9 @@ const styles = StyleSheet.create({
     backgroundColor: palette.surfaceMuted,
   },
   toneLabel: {
-    fontFamily: theme.fonts.semibold,
+    fontFamily: theme.fonts.medium,
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '500',
     color: palette.secondaryText,
   },
   toneLabelActive: {
@@ -5011,7 +5203,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
-    minHeight: 44,
+    minHeight: 48,
     backgroundColor: palette.surface,
     borderColor: palette.primaryText,
     borderWidth: 1,
@@ -5034,7 +5226,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
-    minHeight: 44,
+    minHeight: 48,
     paddingHorizontal: 15,
     paddingVertical: 10,
   },
@@ -5061,9 +5253,9 @@ const styles = StyleSheet.create({
     elevation: 0,
   },
   careEventSectionTitle: {
-    fontFamily: theme.fonts.bold,
+    fontFamily: theme.fonts.medium,
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '500',
     color: palette.secondaryText,
     textTransform: 'uppercase',
   },
@@ -5078,23 +5270,23 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   careEventDate: {
-    fontFamily: theme.fonts.bold,
+    fontFamily: theme.fonts.medium,
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '500',
     color: palette.primaryText,
     textTransform: 'uppercase',
   },
   careEventStatus: {
-    fontFamily: theme.fonts.bold,
+    fontFamily: theme.fonts.medium,
     fontSize: 11,
-    fontWeight: '700',
+    fontWeight: '500',
     color: palette.primary,
     textTransform: 'uppercase',
   },
   careEventTitle: {
-    fontFamily: theme.fonts.bold,
+    fontFamily: theme.fonts.medium,
     fontSize: 15,
-    fontWeight: '700',
+    fontWeight: '500',
     color: palette.primaryText,
   },
   careEventMeta: {
@@ -5104,7 +5296,7 @@ const styles = StyleSheet.create({
   },
   careEventLink: {
     alignSelf: 'flex-start',
-    minHeight: 44,
+    minHeight: 48,
     justifyContent: 'center',
     paddingHorizontal: 10,
     paddingVertical: 6,
@@ -5112,9 +5304,9 @@ const styles = StyleSheet.create({
     backgroundColor: palette.surface,
   },
   careEventLinkText: {
-    fontFamily: theme.fonts.bold,
+    fontFamily: theme.fonts.medium,
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '500',
     color: palette.primary,
   },
   competitionDate: {
@@ -5143,9 +5335,9 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
   },
   competitionBadgeText: {
-    fontFamily: theme.fonts.bold,
+    fontFamily: theme.fonts.medium,
     fontSize: 10,
-    fontWeight: '700',
+    fontWeight: '500',
     color: palette.primaryText,
   },
 });

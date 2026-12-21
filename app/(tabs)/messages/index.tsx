@@ -1,3 +1,6 @@
+import { LinearGradient } from 'expo-linear-gradient';
+import { Reveal } from '@/components/Motion';
+import { LoadingRows } from '@/components/Loading';
 import React from 'react';
 import {
   RefreshControl,
@@ -7,7 +10,6 @@ import {
   TextInput,
   TouchableOpacity,
   View,
-  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -18,7 +20,7 @@ import { Card, HeaderActionButton, Button, Chip } from '@/components/Primitives'
 import { Avatar } from '@/components/Avatar';
 import { StableSwitcher } from '@/components/StableSwitcher';
 import { radius, space } from '@/design/tokens';
-import { systemPalette } from '@/design/system';
+import { isBlockedDirectChat } from '@/lib/chatReadReceipts';
 import { useAppData } from '@/context/AppDataContext';
 import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
 import { useBottomInset } from '@/hooks/useBottomInset';
@@ -40,7 +42,7 @@ const MessageItem = React.memo(function MessageItem({
 }) {
   return (
     <TouchableOpacity
-      style={[styles.item, desktop && styles.itemDesktop]}
+      style={[styles.item, desktop ? styles.itemDesktop : styles.mobileItem]}
       onPress={onPress}
       activeOpacity={0.9}
       accessibilityRole="button"
@@ -48,21 +50,21 @@ const MessageItem = React.memo(function MessageItem({
     >
       <View style={styles.avatarBubble}>
         {item.group ? (
-          <View style={styles.groupAvatar}>
+          <View style={[styles.groupAvatar, !desktop && styles.mobileAvatar, !desktop && styles.mobileGroup]}>
             <Ionicons name="people-outline" size={24} color={palette.primaryText} />
           </View>
         ) : (
           <Avatar
             source={item.avatar}
-            style={styles.personAvatar}
+            style={[styles.personAvatar, !desktop && styles.mobileAvatar]}
             accessibilityLabel={`${item.title} profilbild`}
           />
         )}
       </View>
-      <View style={styles.itemBody}>
+      <View style={[styles.itemBody, !desktop && styles.mobileBody]}>
         <View style={styles.itemHeader}>
           <View style={styles.itemTitleRow}>
-            <Text numberOfLines={1} style={[styles.itemTitle, item.unreadCount ? styles.itemTitleUnread : undefined]}>{item.title}</Text>
+            <Text numberOfLines={1} style={[styles.itemTitle, !desktop && styles.mobileName, item.unreadCount ? styles.itemTitleUnread : undefined]}>{item.title}</Text>
             {item.unreadCount ? (
               <View style={styles.unreadBadge}>
                 <View style={styles.unreadDot} />
@@ -75,7 +77,7 @@ const MessageItem = React.memo(function MessageItem({
         {item.group ? <Text style={styles.emptyText}>{item.chatKind === 'custom'
           ? `Egen grupp${item.participantIds ? ` · ${item.participantIds.length} deltagare` : ''}`
           : 'Stallchatt · alla medlemmar'}</Text> : null}
-        <Text numberOfLines={1} style={styles.itemPreview}>
+        <Text numberOfLines={2} style={[styles.itemPreview, !desktop && styles.mobilePreview, !desktop && Boolean(item.unreadCount) && styles.mobileUnread]}>
           {item.description}
         </Text>
         {(!item.readMessageIds || !item.unreadMessageIds) && (
@@ -98,18 +100,8 @@ export default function MessagesScreen() {
   const { state, actions, derived, hydrating, refreshing, refreshError } = useAppData();
   const { messages, currentStableId, conversations, currentUserId, blockedUserIds } = state;
 
-  // A private conversation whose only other participant is blocked is hidden from the list.
   const isBlockedPrivateConversation = React.useCallback(
-    (item: MessagePreview) => {
-      if (item.group || !blockedUserIds.length) {
-        return false;
-      }
-      const participants = item.participantUserIds ?? item.participantIds ??
-        (conversations[item.id] ?? []).map((message) => message.authorId);
-      const others = participants
-        .filter((authorId) => authorId && authorId !== currentUserId);
-      return others.length > 0 && others.every((authorId) => blockedUserIds.includes(authorId));
-    },
+    (item: MessagePreview) => isBlockedDirectChat(item, { blockedUserIds, conversations, currentUserId }),
     [blockedUserIds, conversations, currentUserId],
   );
   const isDesktopWeb = useIsDesktopWeb();
@@ -261,43 +253,50 @@ export default function MessagesScreen() {
 
   const messageList = activeMessages.length === 0
     ? emptyState
-    : activeMessages.map((item) => (
-        <MessageItem
-          key={item.id}
-          item={item}
-          onPress={() => handleOpenConversation(item)}
-          desktop={isDesktopWeb}
-        />
+    : activeMessages.map((item, index) => (
+        <Reveal key={item.id} index={index}>
+          {index > 0 ? <View style={styles.conversationDivider} /> : null}
+          <MessageItem item={item} onPress={() => handleOpenConversation(item)} desktop={isDesktopWeb} />
+        </Reveal>
       ));
 
   if (hydrating) {
     return (
-      <SafeAreaView style={styles.safeArea}>
+      <LinearGradient colors={isDesktopWeb ? theme.gradients.dashboard : theme.gradients.mobileDashboard} locations={isDesktopWeb ? [0, 0.18, 1] : [0, 0.1, 0.24, 1]} style={styles.background}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={styles.safeArea}>
         <ScreenHeader
+          compact={!isDesktopWeb}
           style={[styles.pageHeader, isDesktopWeb && styles.pageHeaderDesktop]}
+          showLogo={false}
+          meta={!isDesktopWeb ? <StableSwitcher variant="caption" /> : null}
           title="Chatt"
         />
         <View style={styles.loadingContainer}>
-          <ActivityIndicator color={palette.primary} />
+          <LoadingRows />
         </View>
       </SafeAreaView>
+    </LinearGradient>
     );
   }
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <LinearGradient colors={isDesktopWeb ? theme.gradients.dashboard : theme.gradients.mobileDashboard} locations={isDesktopWeb ? [0, 0.18, 1] : [0, 0.1, 0.24, 1]} style={styles.background}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={styles.safeArea}>
       <ScreenHeader
+        compact={!isDesktopWeb}
         style={[styles.pageHeader, isDesktopWeb && styles.pageHeaderDesktop]}
+        showLogo={false}
+        meta={!isDesktopWeb ? <StableSwitcher variant="caption" /> : null}
         title="Chatt"
         primaryAction={
-          <HeaderActionButton label="Ny chatt" onPress={() => setNewChatOpen(true)} />
+          <HeaderActionButton compact={!isDesktopWeb} label="Ny chatt" onPress={() => setNewChatOpen(true)} />
         }
       />
-      {!isDesktopWeb ? <StableSwitcher /> : null}
+      {!isDesktopWeb ? <StableSwitcher multipleOnly showLocation={false} /> : null}
       {refreshError && <Text accessibilityRole="alert" style={styles.emptyText}>{refreshError} Oläststatus kan inte bekräftas just nu.</Text>}
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={[styles.content, isDesktopWeb && styles.contentDesktop, { paddingBottom: bottomInset }]}
+        contentContainerStyle={[styles.content, isDesktopWeb ? styles.contentDesktop : styles.mobileContent, { paddingBottom: bottomInset }]}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
@@ -307,10 +306,12 @@ export default function MessagesScreen() {
           />
         }
       >
-        <View style={styles.introduction}>
-          <Text style={styles.introductionTitle}>{currentStableName ? `Chattar i ${currentStableName}` : 'Dina konversationer'}</Text>
-          <Text style={styles.emptyText}>Stallchatten är gemensam. Egna grupper har valda deltagare. Med Ny chatt startar du en privat chatt eller en egen grupp.</Text>
-        </View>
+        {isDesktopWeb ? (
+          <View style={styles.introduction}>
+            <Text style={styles.introductionTitle}>{currentStableName ? `Chattar i ${currentStableName}` : 'Dina konversationer'}</Text>
+            <Text style={styles.emptyText}>Stallchatten är gemensam. Egna grupper har valda deltagare. Med Ny chatt startar du en privat chatt eller en egen grupp.</Text>
+          </View>
+        ) : null}
         {newChatOpen ? (
           <Card style={styles.newChatCard}>
             <View style={styles.chooserHeader}>
@@ -328,6 +329,8 @@ export default function MessagesScreen() {
                   key={option.value}
                   label={option.label}
                   active={newChatMode === option.value}
+                  style={styles.panelChip}
+                  textStyle={[styles.panelChipText, newChatMode === option.value && styles.panelChipTextActive]}
                   disabled={creatingUserId !== null || creatingGroup}
                   onPress={() => { if (!creatingRef.current && !creatingGroupRef.current) setNewChatMode(option.value); }}
                 />
@@ -378,27 +381,40 @@ export default function MessagesScreen() {
                 key={option.value}
                 label={option.label}
                 active={active}
+                style={styles.panelChip}
+                textStyle={[styles.panelChipText, !isDesktopWeb && styles.mobileFilter, active && styles.panelChipTextActive]}
                 onPress={() => setFilter(option.value)}
               />
             );
           })}
         </View>
-        <View style={styles.list}>{messageList}</View>
+        <View style={[styles.list, !isDesktopWeb && styles.mobileList]}>{messageList}</View>
       </ScrollView>
     </SafeAreaView>
+    </LinearGradient>
   );
 }
 
 const styles = StyleSheet.create({
+  mobileList: { borderRadius: 0, backgroundColor: 'transparent' },
+  mobileContent: { paddingHorizontal: '5%', paddingTop: 12, gap: 16 },
+  mobileItem: { backgroundColor: 'transparent', paddingHorizontal: 0, paddingVertical: 16, gap: 4 },
+  mobileName: { fontSize: 16, fontFamily: theme.fonts.medium, fontWeight: '500' },
+  mobileAvatar: { width: 44, height: 44 },
+  mobileBody: { gap: 4, justifyContent: 'center' },
+  mobilePreview: { fontSize: 15, lineHeight: 21 },
+  mobileGroup: { backgroundColor: '#E8F4FF' },
+  mobileUnread: { color: palette.primaryText },
+  mobileFilter: { backgroundColor: 'transparent' },
   hiddenChooser: { display: 'none' },
-  introduction: { gap: 7 },
-  introductionTitle: { fontFamily: theme.fonts.semibold, fontSize: 17, lineHeight: 24, color: palette.primaryText },
+  introduction: { gap: 8 },
+  introductionTitle: { fontFamily: theme.fonts.medium, fontSize: 17, lineHeight: 24, color: palette.primaryText },
   newChatCard: { gap: 16 },
-  chooserHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  chooserHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   closeChooser: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  memberSearch: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 46, paddingHorizontal: 12, borderWidth: 1, borderColor: palette.border, borderRadius: 12 },
-  memberSearchInput: { flex: 1, minWidth: 0, minHeight: 44, fontFamily: theme.fonts.regular, fontSize: 16, color: palette.primaryText },
-  memberOption: { minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: palette.border },
+  memberSearch: { backgroundColor: palette.surfaceMuted, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 56, paddingHorizontal: 16, borderWidth: 1, borderColor: palette.border, borderRadius: 12 },
+  memberSearchInput: { flex: 1, minWidth: 0, minHeight: 48, fontFamily: theme.fonts.regular, fontSize: 16, color: palette.primaryText },
+  memberOption: { minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: 16, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: palette.border },
   memberAvatar: { width: 36, height: 36, borderRadius: 18 },
   memberName: { flex: 1, minWidth: 0, fontFamily: theme.fonts.medium, fontSize: 15, color: palette.primaryText },
   createError: { fontFamily: theme.fonts.regular, fontSize: 13, lineHeight: 20, color: palette.error },
@@ -407,7 +423,7 @@ const styles = StyleSheet.create({
   },
   safeArea: {
     flex: 1,
-    backgroundColor: systemPalette.background,
+    backgroundColor: 'transparent',
   },
   loadingContainer: {
     flex: 1,
@@ -417,12 +433,7 @@ const styles = StyleSheet.create({
   scroll: {
     flex: 1,
   },
-  content: {
-    paddingHorizontal: 16,
-    paddingBottom: 0,
-    paddingTop: 10,
-    gap: 24,
-  },
+  content: { paddingHorizontal: 16, paddingTop: 4, gap: 10 },
   contentDesktop: {
     maxWidth: 960,
     width: '100%',
@@ -438,15 +449,13 @@ const styles = StyleSheet.create({
   desktopPanel: {
     width: 240,
     flexShrink: 0,
-    gap: 12,
+    gap: 16,
   },
   desktopList: {
     flex: 1,
     minWidth: 0,
   },
-  pageHeader: {
-    marginBottom: 8,
-  },
+  pageHeader: { marginBottom: 0 },
   pageHeaderDesktop: {
     maxWidth: 960,
     width: '100%',
@@ -454,38 +463,24 @@ const styles = StyleSheet.create({
     paddingHorizontal: 40,
     marginBottom: 8,
   },
-  list: {
-    gap: 0,
-  },
-  listDesktop: {
-    gap: 0,
-  },
-  item: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: 0,
-    minHeight: 94,
-    paddingVertical: 18,
-    paddingHorizontal: 0,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: palette.border,
-    backgroundColor: 'transparent',
-  },
+  list: { borderRadius: 20, backgroundColor: palette.surface, overflow: 'hidden' },
+  conversationDivider: { marginLeft: 72, height: 1, backgroundColor: palette.border },
+  item: { flexDirection: 'row', alignItems: 'center', minHeight: 82, paddingVertical: 14, paddingHorizontal: 14, backgroundColor: palette.surface },
   itemDesktop: {
-    paddingVertical: 14,
-    paddingHorizontal: 0,
-    borderRadius: 0,
+    paddingVertical: 16,
+    paddingHorizontal: 16,
+    borderRadius: 16,
   },
   panelCard: {
     paddingHorizontal: 16,
-    paddingVertical: 14,
+    paddingVertical: 16,
     borderWidth: 0,
-    gap: 10,
+    gap: 8,
   },
   panelTitle: {
     fontSize: 15,
-    fontFamily: theme.fonts.bold,
-    fontWeight: '700',
+    fontFamily: theme.fonts.medium,
+    fontWeight: '500',
     color: palette.primaryText,
   },
   panelText: {
@@ -496,12 +491,12 @@ const styles = StyleSheet.create({
   },
   emptyCard: {
     padding: space.lg,
-    gap: 10,
+    gap: 8,
   },
   emptyTitle: {
     fontSize: 16,
-    fontFamily: theme.fonts.bold,
-    fontWeight: '700',
+    fontFamily: theme.fonts.medium,
+    fontWeight: '500',
     color: palette.primaryText,
   },
   emptyText: {
@@ -513,23 +508,23 @@ const styles = StyleSheet.create({
   emptyActions: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 10,
-    marginTop: 4,
+    gap: 8,
+    marginTop: 8,
   },
   emptyAction: {
     flexGrow: 1,
     minWidth: 140,
     minHeight: 48,
     paddingHorizontal: 16,
-    paddingVertical: 10,
+    paddingVertical: 8,
     borderRadius: radius.full,
     alignItems: 'center',
     justifyContent: 'center',
   },
   emptyActionText: {
     fontSize: 13,
-    fontFamily: theme.fonts.semibold,
-    fontWeight: '600',
+    fontFamily: theme.fonts.medium,
+    fontWeight: '500',
   },
   emptyActionPrimary: {
     backgroundColor: palette.surface,
@@ -538,7 +533,7 @@ const styles = StyleSheet.create({
   },
   emptyActionPrimaryText: {
     color: palette.primaryText,
-    fontWeight: '700',
+    fontWeight: '500',
   },
   emptyActionSecondary: {
     backgroundColor: palette.surface,
@@ -548,36 +543,12 @@ const styles = StyleSheet.create({
   emptyActionSecondaryText: {
     color: palette.primaryText,
   },
-  panelChips: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  panelChip: {
-    minHeight: 48,
-    justifyContent: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: radius.full,
-    backgroundColor: palette.surfaceTint,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: palette.border,
-  },
-  panelChipActive: {
-    backgroundColor: palette.surfaceTint,
-    borderColor: palette.primaryText,
-  },
-  panelChipText: {
-    fontSize: 12,
-    fontFamily: theme.fonts.semibold,
-    fontWeight: '600',
-    color: palette.primaryText,
-  },
-  panelChipTextActive: {
-    color: palette.primaryText,
-  },
+  panelChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  panelChip: { minHeight: 44, minWidth: 48, borderWidth: 0, backgroundColor: 'transparent', paddingHorizontal: 0 },
+  panelChipText: { paddingHorizontal: 9, paddingVertical: 8, borderRadius: 18, overflow: 'hidden', backgroundColor: palette.surface, color: palette.secondaryText, fontSize: 12, fontFamily: theme.fonts.regular },
+  panelChipTextActive: { backgroundColor: '#D5EBFF', color: '#064F8B', fontFamily: theme.fonts.medium },
   avatarBubble: {
-    marginRight: 10,
+    marginRight: 8,
   },
   groupAvatar: {
     backgroundColor: palette.surfaceMuted,
@@ -595,7 +566,7 @@ const styles = StyleSheet.create({
   itemBody: {
     flex: 1,
     minWidth: 0,
-    minHeight: 50,
+    minHeight: 48,
     gap: 8,
     justifyContent: 'space-between',
   },
@@ -608,7 +579,7 @@ const styles = StyleSheet.create({
   itemTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
     flex: 1,
     minWidth: 0,
   },
@@ -644,7 +615,7 @@ const styles = StyleSheet.create({
   unreadBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 8,
   },
   unreadDot: {
     width: 5,

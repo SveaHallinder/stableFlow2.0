@@ -38,7 +38,7 @@ const palette = theme.colors;
 
 export default function ChatScreen() {
   const router = useRouter();
-  const { state, actions, hydrating } = useAppData();
+  const { state, actions, hydrating, chatDrafts } = useAppData();
   const { user } = useAuth();
   const focused = useIsFocused();
   const { markConversationRead, sendConversationMessage, reportMessage } = actions;
@@ -89,13 +89,28 @@ export default function ChatScreen() {
   }
   const sendEpoch = sendScopeRef.current.epoch;
   React.useEffect(() => {
-    setComposerText('');
-    setSending(false);
+    const draft = chatDrafts.get(sendIdentity);
+    setComposerText(draft?.text ?? '');
+    setSending(Boolean(draft?.pending));
     setSendError(null);
-    sendingRef.current = null;
-    requestIdRef.current = null;
-    attemptedTextRef.current = '';
-  }, [sendIdentity]);
+    sendingRef.current = draft?.pending ?? null;
+    requestIdRef.current = draft?.requestId ?? null;
+    attemptedTextRef.current = draft?.text.trim() ?? '';
+    // A previous instance of this screen may still be sending this draft.
+    let active = true;
+    draft?.pending?.then((result) => {
+      if (!active) return;
+      sendingRef.current = null;
+      setSending(false);
+      if (result.success) {
+        setComposerText('');
+        requestIdRef.current = null;
+      } else {
+        setSendError(result.reason);
+      }
+    });
+    return () => { active = false; };
+  }, [chatDrafts, sendIdentity]);
   React.useEffect(() => () => {
     sendScopeRef.current.epoch += 1;
     sendingRef.current = null;
@@ -284,7 +299,7 @@ export default function ChatScreen() {
     const confirmed = await confirmAction({
       title: 'Rapportera meddelande?',
       message: 'Välj sedan en anledning. Stallansvariga får rapporten för granskning.',
-      confirmLabel: 'Fortsätt',
+      confirmLabel: 'Välj anledning',
       destructive: true,
     });
     if (!confirmed) return;
@@ -335,7 +350,15 @@ export default function ChatScreen() {
     requestIdRef.current ??= generateId();
     attemptedTextRef.current = trimmed;
     try {
-      const result = await sendConversationMessage(conversationId, trimmed, requestIdRef.current);
+      const pending = sendConversationMessage(conversationId, trimmed, requestIdRef.current)
+        .catch(() => ({ success: false as const, reason: 'Meddelandet kunde inte skickas. Försök igen.' }));
+      const draft = { text: composerText, requestId: requestIdRef.current };
+      chatDrafts.set(sendIdentity, { ...draft, pending });
+      const result = await pending;
+      if (chatDrafts.get(sendIdentity)?.pending === pending) {
+        if (result.success) chatDrafts.delete(sendIdentity);
+        else chatDrafts.set(sendIdentity, draft);
+      }
       if (!sameScope()) return;
       if (result.success) {
         setComposerText('');
@@ -368,17 +391,17 @@ export default function ChatScreen() {
 
   if (!conversationId || !customAccess || isBlockedPrivateConversation || (!hydrating && !conversationPreview)) {
     return (
-      <LinearGradient colors={theme.gradients.background} style={styles.background}>
-        <SafeAreaView style={styles.safeArea}>
+      <LinearGradient colors={isDesktopWeb ? theme.gradients.background : theme.gradients.mobileDashboard} locations={isDesktopWeb ? undefined : [0, 0.1, 0.24, 1]} style={styles.background}>
+        <SafeAreaView style={[styles.safeArea, !isDesktopWeb && { backgroundColor: 'transparent' }]}>
           <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }}>
-            <Text style={{ fontSize: 16, fontWeight: '600', color: palette.primaryText, marginBottom: 8 }}>
+            <Text style={{ fontSize: 16, fontWeight: '500', color: palette.primaryText, marginBottom: 8 }}>
               {isBlockedPrivateConversation ? 'Du har blockerat den här användaren' : conversationId ? 'Konversationen är inte tillgänglig' : 'Konversationen kunde inte hittas'}
             </Text>
             <Text style={styles.emptyText}>{isBlockedPrivateConversation
               ? 'Häv blockeringen via medlemmens profil för att chatta.'
               : 'Du kan ha lämnat eller tagits bort från gruppen. Öppna chattlistan för aktuella konversationer.'}</Text>
             <TouchableOpacity accessibilityRole="button" accessibilityLabel="Till chattar" onPress={() => router.replace('/messages')} style={{ paddingVertical: 10, paddingHorizontal: 20, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.border, borderRadius: 999 }}>
-              <Text style={{ color: palette.primaryText, fontWeight: '600', fontSize: 14 }}>Till chattar</Text>
+              <Text style={{ color: palette.primaryText, fontWeight: '500', fontSize: 14 }}>Till chattar</Text>
             </TouchableOpacity>
           </View>
         </SafeAreaView>
@@ -387,14 +410,14 @@ export default function ChatScreen() {
   }
 
   return (
-    <LinearGradient colors={theme.gradients.background} style={styles.background}>
-      <SafeAreaView style={styles.safeArea}>
+    <LinearGradient colors={isDesktopWeb ? theme.gradients.background : theme.gradients.mobileDashboard} locations={isDesktopWeb ? undefined : [0, 0.1, 0.24, 1]} style={styles.background}>
+      <SafeAreaView style={[styles.safeArea, !isDesktopWeb && { backgroundColor: 'transparent' }]}>
         <KeyboardAvoidingView
           style={styles.keyboardAvoiding}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
         {wrapDesktop(
-          <View style={styles.container}>
+          <View style={[styles.container, !isDesktopWeb && { backgroundColor: 'transparent' }]}>
             <ScreenHeader
               style={[styles.pageHeader, isDesktopWeb && styles.pageHeaderDesktop]}
               title=""
@@ -494,7 +517,7 @@ export default function ChatScreen() {
                         style={[
                           styles.messageBubble,
                           isDesktopWeb && styles.messageBubbleDesktop,
-                          isMe && styles.messageBubbleMe,
+                          isMe && (isDesktopWeb ? styles.messageBubbleMe : styles.mobileOutgoing),
                         ]}
                       >
                         <TouchableOpacity
@@ -566,7 +589,11 @@ export default function ChatScreen() {
                   placeholderTextColor={palette.mutedText}
                   style={styles.composerInput}
                   value={composerText}
-                  onChangeText={setComposerText}
+                  onChangeText={(text) => {
+                    setComposerText(text);
+                    if (text) chatDrafts.set(sendIdentity, { text });
+                    else chatDrafts.delete(sendIdentity);
+                  }}
                   editable={!sending}
                   accessibilityLabel="Meddelande"
                   onSubmitEditing={handleSend}
@@ -596,6 +623,7 @@ export default function ChatScreen() {
 }
 
 const styles = StyleSheet.create({
+  mobileOutgoing: { backgroundColor: '#E4F2FF', borderBottomRightRadius: 6 },
   headerSubtitle: { color: palette.secondaryText, fontFamily: theme.fonts.regular, fontSize: 12, lineHeight: 18 },
   emptyText: { color: palette.mutedText, fontFamily: theme.fonts.regular, fontSize: 13, lineHeight: 19, paddingHorizontal: 20, paddingVertical: 12 },
   errorText: { color: palette.error, fontFamily: theme.fonts.regular, fontSize: 13, lineHeight: 19, paddingHorizontal: 20, paddingVertical: 12 },
@@ -817,8 +845,8 @@ const styles = StyleSheet.create({
   },
   sendButtonIcon: {
     fontSize: 18,
-    fontFamily: theme.fonts.semibold,
-    fontWeight: '600',
+    fontFamily: theme.fonts.medium,
+    fontWeight: '500',
     color: palette.primaryText,
   },
 });

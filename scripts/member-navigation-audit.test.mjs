@@ -53,7 +53,7 @@ test('members Back falls back to a route the current user can open', async () =>
     const routes = [];
     const callback = await loadCallback('app/(tabs)/(today)/members/index.tsx', 'handleExit', {
       router: { canGoBack: () => false, replace: route => routes.push(route) }, Platform: { OS: 'web' },
-      derived: { canManageOnboardingAny: owner },
+      from: undefined, sourceTab: () => undefined, derived: { canManageOnboardingAny: owner },
     });
     callback();
     assert.deepEqual(routes, ['/']);
@@ -128,7 +128,7 @@ test('Min profil exposes Back, members and joining another stable before the leg
   const currentUser = { id: 'member', name: 'Medlem', membership: [{ stableId: 'stable', role: 'rider', access: 'view' }], horses: [], awayNotices: [], defaultPasses: [] };
   const context = {
     exports: {}, React: { createElement: (type, props, ...children) => ({ type, props, children }), memo: fn => fn, useMemo: fn => fn(), useCallback: fn => fn, useEffect() {}, useRef: value => ({ current: value }), useState: initial => [typeof initial === 'function' ? initial() : initial, () => {}] },
-    StyleSheet: { create: value => value, hairlineWidth: 1 }, theme: { colors: {}, tints: {}, radii: {}, fonts: {}, gradients: { background: [] } }, radius: {}, surfacePresets: {}, roleLabels: { rider: 'Ryttare' },
+    StyleSheet: { create: value => value, hairlineWidth: 1 }, theme: { colors: {}, shadows: {}, tints: {}, radii: {}, fonts: {}, gradients: { background: [] } }, radius: {}, surfacePresets: {}, roleLabels: { rider: 'Ryttare' },
     useRouter: () => ({ canGoBack: () => false, replace: route => routes.push(route), push: route => routes.push(route) }), useToast: () => ({}), useIsDesktopWeb: () => false, useLocalSearchParams: () => ({}),
     useAppData: () => ({ state: { currentUserId: 'member', users: { member: currentUser }, currentStableId: 'stable', stables: [{ id: 'stable', name: 'Mitt stall' }] }, actions: {}, derived: { canManageOnboardingAny: false, upcomingAssignmentsForUser: [] } }),
   };
@@ -139,7 +139,8 @@ test('Min profil exposes Back, members and joining another stable before the leg
   visit(context.exports.default());
   const header = nodes.find(node => node.type === 'ScreenHeader');
   assert.equal(header.props.title, 'Min profil');
-  assert.equal(header.props.subtitle, currentUser.name);
+  const name = nodes.find(node => node.type === 'Text' && node.children.includes(currentUser.name));
+  assert.ok(name, 'The mobile profile shows the member name beside the avatar');
   assert.ok(header.props.left, 'Profile must expose a visible Back control');
   header.props.left.props.onPress();
   assert.deepEqual(routes, ['/']);
@@ -166,10 +167,11 @@ async function renderMemberScreen(file, { owner, phone, desktop = false, self = 
   const context = {
     exports: {}, React: { createElement: (type, props, ...children) => ({ type, props, children }), useMemo: fn => fn(), useCallback: fn => fn, useEffect() {}, useRef: value => ({ current: value }), useState: initial => { const index = stateIndex++; if (!(index in stateValues)) stateValues[index] = typeof initial === 'function' ? initial() : initial; return [stateValues[index], value => { stateValues[index] = typeof value === 'function' ? value(stateValues[index]) : value; }]; } },
     StyleSheet: { create: value => value, hairlineWidth: 1 }, theme: { colors: { primaryText: '#111111', inverseText: '#ffffff', surface: '#ffffff' }, fonts: {}, gradients: { background: [] }, tints: {} }, radius: {}, space: {}, webStickyStyle: {}, roleLabels: { admin: 'Admin', staff: 'Personal', rider: 'Ryttare' }, roleOrder: ['admin', 'staff', 'rider'], accessLabels: {},
+    memberHorseNames: () => [], riderLabels: {}, useNavigation: () => ({}),
     useRouter: () => ({ push: route => events.push(route) }), useToast: () => ({ showToast() {} }), useIsDesktopWeb: () => desktop, useWindowDimensions: () => ({ width: desktop ? 1440 : 390 }), useLocalSearchParams: () => ({ id: self ? 'viewer' : 'member' }), Linking: { openURL: async url => events.push(url) },
     useAppData: () => ({ state: { currentUserId: 'viewer', users: { viewer, member }, currentStableId: 'stable', stables: [{ id: 'stable', name: 'Mitt stall' }], horses: [], blockedUserIds: [] }, actions: {}, derived: { canManageOnboardingAny: owner, permissions: { canManageMembers: owner } } }),
   };
-  for (const name of ['View', 'Text', 'TouchableOpacity', 'TextInput', 'ScrollView', 'LinearGradient', 'SafeAreaView', 'Feather', 'ScreenHeader', 'HeaderIconButton', 'Card', 'Avatar', 'StableSwitcher', 'Pill', 'DesktopNav']) context[name] = name;
+  for (const name of ['View', 'Text', 'TouchableOpacity', 'TextInput', 'ScrollView', 'LinearGradient', 'SafeAreaView', 'Feather', 'ScreenHeader', 'HeaderIconButton', 'Card', 'Avatar', 'StableSwitcher', 'ItemActions', 'Pill', 'DesktopNav']) context[name] = name;
   vm.runInNewContext(outputText, context);
   const render = () => {
     stateIndex = 0;

@@ -38,6 +38,7 @@ for (const access of ['admin', 'horse-owner']) {
     }
     await page.goto(`/horses/${horse.id}`);
     await page.getByRole('tab', { name: 'Foder', exact: true }).click();
+    await page.getByRole('button', { name: 'Hantera morgonfoder', exact: true }).click();
     await expect(page.getByText(fixture.label, { exact: true })).toBeVisible();
     const remove = page.getByRole('button', { name: 'Ta bort stallplan', exact: true });
     if (access === 'horse-owner') {

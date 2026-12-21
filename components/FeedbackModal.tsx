@@ -1,8 +1,8 @@
+import { MotionModal as Modal } from '@/components/Motion';
 import React from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
-  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -278,7 +278,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   heading: {
-    fontFamily: theme.fonts.semibold,
+    fontFamily: theme.fonts.medium,
     fontSize: 20,
     lineHeight: 26,
     letterSpacing: -0.3,
@@ -341,7 +341,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   submitText: {
-    fontFamily: theme.fonts.semibold,
+    fontFamily: theme.fonts.medium,
     fontSize: 15,
     color: palette.inverseText,
   },

@@ -79,6 +79,8 @@ test.describe('Phase 4 — Horse status + planned rides', () => {
   test('Avboka planerat ridpass', async ({ page }) => {
     await bootDemo(page);
     await openHorseProfile(page, 'Ridning');
+    const options = page.getByRole('button', { name: /^Hantera ridpass / }).first();
+    if (await options.count()) await options.click();
     const avbokaBtn = page.getByText('Avboka', { exact: true }).first();
     if (!(await avbokaBtn.isVisible().catch(() => false))) {
       test.skip(true, 'Inga planerade pass att avboka i seed.');
@@ -90,6 +92,8 @@ test.describe('Phase 4 — Horse status + planned rides', () => {
   test('Ta bort planerat ridpass', async ({ page }) => {
     await bootDemo(page);
     await openHorseProfile(page, 'Ridning');
+    const options = page.getByRole('button', { name: /^Hantera ridpass / }).first();
+    if (await options.count()) await options.click();
     const tabortBtn = page.getByText('Ta bort', { exact: true }).first();
     if (!(await tabortBtn.isVisible().catch(() => false))) {
       test.skip(true, 'Inga planerade pass att ta bort i seed.');

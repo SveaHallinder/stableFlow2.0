@@ -1,7 +1,8 @@
 import React from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { theme } from '@/components/theme';
+import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
 import { Chip } from '@/components/Primitives';
 import { useAppData } from '@/context/AppDataContext';
 import { radius, space, typeScale } from '@/design/tokens';
@@ -11,7 +12,10 @@ const palette = theme.colors;
 
 type StableSwitcherProps = {
   style?: StyleProp<ViewStyle>;
-  variant?: 'block' | 'inline';
+  inverse?: boolean;
+  variant?: 'block' | 'inline' | 'caption';
+  date?: string;
+  multipleOnly?: boolean;
   showLocation?: boolean;
   showAccess?: boolean;
   disabled?: boolean;
@@ -19,18 +23,40 @@ type StableSwitcherProps = {
 
 export function StableSwitcher({
   style,
+  inverse = false,
   variant = 'block',
+  date,
+  multipleOnly = false,
   showLocation = true,
   showAccess = false,
   disabled = false,
 }: StableSwitcherProps) {
+  const desktop = useIsDesktopWeb();
   const { state, actions } = useAppData();
   const { stables, currentStableId, users, currentUserId } = state;
   const currentUser = users[currentUserId];
   const memberStableIds = currentUser?.membership?.map((entry) => entry.stableId) ?? [];
   const visibleStables = stables.filter((stable) => memberStableIds.includes(stable.id));
   const stablesToShow = visibleStables.length ? visibleStables : stables;
-  if (stablesToShow.length === 0) {
+  if (variant === 'caption') {
+    const onlyStable = stablesToShow.length === 1 ? stablesToShow[0] : null;
+    if (!onlyStable) return date ? <Text style={styles.caption}>{date}</Text> : null;
+    const selected = onlyStable.id === currentStableId;
+    return (
+      <TouchableOpacity
+        style={styles.captionButton}
+        disabled={disabled}
+        accessibilityRole="button"
+        accessibilityLabel={`Byt till ${onlyStable.name}`}
+        accessibilityState={{ selected, disabled }}
+        aria-pressed={selected}
+        onPress={() => actions.setCurrentStable(onlyStable.id)}
+      >
+        <Text style={styles.caption}>{date ? `${date} · ` : null}<Text>{onlyStable.name}</Text></Text>
+      </TouchableOpacity>
+    );
+  }
+  if (stablesToShow.length === 0 || (multipleOnly && stablesToShow.length === 1)) {
     return null;
   }
   const currentStable =
@@ -42,10 +68,29 @@ export function StableSwitcher({
       ? 'Ägare'
       : membership?.customRole?.trim() || roleLabels[membership?.role ?? 'guest'];
 
+  if (!desktop && !inverse && variant === 'block' && stablesToShow.length === 1) {
+    const stable = stablesToShow[0];
+    const active = stable.id === currentStableId;
+    return (
+      <TouchableOpacity
+        style={[styles.single, style]}
+        accessibilityRole="button"
+        accessibilityLabel={`Byt till ${stable.name}`}
+        accessibilityState={{ selected: active, disabled }}
+        aria-pressed={active}
+        disabled={disabled}
+        onPress={() => actions.setCurrentStable(stable.id)}
+      >
+        <Text style={styles.caption}>
+          {[stable.name, showLocation && stable.location, showAccess && rolePillLabel].filter(Boolean).join(' · ')}
+        </Text>
+      </TouchableOpacity>
+    );
+  }
   return (
     <View style={[styles.wrap, variant === 'inline' && styles.wrapInline, style]}>
       <View style={styles.headerRow}>
-        <Text style={styles.label}>Stall</Text>
+        <Text style={[styles.label, inverse && styles.inverseText]}>Stall</Text>
         <ScrollView
           horizontal
           style={styles.chipScroll}
@@ -64,26 +109,34 @@ export function StableSwitcher({
                   if (!disabled) actions.setCurrentStable(stable.id);
                 }}
                 accessibilityLabel={`Byt till ${stable.name}`}
-                style={styles.chip}
-                textStyle={active ? [styles.chipText, styles.chipTextActive] : styles.chipText}
+                style={[styles.chip, stablesToShow.length > 1 && active && (inverse ? styles.inverseAccess : styles.selected)]}
+                textStyle={[styles.chipText, active && styles.chipTextActive, inverse && styles.inverseText, inverse && active && styles.inverseActive]}
               />
             );
           })}
         </ScrollView>
         {showAccess ? (
-          <View style={styles.accessPill}>
-            <Text style={styles.accessPillText}>{rolePillLabel}</Text>
+          <View style={[styles.accessPill, inverse && styles.inverseAccess]}>
+            <Text style={[styles.accessPillText, inverse && styles.inverseText]}>{rolePillLabel}</Text>
           </View>
         ) : null}
       </View>
       {showLocation && currentStable?.location ? (
-        <Text style={styles.location}>{currentStable.location}</Text>
+        <Text style={[styles.location, inverse && styles.inverseText]}>{currentStable.location}</Text>
       ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  single: { minHeight: 44, paddingHorizontal: '5%', justifyContent: 'center' },
+  // The title and subtitle share one 44 pt hit area, without a second toolbar.
+  captionButton: { marginTop: -26, paddingTop: 26, minHeight: 44, alignSelf: 'flex-start', maxWidth: '100%' },
+  caption: { fontFamily: theme.fonts.regular, fontSize: 13, lineHeight: 18, color: '#526175' },
+  inverseText: { color: palette.inverseText },
+  inverseActive: { color: palette.inverseText, fontFamily: theme.fonts.medium },
+  inverseAccess: { backgroundColor: 'rgba(255,255,255,0.12)', borderWidth: 0 },
+  selected: { backgroundColor: palette.surface },
   wrap: {
     paddingHorizontal: space.screenMargin,
     paddingTop: 0,
@@ -118,7 +171,9 @@ const styles = StyleSheet.create({
   chip: {
     backgroundColor: 'transparent',
     borderWidth: 0,
-    paddingHorizontal: space.tight,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    minHeight: 48,
   },
   chipText: {
     fontFamily: theme.fonts.regular,
@@ -136,16 +191,16 @@ const styles = StyleSheet.create({
     color: palette.secondaryText,
   },
   accessPill: {
-    paddingHorizontal: space.tight,
+    paddingHorizontal: 8,
     paddingVertical: space.micro,
     borderRadius: radius.full,
-    backgroundColor: palette.surfaceTint,
-    borderWidth: StyleSheet.hairlineWidth,
+    backgroundColor: 'rgba(255,255,255,0.78)',
+    borderWidth: 0,
     borderColor: palette.border,
   },
   accessPillText: {
     fontFamily: theme.fonts.regular,
-    fontSize: typeScale.xs,
+    fontSize: 12,
     fontWeight: '400',
     color: palette.secondaryText,
   },

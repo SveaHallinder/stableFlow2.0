@@ -1,4 +1,4 @@
-import type { UserRole } from '@/context/AppDataContext';
+import type { Horse, StableMembership, UserRole } from '@/context/AppDataContext';
 
 export const roleLabels: Record<UserRole, string> = {
   admin: 'Admin',
@@ -18,3 +18,16 @@ export const accessLabels: Record<string, string> = {
   edit: 'Redigera',
   view: 'Läsa',
 };
+
+export const riderLabels: Record<string, string> = {
+  owner: 'Hästägare',
+  medryttare: 'Medryttare',
+  other: 'Annat',
+};
+
+export function memberHorseNames(horses: Horse[], userId: string, membership: StableMembership) {
+  return horses
+    .filter((horse) => horse.stableId === membership.stableId
+      && (horse.ownerUserId === userId || membership.horseIds?.includes(horse.id)))
+    .map((horse) => horse.name);
+}

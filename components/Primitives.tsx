@@ -1,3 +1,6 @@
+import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
+import { Feather } from '@expo/vector-icons';
+import { MotionButton } from '@/components/Motion';
 import React from 'react';
 import type { PropsWithChildren } from 'react';
 import {
@@ -16,11 +19,45 @@ import {
 import { shadow, color, radius, space, typeScale } from '../design/tokens';
 import { systemFonts, systemPalette, systemTypography } from '../design/system';
 
+/** Keep infrequent actions beside their item without shrinking the touch target. */
+export function ItemActions({ label, children, placement = 'inline' }: PropsWithChildren<{
+  label: string;
+  placement?: 'inline' | 'corner';
+}>) {
+  const desktop = useIsDesktopWeb();
+  const [expanded, setExpanded] = React.useState(false);
+  if (desktop) return <>{children}</>;
+  return (
+    <>
+      <MotionButton accessibilityRole="button" accessibilityLabel={label}
+        accessibilityState={{ expanded }} aria-expanded={expanded} onPress={() => setExpanded(value => !value)}
+        style={[itemStyles.trigger, placement === 'corner' && itemStyles.corner]}>
+        <Feather name={expanded ? 'chevron-up' : 'more-horizontal'} size={19} color={systemPalette.textPrimary} />
+      </MotionButton>
+      {expanded && (placement === 'corner' ? children : <View style={itemStyles.actions}>{children}</View>)}
+    </>
+  );
+}
+
+const itemStyles = StyleSheet.create({
+  corner: { position: 'absolute', top: 10, right: 0 },
+  trigger: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', marginLeft: 'auto' },
+  actions: { flexBasis: '100%', flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
+});
+
+export const mobileUI = StyleSheet.create({
+  primary: { backgroundColor: systemPalette.textPrimary, borderWidth: 0, borderRadius: radius.full, minHeight: 48, paddingVertical: 13, justifyContent: 'center' },
+  primaryLabel: { color: '#FFFFFF', fontFamily: systemFonts.medium, fontSize: 15 },
+  field: { borderWidth: 0, borderRadius: 15, backgroundColor: '#F5F7FA', minHeight: 48, paddingHorizontal: 14, fontSize: 16 },
+  heading: { fontFamily: systemFonts.medium, fontSize: 23, lineHeight: 29, letterSpacing: -0.5 },
+  panel: { padding: 18, borderRadius: 20, gap: 14, borderWidth: 0, backgroundColor: '#F6F8FB' },
+});
+
 type CardProps = PropsWithChildren<
   ViewProps & {
     elevated?: boolean;
     tone?: 'default' | 'muted';
-    /** Override default card padding (defaults to 16). Pass 0 for flush layouts. */
+    /** Pass false to let the caller control padding on each axis. */
     padded?: boolean;
     style?: StyleProp<ViewStyle>;
   }
@@ -40,23 +77,25 @@ export const Card = ({
   tone = 'default',
   padded = true,
   ...props
-}: CardProps) => (
-  <View
-    style={[
-      {
-        backgroundColor: tone === 'muted' ? color.cardGlass : color.card,
-        borderRadius: radius.lg,
-        borderWidth: 0,
-        padding: padded ? space.cardPadding : 0,
-        ...getCardShadow(elevated),
-      },
-      style,
-    ]}
-    {...props}
-  >
-    {children}
-  </View>
-);
+}: CardProps) => {
+  const desktop = useIsDesktopWeb();
+  return (
+    <View
+      style={[
+        {
+          backgroundColor: tone === 'muted' ? (desktop ? color.cardGlass : '#F6F8FB') : color.card,
+          borderRadius: desktop ? radius.md : 18,
+          ...(padded && { padding: space.cardPadding }),
+          ...(desktop ? getCardShadow(elevated || tone === 'default') : shadow.ios.none),
+        },
+        style,
+      ]}
+      {...props}
+    >
+      {children}
+    </View>
+  );
+};
 
 type PillProps = PropsWithChildren<
   ViewProps & {
@@ -73,7 +112,7 @@ export const Pill = ({ active, style, children, ...props }: PillProps) => (
         paddingVertical: space.tight,
         borderRadius: radius.full,
         backgroundColor: active ? color.cardGlass : color.card,
-        borderWidth: 1,
+        borderWidth: active ? 1 : 0,
         borderColor: active ? color.text : color.divider,
       },
       style,
@@ -106,9 +145,10 @@ export const Button = ({
   textStyle,
   ...props
 }: ButtonProps) => {
+  const mobile = !useIsDesktopWeb();
   const isDisabled = disabled || loading;
   return (
-    <TouchableOpacity
+    <MotionButton
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled: isDisabled, busy: loading }}
@@ -119,6 +159,7 @@ export const Button = ({
         variant === 'primary' && buttonStyles.primary,
         variant === 'secondary' && buttonStyles.secondary,
         variant === 'text' && buttonStyles.text,
+        mobile && buttonStyles.mobile,
         isDisabled && buttonStyles.disabled,
         style,
       ]}
@@ -142,13 +183,14 @@ export const Button = ({
           </Text>
         )
       )}
-    </TouchableOpacity>
+    </MotionButton>
   );
 };
 
 const buttonStyles = StyleSheet.create({
+  mobile: { minHeight: 48, borderRadius: radius.full },
   base: {
-    minHeight: space.touchTarget,
+    minHeight: 56,
     paddingHorizontal: space.default,
     borderRadius: radius.sm,
     flexDirection: 'row',
@@ -174,9 +216,9 @@ const buttonStyles = StyleSheet.create({
     opacity: 0.5,
   },
   label: {
-    fontFamily: systemFonts.semibold,
+    fontFamily: systemFonts.medium,
     fontSize: typeScale.sm,
-    fontWeight: '600',
+    fontWeight: '500',
     color: systemPalette.textPrimary,
     textAlign: 'center',
   },
@@ -206,7 +248,7 @@ export const Chip = ({
   textStyle,
   ...props
 }: ChipProps) => (
-  <TouchableOpacity
+  <MotionButton
     accessibilityRole="button"
     accessibilityLabel={label}
     accessibilityState={{ selected: active, disabled: props.disabled }}
@@ -221,7 +263,7 @@ export const Chip = ({
         {label}
       </Text>
     )}
-  </TouchableOpacity>
+  </MotionButton>
 );
 
 const chipStyles = StyleSheet.create({
@@ -302,7 +344,7 @@ export const ListRow = ({
 }: ListRowProps) => {
   if (onPress) {
     return (
-      <TouchableOpacity
+      <MotionButton
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel}
         testID={testID}
@@ -312,7 +354,7 @@ export const ListRow = ({
         style={[listRowStyles.row, style]}
       >
         {children}
-      </TouchableOpacity>
+      </MotionButton>
     );
   }
   return (
@@ -346,7 +388,7 @@ export const SearchBar = ({ style, ...props }: SearchBarProps) => (
         paddingHorizontal: space.default,
         borderWidth: 1,
         borderColor: color.divider,
-        minHeight: space.touchTarget,
+        minHeight: 56,
         justifyContent: 'center',
       },
       style,
@@ -395,13 +437,17 @@ const headerStyles = StyleSheet.create({
     textAlign: 'center',
     lineHeight: 22,
   },
+  // The smaller painted surface keeps the full 44 pt press target.
+  clearButton: { backgroundColor: 'transparent', borderWidth: 0 },
+  iconSurface: { position: 'absolute', width: 36, height: 36, backgroundColor: systemPalette.surface, borderRadius: 18 },
+  actionSurface: { position: 'absolute', top: 4, bottom: 4, left: 0, right: 0, backgroundColor: systemPalette.surface, borderRadius: 20 },
   iconButton: {
-    width: space.touchTarget,
-    height: space.touchTarget,
+    width: 44,
+    height: 44,
     borderRadius: radius.full,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'transparent',
+    backgroundColor: 'rgba(255,255,255,0.82)',
   },
   titleStack: {
     alignItems: 'center',
@@ -415,10 +461,10 @@ const headerStyles = StyleSheet.create({
     letterSpacing: -0.2,
   },
   actionButton: {
-    minWidth: space.touchTarget,
-    minHeight: space.touchTarget,
-    borderRadius: radius.md,
-    paddingHorizontal: space.default,
+    minWidth: 48,
+    minHeight: 44,
+    borderRadius: radius.full,
+    paddingHorizontal: 14,
     paddingVertical: 0,
     alignItems: 'center',
     justifyContent: 'center',
@@ -429,7 +475,7 @@ const headerStyles = StyleSheet.create({
   actionLabel: {
     fontFamily: systemFonts.medium,
     fontSize: typeScale.sm,
-    fontWeight: '600',
+    fontWeight: '500',
     color: systemPalette.textPrimary,
     letterSpacing: -0.2,
     textAlign: 'center',
@@ -460,35 +506,41 @@ export const PageHeader = ({ title, left, right, children, style }: PageHeaderPr
 
 type HeaderIconButtonProps = PropsWithChildren<
   React.ComponentProps<typeof TouchableOpacity> & {
+    compact?: boolean;
     style?: StyleProp<ViewStyle>;
   }
 >;
 
-export const HeaderIconButton = ({ style, ...props }: HeaderIconButtonProps) => (
-  <TouchableOpacity
+export const HeaderIconButton = ({ compact, children, style, ...props }: HeaderIconButtonProps) => (
+  <MotionButton
     accessibilityRole="button"
-    style={[headerStyles.iconButton, style]}
+    style={[headerStyles.iconButton, compact && headerStyles.clearButton, style]}
     activeOpacity={0.85}
     {...props}
-  />
+  >
+    {compact && <View pointerEvents="none" style={headerStyles.iconSurface} />}
+    {children}
+  </MotionButton>
 );
 
 type HeaderActionButtonProps = PropsWithChildren<
   React.ComponentProps<typeof TouchableOpacity> & {
+    compact?: boolean;
     label?: string;
     style?: StyleProp<ViewStyle>;
     textStyle?: StyleProp<TextStyle>;
   }
 >;
 
-export const HeaderActionButton = ({ label, children, style, textStyle, ...props }: HeaderActionButtonProps) => (
-  <TouchableOpacity
+export const HeaderActionButton = ({ label, children, compact, style, textStyle, ...props }: HeaderActionButtonProps) => (
+  <MotionButton
     accessibilityRole="button"
     accessibilityLabel={label}
-    style={[headerStyles.actionButton, style]}
+    style={[headerStyles.actionButton, compact && headerStyles.clearButton, style]}
     activeOpacity={0.85}
     {...props}
   >
+    {compact && <View pointerEvents="none" style={headerStyles.actionSurface} />}
     {children ?? (
       <Text
         numberOfLines={1}
@@ -500,7 +552,7 @@ export const HeaderActionButton = ({ label, children, style, textStyle, ...props
         {label}
       </Text>
     )}
-  </TouchableOpacity>
+  </MotionButton>
 );
 
 export { headerStyles, buttonStyles, chipStyles };

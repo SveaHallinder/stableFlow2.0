@@ -1,3 +1,4 @@
+import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
 import React from 'react';
 import {
   ActivityIndicator,
@@ -10,10 +11,9 @@ import {
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Card } from '@/components/Primitives';
+import { mobileUI, Card } from '@/components/Primitives';
 import { theme } from '@/components/theme';
 import { PRIMARY_SESSION_MUTATION_UNSUPPORTED_MESSAGE, PrimarySessionMutationUnsupportedError, supabase, withPrimarySessionMutation } from '@/lib/supabase';
-import { radius } from '@/design/tokens';
 
 const palette = theme.colors;
 
@@ -36,6 +36,7 @@ function parseParamsFromUrl(url: string) {
 }
 
 export default function ConfirmEmailScreen() {
+  const mobile = !useIsDesktopWeb();
   const router = useRouter();
   const [error, setError] = React.useState<string | null>(null);
   const [verifying, setVerifying] = React.useState(true);
@@ -126,20 +127,20 @@ export default function ConfirmEmailScreen() {
               </View>
             ) : (
               <>
-                <Text style={styles.title}>
+                <Text style={[styles.title, mobile && mobileUI.heading]}>
                   {error ? 'Länken kunde inte verifieras' : 'Din e-post är bekräftad'}
                 </Text>
                 <Text style={styles.subtitle}>
                   {error ?? 'Logga in för att fortsätta.'}
                 </Text>
                 <TouchableOpacity
-                  style={styles.primaryButton}
+                  style={[styles.primaryButton, mobile && mobileUI.primary]}
                   onPress={() => router.replace('/login')}
                   activeOpacity={0.9}
                   accessibilityRole="button"
                   accessibilityLabel="Till inloggning"
                 >
-                  <Text style={styles.primaryButtonText}>Till inloggning</Text>
+                  <Text style={[styles.primaryButtonText, mobile && mobileUI.primaryLabel]}>Till inloggning</Text>
                 </TouchableOpacity>
               </>
             )}
@@ -158,16 +159,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 24,
   },
-  card: { padding: 20, gap: 16 },
-  title: { fontSize: 20, fontWeight: '700', color: palette.primaryText },
+  card: { padding: 24, gap: 16 },
+  title: { fontSize: 20, fontWeight: '500', color: palette.primaryText },
   subtitle: { fontSize: 13, color: palette.secondaryText, lineHeight: 18 },
   helperText: { fontSize: 13, color: palette.secondaryText },
-  inlineRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  primaryButton: {
-    borderRadius: radius.full,
+  inlineRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  primaryButton: { justifyContent: 'center', minHeight: 56,
+    borderRadius: 8,
     backgroundColor: palette.primary,
-    paddingVertical: 12,
+    paddingVertical: 16,
     alignItems: 'center',
   },
-  primaryButtonText: { fontSize: 14, fontWeight: '700', color: palette.inverseText },
+  primaryButtonText: { fontSize: 14, fontWeight: '500', color: palette.inverseText },
 });

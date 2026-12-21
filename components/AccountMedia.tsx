@@ -142,14 +142,14 @@ export function AccountMedia(props: AccountMediaProps) {
 }
 const styles = StyleSheet.create({
   panel: { gap: 12, paddingVertical: 16, borderTopWidth: 1, borderColor: palette.border },
-  title: { fontSize: 16, fontWeight: '600', color: palette.primaryText },
+  title: { fontSize: 16, fontWeight: '500', color: palette.primaryText },
   body: { fontSize: 13, lineHeight: 20, color: palette.secondaryText },
   preview: { padding: 14, gap: 7, backgroundColor: palette.surfaceTint, borderWidth: 1, borderColor: palette.border, borderRadius: radius.sm },
   incoming: { gap: 12, marginTop: 10 },
   error: { fontSize: 13, lineHeight: 20, color: palette.error },
   success: { fontSize: 13, lineHeight: 20, color: palette.success },
-  link: { fontSize: 13, fontWeight: '600', color: palette.primary },
+  link: { fontSize: 13, fontWeight: '500', color: palette.primary },
   button: { alignItems: 'center', padding: 14, borderRadius: radius.full, backgroundColor: palette.primary },
   disabled: { opacity: 0.45 },
-  buttonText: { fontSize: 13, fontWeight: '600', color: palette.inverseText },
+  buttonText: { fontSize: 13, fontWeight: '500', color: palette.inverseText },
 });

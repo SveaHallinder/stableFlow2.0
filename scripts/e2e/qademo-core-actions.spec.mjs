@@ -44,6 +44,7 @@ test.describe('qaDemo — core write actions stay silent (no persist-error toast
     await page.goto(`${BASE_URL}/members/${QA_MEMBER_ID}?qaDemo=1`, {
       waitUntil: 'domcontentloaded',
     });
+    if (page.viewportSize().width < 1024) await page.getByRole('button', { name: 'Fler medlemsval', exact: true }).click();
     const blockBtn = page.getByRole('button', { name: 'Blockera användare' });
     await expect(blockBtn).toBeVisible({ timeout: 30000 });
     await blockBtn.click();

@@ -25,7 +25,7 @@ async function renderGate(segments, options = {}) {
       derived: { canManageOnboardingAny: true, onboardingComplete: false }, state, actions: {}, ...options }),
     useSegments: () => segments, useGlobalSearchParams: () => options.searchParams ?? {},
     useRouter: () => ({ replace: route => redirects.push(route) }),
-    View: 'View', Text: 'Text', ActivityIndicator: 'ActivityIndicator', TouchableOpacity: 'TouchableOpacity',
+    LoadingOverlay: 'LoadingOverlay', View: 'View', Text: 'Text', ActivityIndicator: 'ActivityIndicator', TouchableOpacity: 'TouchableOpacity',
     StyleSheet: { absoluteFill: {} }, loadingStyles: {}, errorStyles: {},
   };
   const component = await compile(`return (${gate.getText(ast)});`, dependencies);

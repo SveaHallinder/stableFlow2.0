@@ -8,7 +8,9 @@ function renderNavigation({ session = {}, params = {}, desktop = false } = {}) {
   const Tabs = Object.assign(() => null, { Screen: 'TabScreen' });
   const modules = {
     react: { __esModule: true, default: React },
-    'expo-router': { Tabs, useGlobalSearchParams: () => params },
+    'expo-router': { Tabs, useGlobalSearchParams: () => params, usePathname: () => '/' },
+    '@/context/AppDataContext': { useAppData: () => ({ state: {} }) },
+    '@/lib/chatReadReceipts': { unreadChatBadge: () => undefined },
     'react-native': { View: 'View', Text: 'Text', ActivityIndicator: 'ActivityIndicator', StyleSheet: { create: value => value, hairlineWidth: 1 } },
     'react-native-safe-area-context': { useSafeAreaInsets: () => ({ bottom: 34 }) },
     '@/context/AuthContext': { useAuth: () => ({ session, loading: false }) },
@@ -16,7 +18,9 @@ function renderNavigation({ session = {}, params = {}, desktop = false } = {}) {
     '@/hooks/useBottomInset': { useBottomInset: () => 120, TAB_BAR_HEIGHT: 64 },
     '@/design/tokens': { space: { tight: 8, screenMargin: 16, section: 24, default: 16, micro: 4 }, typeScale: { xs: 12 }, layout: { tabBarHeight: 64 } },
     '@/lib/todayNavigation': { registerTodayHomeReset: () => {} },
-    '@/components/theme': { theme: { colors: {}, fonts: {}, radii: {} } },
+    '@/components/Motion': { useReducedMotion: () => true },
+    '@/components/Loading': { BrandSplash: 'BrandSplash' },
+    '@/components/theme': { theme: { colors: {}, shadows: {}, fonts: {}, radii: {} } },
     '@/components/AppIcon': { AppIcon: 'AppIcon' },
     '@/components/DesktopNav': { DesktopNav: 'DesktopNav' },
     'expo-blur': { BlurView: 'BlurView' },
@@ -42,7 +46,7 @@ test('five main tabs keep the account route available outside the tab bar', () =
 
 test('onboarding hides the tab bar and unauthenticated sessions render no navigation', () => {
   const tree = renderNavigation({ params: { fromOnboarding: '1' } });
-  const tabs = find(tree, tree.type)[0];
+  const tabs = tree.children.find(child => child?.props?.screenOptions);
   assert.equal(tabs.props.screenOptions.tabBarStyle.display, 'none');
   assert.equal(find(renderNavigation({ session: null }), 'TabScreen').length, 0);
 });

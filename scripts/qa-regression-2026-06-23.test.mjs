@@ -38,7 +38,7 @@ test('ISSUE-001: WeatherPanel ends loading on error and shows only confirmed wea
       React: { createElement: (type, props, ...children) => ({ type, props, children }) },
       useWeather: (location) => { assert.equal(location, 'Stallet'); return { data, status, error }; },
       theme: { gradients: { weather: [] } }, styles: {}, palette: { primaryText: '#111111' },
-      LinearGradient: 'LinearGradient', View: 'View', Text: 'Text', ActivityIndicator: 'ActivityIndicator', CloudSun: 'CloudSun',
+      LinearGradient: 'LinearGradient', View: 'View', Text: 'Text', ActivityIndicator: 'ActivityIndicator', Pasture: 'Pasture', SkyIcon: 'SkyIcon',
       TouchableOpacity: 'TouchableOpacity', Feather: 'Feather',
       Linking: { openURL: url => { opened.push(url); return Promise.resolve(); } },
     };

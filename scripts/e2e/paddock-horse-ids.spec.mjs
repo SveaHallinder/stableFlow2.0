@@ -151,7 +151,7 @@ test('renaming a Horse retains every paddock link in list, profile, Today, searc
   await expect(todayLink).toBeVisible();
   expect(await todayLink.evaluate(element => element.getBoundingClientRect().right <= globalThis.innerWidth)).toBe(true);
   await page.getByLabel('Sök', { exact: true }).click();
-  await page.getByPlaceholder('Sök personer, hästar, pass, loggar...').fill('Nova');
+  await page.getByRole('textbox', { name: 'Sök i stallet', exact: true }).fill('Nova');
   await expect(page.getByText('Östra hagen', { exact: true }).last()).toBeVisible();
   await expect(page.getByText('Västra hagen', { exact: true }).last()).toBeVisible();
   await expect(page.getByText('Främmande hagen', { exact: true })).toHaveCount(0);

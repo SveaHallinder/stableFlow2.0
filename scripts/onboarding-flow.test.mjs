@@ -91,7 +91,7 @@ test('actual owner workspace renders its management UI on native and keeps the r
       React: { createElement: (type, props, ...children) => ({ type: typeof type === 'function' ? type.name : type, props, children }), useMemo: fn => fn(), useState: initial => [stateIndex++ === 0 ? selectedAction : typeof initial === 'function' ? initial() : initial, () => {}], useRef: value => ({ current: value }), useCallback: fn => fn, useEffect() {} },
       Platform: { OS: 'ios' }, StyleSheet: { create: value => value, hairlineWidth: 1 },
       theme: { colors: {}, gradients: { background: ['#fff', '#fff'] } }, radius: {},
-      useRouter: () => ({ replace() {}, push() {} }), useToast: () => ({ showToast() {} }), useIsDesktopWeb: () => false,
+      useRouter: () => ({ replace() {}, push() {} }), useToast: () => ({ showToast() {} }), mobileUI: {}, useIsDesktopWeb: () => false,
       useAppData: () => ({ state: { currentUserId: 'owner', currentStableId: 's', stables: [{ id: 's', name: 'Stallet' }], farms: [], horses: [], users: { owner: { name: 'Ägare', membership: [{ stableId: 's', role: owner ? 'admin' : 'rider', access: owner ? 'owner' : 'view' }] } }, paddockLinksReady: true }, actions: {}, derived: { canManageOnboardingAny: owner } }),
       canOpenOwnerWorkspace: flow.canOpenOwnerWorkspace,
     };
@@ -134,7 +134,8 @@ test('actual onboarding footer exposes next, back, skip and later as named butto
   const context = {
     exports: {}, React: { createElement: (type, props, ...children) => ({ type, props, children }), useCallback: fn => fn },
     StyleSheet: { create: value => value, hairlineWidth: 1 }, theme: { colors: {} }, radius: {},
-    useRouter: () => ({}), useAppData: () => ({ actions: {} }),
+    mobileUI: {}, useIsDesktopWeb: () => false, useRouter: () => ({}), useAppData: () => ({ actions: {} }),
+    MotionButton: 'TouchableOpacity',
     ONBOARDING_FINISH_ROUTE: flow.ONBOARDING_FINISH_ROUTE, OWNER_ONBOARDING_STEPS: ['Upplägg', 'Ditt stall', 'Hästar', 'Första passet'],
   };
   for (const name of ['View', 'Text', 'TouchableOpacity', 'ScrollView', 'SafeAreaView', 'Feather', 'ScreenHeader', 'HeaderIconButton']) context[name] = name;
