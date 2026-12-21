@@ -36,6 +36,7 @@ function screenHarness() {
     };
     if (name === '@/context/AppDataContext') return { useAppData: () => ({ state, derived: { permissions: {} }, actions: {} }) };
     if (name === '@/context/AuthContext') return { useAuth: () => ({ user: { id: 'owner' } }) };
+    if (name === '@/design/softUI') return { useSoftScreen: styles => ({ styles, soft: {}, palette: {} }) };
     if (name === '@/components/theme') return { theme: { colors, gradients: { background: [] }, fonts: {} } };
     if (name === '@/design/tokens') return { color: {}, radius: {} };
     if (name === '@/hooks/useIsDesktopWeb') return { useIsDesktopWeb: () => false };

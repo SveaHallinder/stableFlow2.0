@@ -77,7 +77,8 @@ test('calendar passes no action handlers to guests without parent callbacks', as
       ? type({ ...props, children }) : { type, props, children },
   };
   const scope = {
-    React, styles: {}, palette: {}, View: 'View', Text: 'Text', TouchableOpacity: 'TouchableOpacity',
+    baseStyles: {}, useSoftScreen: styles => ({ styles, soft: {}, palette: {} }),
+    React, View: 'View', Text: 'Text', TouchableOpacity: 'TouchableOpacity',
     ActivityIndicator: 'ActivityIndicator', Card: 'Card', Feather: () => null, Ionicons: () => null,
     CalendarSun: 'CalendarSun', CalendarClock: 'CalendarClock', CalendarMoon: 'CalendarMoon',
   };

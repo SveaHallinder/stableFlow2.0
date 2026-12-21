@@ -16,6 +16,7 @@ import {
   type ViewStyle,
   type ViewProps,
 } from 'react-native';
+import { useSoftUI } from '@/design/softUI';
 import { shadow, color, radius, space, typeScale } from '../design/tokens';
 import { systemFonts, systemPalette, systemTypography } from '../design/system';
 
@@ -25,6 +26,7 @@ export function ItemActions({ label, children, placement = 'inline' }: PropsWith
   placement?: 'inline' | 'corner';
 }>) {
   const desktop = useIsDesktopWeb();
+  const soft = useSoftUI();
   const [expanded, setExpanded] = React.useState(false);
   if (desktop) return <>{children}</>;
   return (
@@ -32,7 +34,7 @@ export function ItemActions({ label, children, placement = 'inline' }: PropsWith
       <MotionButton accessibilityRole="button" accessibilityLabel={label}
         accessibilityState={{ expanded }} aria-expanded={expanded} onPress={() => setExpanded(value => !value)}
         style={[itemStyles.trigger, placement === 'corner' && itemStyles.corner]}>
-        <Feather name={expanded ? 'chevron-up' : 'more-horizontal'} size={19} color={systemPalette.textPrimary} />
+        <Feather name={expanded ? 'chevron-up' : 'more-horizontal'} size={19} color={soft.text} />
       </MotionButton>
       {expanded && (placement === 'corner' ? children : <View style={itemStyles.actions}>{children}</View>)}
     </>
@@ -511,17 +513,20 @@ type HeaderIconButtonProps = PropsWithChildren<
   }
 >;
 
-export const HeaderIconButton = ({ compact, children, style, ...props }: HeaderIconButtonProps) => (
-  <MotionButton
-    accessibilityRole="button"
-    style={[headerStyles.iconButton, compact && headerStyles.clearButton, style]}
-    activeOpacity={0.85}
-    {...props}
-  >
-    {compact && <View pointerEvents="none" style={headerStyles.iconSurface} />}
-    {children}
-  </MotionButton>
-);
+export const HeaderIconButton = ({ compact, children, style, ...props }: HeaderIconButtonProps) => {
+  const soft = useSoftUI();
+  return (
+    <MotionButton
+      accessibilityRole="button"
+      style={[headerStyles.iconButton, compact && headerStyles.clearButton, style]}
+      activeOpacity={0.85}
+      {...props}
+    >
+      {compact && <View pointerEvents="none" style={[headerStyles.iconSurface, soft.pill]} />}
+      {children}
+    </MotionButton>
+  );
+};
 
 type HeaderActionButtonProps = PropsWithChildren<
   React.ComponentProps<typeof TouchableOpacity> & {
@@ -532,27 +537,30 @@ type HeaderActionButtonProps = PropsWithChildren<
   }
 >;
 
-export const HeaderActionButton = ({ label, children, compact, style, textStyle, ...props }: HeaderActionButtonProps) => (
-  <MotionButton
-    accessibilityRole="button"
-    accessibilityLabel={label}
-    style={[headerStyles.actionButton, compact && headerStyles.clearButton, style]}
-    activeOpacity={0.85}
-    {...props}
-  >
-    {compact && <View pointerEvents="none" style={headerStyles.actionSurface} />}
-    {children ?? (
-      <Text
-        numberOfLines={1}
-        ellipsizeMode="tail"
-        adjustsFontSizeToFit
-        minimumFontScale={0.8}
-        style={[headerStyles.actionLabel, textStyle]}
-      >
-        {label}
-      </Text>
-    )}
-  </MotionButton>
-);
+export const HeaderActionButton = ({ label, children, compact, style, textStyle, ...props }: HeaderActionButtonProps) => {
+  const soft = useSoftUI();
+  return (
+    <MotionButton
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={[headerStyles.actionButton, compact && headerStyles.clearButton, style]}
+      activeOpacity={0.85}
+      {...props}
+    >
+      {compact && <View pointerEvents="none" style={[headerStyles.actionSurface, soft.pill]} />}
+      {children ?? (
+        <Text
+          numberOfLines={1}
+          ellipsizeMode="tail"
+          adjustsFontSizeToFit
+          minimumFontScale={0.8}
+          style={[headerStyles.actionLabel, compact && { color: soft.link }, textStyle]}
+        >
+          {label}
+        </Text>
+      )}
+    </MotionButton>
+  );
+};
 
 export { headerStyles, buttonStyles, chipStyles };

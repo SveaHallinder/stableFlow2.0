@@ -1,3 +1,4 @@
+import { useSoftScreen } from '@/design/softUI';
 import React from 'react';
 import {
   Image,
@@ -61,6 +62,7 @@ export const PostCard = React.memo(function PostCard({
   onReport,
   onReportComment,
 }: PostCardProps) {
+  const { styles, soft, palette } = useSoftScreen(baseStyles);
   const [showComposer, setShowComposer] = React.useState(false);
   const [commentText, setCommentText] = React.useState('');
   const commentPendingRef = React.useRef(false);
@@ -117,7 +119,7 @@ export const PostCard = React.memo(function PostCard({
   };
 
   return (
-    <Card style={[styles.card, flat && styles.flat]}>
+    <Card style={[styles.card, flat && [styles.flat, soft.card, { borderTopWidth: 0, paddingHorizontal: 16 }]]}>
       <View style={styles.header}>
         <View style={[styles.avatarWrapper, flat && styles.flatAvatar]}>
           <Avatar source={data.avatar} style={styles.avatar} />
@@ -256,7 +258,7 @@ export const PostCard = React.memo(function PostCard({
   );
 });
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   flatAvatar: { width: 36, height: 36 },
   flat: { paddingHorizontal: 0, paddingVertical: 20, borderRadius: 0, borderTopWidth: 1, borderTopColor: palette.border, backgroundColor: 'transparent', shadowOpacity: 0, elevation: 0, gap: 10 },
   card: {

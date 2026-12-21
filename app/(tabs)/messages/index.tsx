@@ -1,3 +1,4 @@
+import { useSoftScreen } from '@/design/softUI';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Reveal } from '@/components/Motion';
 import { LoadingRows } from '@/components/Loading';
@@ -40,9 +41,10 @@ const MessageItem = React.memo(function MessageItem({
   onPress: () => void;
   desktop?: boolean;
 }) {
+  const { styles, soft, palette } = useSoftScreen(baseStyles);
   return (
     <TouchableOpacity
-      style={[styles.item, desktop ? styles.itemDesktop : styles.mobileItem]}
+      style={[styles.item, desktop ? styles.itemDesktop : [styles.mobileItem, soft.card]]}
       onPress={onPress}
       activeOpacity={0.9}
       accessibilityRole="button"
@@ -96,6 +98,7 @@ const FILTER_OPTIONS: { label: string; value: MessageFilter }[] = [
 ];
 
 export default function MessagesScreen() {
+  const { styles, soft, palette } = useSoftScreen(baseStyles);
   const router = useRouter();
   const { state, actions, derived, hydrating, refreshing, refreshError } = useAppData();
   const { messages, currentStableId, conversations, currentUserId, blockedUserIds } = state;
@@ -215,7 +218,7 @@ export default function MessagesScreen() {
   ];
 
   const emptyState = (
-    <Card tone="muted" style={styles.emptyCard}>
+    <Card tone="muted" style={[styles.emptyCard, soft.dark && soft.card]}>
       <Text style={styles.emptyTitle}>{filter === 'all' ? 'Inga meddelanden ännu' : filter === 'stable' ? 'Stallchatten kunde inte laddas' : filter === 'custom' ? 'Inga egna grupper ännu' : 'Inga privata chattar ännu'}</Text>
       <Text style={styles.emptyText}>
         {canManageOnboarding
@@ -262,7 +265,7 @@ export default function MessagesScreen() {
 
   if (hydrating) {
     return (
-      <LinearGradient colors={isDesktopWeb ? theme.gradients.dashboard : theme.gradients.mobileDashboard} locations={isDesktopWeb ? [0, 0.18, 1] : [0, 0.1, 0.24, 1]} style={styles.background}>
+      <LinearGradient colors={isDesktopWeb ? theme.gradients.dashboard : soft.background} locations={isDesktopWeb ? [0, 0.18, 1] : [0, 0.1, 0.24, 1]} style={styles.background}>
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.safeArea}>
         <ScreenHeader
           compact={!isDesktopWeb}
@@ -280,7 +283,7 @@ export default function MessagesScreen() {
   }
 
   return (
-    <LinearGradient colors={isDesktopWeb ? theme.gradients.dashboard : theme.gradients.mobileDashboard} locations={isDesktopWeb ? [0, 0.18, 1] : [0, 0.1, 0.24, 1]} style={styles.background}>
+    <LinearGradient colors={isDesktopWeb ? theme.gradients.dashboard : soft.background} locations={isDesktopWeb ? [0, 0.18, 1] : [0, 0.1, 0.24, 1]} style={styles.background}>
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.safeArea}>
       <ScreenHeader
         compact={!isDesktopWeb}
@@ -313,7 +316,7 @@ export default function MessagesScreen() {
           </View>
         ) : null}
         {newChatOpen ? (
-          <Card style={styles.newChatCard}>
+          <Card style={[styles.newChatCard, soft.dark && soft.card]}>
             <View style={styles.chooserHeader}>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text accessibilityRole="header" style={styles.emptyTitle}>Ny chatt</Text>
@@ -362,7 +365,7 @@ export default function MessagesScreen() {
           </Card>
         ) : null}
         {!stableChat && currentStableId ? (
-          <Card style={styles.newChatCard}>
+          <Card style={[styles.newChatCard, soft.dark && soft.card]}>
             <Text style={styles.emptyTitle}>Stallchatten kunde inte laddas</Text>
             <Text style={styles.emptyText}>Stallchatten samlar alla medlemmar i det här stallet. Uppdatera chattlistan för att hämta den.</Text>
             <Button
@@ -395,10 +398,10 @@ export default function MessagesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  mobileList: { borderRadius: 0, backgroundColor: 'transparent' },
+const baseStyles = StyleSheet.create({
+  mobileList: { borderRadius: 0, gap: 16, overflow: 'visible', backgroundColor: 'transparent' },
   mobileContent: { paddingHorizontal: '5%', paddingTop: 12, gap: 16 },
-  mobileItem: { backgroundColor: 'transparent', paddingHorizontal: 0, paddingVertical: 16, gap: 4 },
+  mobileItem: { paddingHorizontal: 14, paddingVertical: 16, gap: 4 },
   mobileName: { fontSize: 16, fontFamily: theme.fonts.medium, fontWeight: '500' },
   mobileAvatar: { width: 44, height: 44 },
   mobileBody: { gap: 4, justifyContent: 'center' },

@@ -1,3 +1,4 @@
+import { useSoftScreen } from '@/design/softUI';
 import { Reveal, SegmentTrack } from '@/components/Motion';
 import React from 'react';
 import { Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
@@ -54,6 +55,7 @@ const filterOptions: { id: HorseListFilter; label: string }[] = [
 ];
 
 export default function HorsesScreen() {
+  const { styles, soft, palette } = useSoftScreen(baseStyles);
   const router = useRouter();
   const { state, derived } = useAppData();
   const isDesktopWeb = useIsDesktopWeb();
@@ -103,7 +105,7 @@ export default function HorsesScreen() {
   const compactList = !isDesktopWeb && stableHorses.length > 0 && canEditHorses;
 
   return (
-    <LinearGradient colors={isDesktopWeb ? theme.gradients.dashboard : theme.gradients.mobileDashboard} locations={isDesktopWeb ? [0, 0.18, 1] : [0, 0.1, 0.24, 1]} style={styles.background}>
+    <LinearGradient colors={isDesktopWeb ? theme.gradients.dashboard : soft.background} locations={isDesktopWeb ? [0, 0.18, 1] : [0, 0.1, 0.24, 1]} style={styles.background}>
       <SafeAreaView edges={['top', 'left', 'right']} style={styles.safeArea}>
         <ScreenHeader
           compact={!isDesktopWeb}
@@ -179,7 +181,7 @@ export default function HorsesScreen() {
 
           {stableHorses.length ? (
             <View style={[styles.searchRow, !isDesktopWeb && styles.mobileSearch]}>
-              {!isDesktopWeb && <View pointerEvents="none" style={styles.searchSurface} />}
+              {!isDesktopWeb && <View pointerEvents="none" style={[styles.searchSurface, soft.sunken]} />}
               <Ionicons name="search-outline" size={18} color={palette.secondaryText} />
               <TextInput
                 accessibilityLabel="Sök häst efter namn"
@@ -224,7 +226,7 @@ export default function HorsesScreen() {
           ) : null}
 
           {visibleHorses.length ? (
-            <View style={[styles.horseList, !isDesktopWeb && styles.mobileList]}>
+            <View style={[styles.horseList, !isDesktopWeb && [styles.mobileList, soft.card, { paddingHorizontal: 14 }]]}>
               {visibleHorses.map((horse, index) => {
                 const status = todayStatuses.find((entry) => entry.horseId === horse.id);
                 const horsePaddocks = getHorsePaddocks(horse, stablePaddocks);
@@ -256,7 +258,7 @@ export default function HorsesScreen() {
                 );
                 return (
                   <Reveal key={horse.id} index={index}>
-                    <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Öppna ${horse.name}`} accessibilityHint={!isDesktopWeb ? formatStatus(status) : undefined} onPress={() => router.push({ pathname: '/horses/[id]', params: { id: horse.id, from: 'stable-horses' } })} activeOpacity={0.85} style={[styles.horseCard, !isDesktopWeb && styles.horseRow]}>
+                    <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Öppna ${horse.name}`} accessibilityHint={!isDesktopWeb ? formatStatus(status) : undefined} onPress={() => router.push({ pathname: '/horses/[id]', params: { id: horse.id, from: 'stable-horses' } })} activeOpacity={0.85} style={[styles.horseCard, !isDesktopWeb && [styles.horseRow, { borderBottomColor: soft.line, borderBottomWidth: index === visibleHorses.length - 1 ? 0 : 1 }]]}>
                       <View style={[styles.horseTopRow, !isDesktopWeb && styles.mobileTop]}>
                         <View style={[styles.horseAvatar, !isDesktopWeb && styles.mobileAvatar]}>
                           {horse.image ? (
@@ -295,7 +297,7 @@ export default function HorsesScreen() {
               })}
             </View>
           ) : (
-            <Card tone="default" style={styles.emptyCard}>
+            <Card tone="default" style={[styles.emptyCard, soft.dark && soft.card]}>
               <HorseIcon />
               <Text style={styles.emptyTitle}>
                 {stableHorses.length
@@ -341,7 +343,7 @@ export default function HorsesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   mobileDeviation: { color: '#824507', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 12, overflow: 'hidden', backgroundColor: '#FFF1D8' },
   mobileContent: { paddingHorizontal: '5%', paddingTop: 16 },
   mobileSearch: { borderWidth: 0, backgroundColor: 'transparent' },

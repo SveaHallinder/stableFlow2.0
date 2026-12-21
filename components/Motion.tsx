@@ -1,3 +1,5 @@
+import { useSoftUI } from '@/design/softUI';
+import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
 import React from 'react';
 import {
   AccessibilityInfo, Animated, Easing, Modal as NativeModal, Platform,
@@ -114,6 +116,8 @@ export function SegmentTrack({ index, count, children, style, accessibilityRole,
   index: number; count: number; style: StyleProp<ViewStyle>; accessibilityRole?: 'tablist'; underline?: boolean;
 }>) {
   const reduced = useReducedMotion();
+  const soft = useSoftUI();
+  const mobile = !useIsDesktopWeb();
   const [width, setWidth] = React.useState(0);
   const [position] = React.useState(() => new Animated.Value(index));
   const [stretch] = React.useState(() => new Animated.Value(1));
@@ -130,8 +134,8 @@ export function SegmentTrack({ index, count, children, style, accessibilityRole,
     return () => animation.stop();
   }, [position, stretch, reduced, index]);
   return (
-    <View accessibilityRole={accessibilityRole} style={[styles.track, style]} onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}>
-      <Animated.View pointerEvents="none" style={[styles.thumb, underline && styles.underline, {
+    <View accessibilityRole={accessibilityRole} style={[styles.track, style, mobile && !underline && soft.sunken]} onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}>
+      <Animated.View pointerEvents="none" style={[styles.thumb, underline && styles.underline, mobile && !underline && soft.pill, {
         width: Math.max(0, width / count - 8),
         transform: [{ translateX: Animated.multiply(position, width / count) }, { scaleX: stretch }],
       }]} />

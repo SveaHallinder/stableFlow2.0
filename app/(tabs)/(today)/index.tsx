@@ -1,3 +1,5 @@
+import { useSoftScreen } from '@/design/softUI';
+import { BlueFill } from '@/components/SoftControls';
 import { MotionButton } from '@/components/Motion';
 import { MotionModal as Modal } from '@/components/Motion';
 import { confirmAction } from '@/lib/confirm';
@@ -83,6 +85,7 @@ const tourSteps = [
 ];
 
 export default function OverviewScreen() {
+  const { styles, soft, palette } = useSoftScreen(baseStyles);
   const router = useRouter();
   const { state, derived, actions } = useAppData();
   const {
@@ -736,7 +739,7 @@ export default function OverviewScreen() {
     <Card
       tone={isDesktopWeb ? 'default' : 'muted'}
       padded={isDesktopWeb}
-      style={[styles.priorityCard, styles.feedingCard, isDesktopWeb ? styles.desktopCardVisible : styles.mobileFeed, compact && styles.compactFeed]}
+      style={[styles.priorityCard, styles.feedingCard, isDesktopWeb ? styles.desktopCardVisible : [soft.card, styles.mobileFeed]]}
     >
       <View style={styles.mealHeader}>
         <Text accessibilityRole="header" accessibilityLabel={`Foder nu · ${feedFocus.label}`} style={[styles.mealTitle, !isDesktopWeb && styles.mobileHeading]}>
@@ -749,6 +752,15 @@ export default function OverviewScreen() {
           {feedFocus.deviationCount ? ` · ${feedFocus.deviationCount} ${feedFocus.deviationCount === 1 ? 'avvikelse' : 'avvikelser'}` : ''}
         </Text>
       </View>
+      {!isDesktopWeb && feedFocus.plannedCount > 0 && (
+        <View accessibilityRole="progressbar" accessibilityLabel="Fodring"
+          accessibilityValue={{ min: 0, max: feedFocus.plannedCount, now: feedFocus.checkedCount }}
+          style={[soft.sunken, { height: 11, padding: 2 }]}>
+          <View style={{ width: `${Math.min(100, 100 * feedFocus.checkedCount / feedFocus.plannedCount)}%`, height: 7 }}>
+            <BlueFill />
+          </View>
+        </View>
+      )}
       {!isDesktopWeb && feedFocus.items.length > 1 && !feedExpanded && (
         <View style={styles.mealHorses} accessibilityLabel={`${feedFocus.items.length} hästar`}>
           {feedFocus.items.slice(0, 4).map(({ horse }) => (
@@ -827,8 +839,8 @@ export default function OverviewScreen() {
                         activeOpacity={0.85}
                         style={[styles.workspaceButton, styles.feedAction, isDesktopWeb && (isChecked ? styles.feedChecked : styles.feedReady)]}
                       >
-                        {!isDesktopWeb && <View testID="action-surface" pointerEvents="none" style={[styles.mobileSurface, isChecked ? styles.feedChecked : styles.feedReady]} />}
-                        <Feather name="check" size={16} color={isChecked ? palette.success : '#08599B'} />
+                        {!isDesktopWeb && <View testID="action-surface" pointerEvents="none" style={[styles.mobileSurface, isChecked ? soft.sunken : soft.pill]} />}
+                        <Feather name="check" size={16} color={isChecked ? palette.success : isDesktopWeb ? '#08599B' : soft.link} />
                         <Text style={[styles.workspaceButtonText, isChecked ? styles.feedCheckedText : styles.feedReadyText]}>
                           {feedSavingHorseId === item.horse.id ? 'Sparar…' : isChecked ? 'Klart' : 'Fodrat'}
                         </Text>
@@ -903,7 +915,7 @@ export default function OverviewScreen() {
   const stableAlertsSection = activeStableAlerts.length ? (
     <Card
       padded={false}
-      style={[styles.eventsCard, styles.stableAlertStrip, !isDesktopWeb && styles.mobileAlert, urgentAlert && styles.urgentStrip, isDesktopWeb && styles.desktopAlertStrip]}
+      style={[styles.eventsCard, styles.stableAlertStrip, !isDesktopWeb && styles.mobileAlert, urgentAlert && styles.urgentStrip, isDesktopWeb ? styles.desktopAlertStrip : soft.card]}
     >
       {isDesktopWeb ? <View style={styles.eventsHeader}>
         <Text style={[styles.eventsTitle, !isDesktopWeb && styles.eventsTitleMobile]}>
@@ -916,6 +928,7 @@ export default function OverviewScreen() {
       <View style={styles.eventsList}>
         {activeStableAlerts.map((alert) => (
           <View key={alert.id} style={isDesktopWeb ? styles.eventRow : styles.mobileAlertRow}>
+            {!isDesktopWeb && <View style={[styles.alertStripe, { backgroundColor: alert.severity === 'urgent' ? soft.red : '#F7A51F' }]} />}
             {isDesktopWeb ? <View
               style={[
                 styles.eventDot,
@@ -925,30 +938,35 @@ export default function OverviewScreen() {
             <View style={isDesktopWeb ? styles.eventBody : styles.mobileAlertBody}>
               {isDesktopWeb ? <Text style={styles.eventMessage}>{alert.title}</Text> : (
                 <View style={styles.mobileAlertTitle}>
-                  <Text style={[styles.mobileAlertLabel, alert.severity === 'urgent' && { color: '#A71730' }]}>{alert.severity === 'urgent' ? 'AKUT!' : 'OBS!'}</Text>
+                  <Text style={[styles.mobileAlertLabel, { color: alert.severity === 'urgent' ? soft.red : soft.amber }]}>{alert.severity === 'urgent' ? 'AKUT!' : 'OBS!'}</Text>
                   <Text style={[styles.eventMessage, styles.eventMessageMobile]}>{alert.title}</Text>
                 </View>
               )}
               {alert.body ? (
-                <Text style={styles.eventTime}>
+                <Text style={[styles.eventTime, !isDesktopWeb && { color: soft.text, lineHeight: 19 }]}>
                   {alert.body}
                 </Text>
               ) : (
-                <Text style={styles.eventTime}>{formatEventTime(alert.createdAt)}</Text>
+                isDesktopWeb && <Text style={styles.eventTime}>{formatEventTime(alert.createdAt)}</Text>
               )}
             </View>
-            {canResolveStableAlerts ? (
-              <TouchableOpacity
-                accessibilityRole="button"
-                accessibilityLabel={`Markera ${alert.title} som löst`}
-                disabled={Boolean(resolvingAlertId)}
-                style={[styles.alertResolveButton, !isDesktopWeb && styles.mobileResolve]}
-                onPress={() => handleResolveStableAlert(alert.id, alert.title)}
-                activeOpacity={0.85}
-              >
-                <Text style={styles.alertResolveText}>{resolvingAlertId === alert.id ? 'Sparar…' : isDesktopWeb ? 'Löst' : 'Markera som löst'}</Text>
-              </TouchableOpacity>
-            ) : null}
+            <View style={!isDesktopWeb && styles.alertFooter}>
+              {!isDesktopWeb && <Text style={[styles.dayMeta, { flex: 1 }]}>
+                {[formatEventTime(alert.createdAt), state.users[alert.createdByUserId]?.name].filter(Boolean).join(' · ')}
+              </Text>}
+              {canResolveStableAlerts ? (
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel={`Markera ${alert.title} som löst`}
+                  disabled={Boolean(resolvingAlertId)}
+                  style={[styles.alertResolveButton, !isDesktopWeb && [soft.pill, styles.mobileResolve]]}
+                  onPress={() => handleResolveStableAlert(alert.id, alert.title)}
+                  activeOpacity={0.85}
+                >
+                  <Text style={[styles.alertResolveText, !isDesktopWeb && { color: soft.text }]}>{resolvingAlertId === alert.id ? 'Sparar…' : 'Löst'}</Text>
+                </TouchableOpacity>
+              ) : null}
+            </View>
           </View>
         ))}
       </View>
@@ -1256,10 +1274,11 @@ export default function OverviewScreen() {
       <Feather name="arrow-up-right" size={16} color={palette.primary} />
     </TouchableOpacity>
   );
+  const weatherPanel = <WeatherPanel mobile={!isDesktopWeb} compact={width < 380} stableLocation={stableLocation} onEditLocation={isOwner ? () => router.push('/(onboarding)/stable-details') : undefined} />;
   const nextPassSection = (
     <View style={isDesktopWeb ? styles.workspaceSection : styles.mobileStack}>
-      <WeatherPanel mobile={!isDesktopWeb} compact={width < 380} stableLocation={stableLocation} onEditLocation={isOwner ? () => router.push('/(onboarding)/stable-details') : undefined} />
-      {!nextInAgenda && <View style={[styles.workspaceNextPass, !isDesktopWeb && styles.mobilePass, width < 360 && styles.narrowPass]}>
+      {isDesktopWeb && weatherPanel}
+      {!nextInAgenda && <View style={[styles.workspaceNextPass, !isDesktopWeb && [styles.mobilePass, soft.card], width < 360 && styles.narrowPass]}>
         <View style={[styles.workspaceSectionHeader, !isDesktopWeb && { flexWrap: 'wrap' }]}>
           <Text accessibilityRole="header" style={styles.passCaption}>Mitt närmaste pass</Text>
           {myScheduleLink}
@@ -1277,7 +1296,7 @@ export default function OverviewScreen() {
             <View style={[styles.passActions, isDesktopWeb ? styles.desktopPassActions : styles.mobileActions]}>
               <TouchableOpacity accessibilityRole="button" accessibilityLabel="Öppna mitt pass" onPress={() => handleOpenAssignment(myNextAssignment.id)} style={[styles.passLink, !isDesktopWeb && styles.mobilePassLink]}>
                 {isDesktopWeb ? <Feather name="more-horizontal" size={20} color={palette.primaryText} /> : (
-                  <View style={styles.mobileMore}><Feather name="more-horizontal" size={18} color={palette.primaryText} /></View>
+                  <View style={[styles.mobileMore, soft.pill]}><Feather name="more-horizontal" size={18} color={palette.primaryText} /></View>
                 )}
               </TouchableOpacity>
               {canCompleteAssignments && myNextAssignment.date <= todayIso ? (
@@ -1296,7 +1315,7 @@ export default function OverviewScreen() {
                   style={[styles.workspaceButton, styles.completeButton, styles.passComplete, !isDesktopWeb && styles.mobileComplete, width < 360 && styles.narrowComplete]}
                   activeOpacity={0.85}
                 >
-                  {!isDesktopWeb && <View testID="action-surface" pointerEvents="none" style={[styles.mobileSurface, styles.mobilePrimary]} />}
+                  {!isDesktopWeb && <View testID="action-surface" pointerEvents="none" style={[styles.mobileSurface, soft.blue]}><BlueFill /></View>}
                   <Feather name="check" size={isDesktopWeb ? 17 : 15} color={palette.inverseText} />
                   <Text style={[styles.workspaceButtonText, styles.completeButtonText]}>
                     {assignmentActions.isSaving(myNextAssignment.id) ? 'Sparar…' : 'Pass klart'}
@@ -1333,7 +1352,7 @@ export default function OverviewScreen() {
           const isSaving = assignmentActions.isSaving(assignment.id);
           const isClaiming = assignmentActions.isClaiming(assignment.id);
           return (
-            <View key={assignment.id} style={[styles.workspaceAgendaRow, !isDesktopWeb && styles.dayRow]}>
+            <View key={assignment.id} style={[styles.workspaceAgendaRow, !isDesktopWeb && [styles.dayRow, soft.card], isNext && !compact && styles.nextRow]}>
               {isDesktopWeb && index > 0 && <View pointerEvents="none" style={[styles.timeline, { top: 0, bottom: '50%' }]} />}
               {isDesktopWeb && index < todayAgendaAssignments.length - 1 && <View pointerEvents="none" style={[styles.timeline, { top: '50%', bottom: 0 }]} />}
               <TouchableOpacity
@@ -1341,7 +1360,7 @@ export default function OverviewScreen() {
                 accessibilityLabel={isNext ? 'Öppna mitt pass' : `Öppna ${assignment.label} ${assignment.time}`}
                 accessibilityHint={isNext ? `${assignment.label} ${myNextAssignmentTimeLabel}` : undefined}
                 onPress={() => handleOpenAssignment(assignment.id)}
-                style={styles.workspaceAgendaMain}
+                style={[styles.workspaceAgendaMain, isNext && !compact && { flex: 0 }]}
                 activeOpacity={0.8}
               >
                 {isDesktopWeb ? <>
@@ -1376,10 +1395,10 @@ export default function OverviewScreen() {
                       confirmLabel: 'Pass klart',
                     })) handleCompleteAssignment(assignment.id);
                   }}
-                  style={[styles.workspaceInlineAction, !isDesktopWeb && styles.dayAction, compact && { paddingHorizontal: 7 }]}
+                  style={[styles.workspaceInlineAction, !isDesktopWeb && styles.dayAction, isNext && !compact && { minWidth: 136, alignSelf: 'flex-start' }, compact && { paddingHorizontal: 7 }]}
                   activeOpacity={0.85}
                 >
-                  {!isDesktopWeb && <View testID="action-surface" pointerEvents="none" style={[styles.mobileSurface, isNext ? styles.mobilePrimary : styles.daySecondary]} />}
+                  {!isDesktopWeb && <View testID="action-surface" pointerEvents="none" style={[styles.mobileSurface, isNext ? soft.blue : soft.pill]}>{isNext && <BlueFill />}</View>}
                   <Feather name="check" size={14} color={isNext ? palette.inverseText : palette.primaryText} />
                   <Text style={[styles.workspaceInlineActionText, !isDesktopWeb && styles.dayButtonText, isNext && { color: palette.inverseText }]}>{isSaving ? '…' : isDesktopWeb ? 'Klart' : 'Pass klart'}</Text>
                 </AgendaButton>
@@ -1393,7 +1412,7 @@ export default function OverviewScreen() {
                   style={[styles.workspaceInlineAction, !isDesktopWeb && styles.dayAction, compact && { paddingHorizontal: 7 }]}
                   activeOpacity={0.85}
                 >
-                  {!isDesktopWeb && <View pointerEvents="none" style={[styles.mobileSurface, styles.daySecondary]} />}
+                  {!isDesktopWeb && <View pointerEvents="none" style={[styles.mobileSurface, soft.pill]} />}
                   <Feather name="plus" size={14} color={palette.primaryText} />
                   <Text style={[styles.workspaceInlineActionText, !isDesktopWeb && styles.dayButtonText]}>{isClaiming ? '…' : 'Ta pass'}</Text>
                 </TouchableOpacity>
@@ -1421,7 +1440,7 @@ export default function OverviewScreen() {
   );
 
   return (
-    <LinearGradient colors={isDesktopWeb ? theme.gradients.dashboard : theme.gradients.mobileDashboard} locations={isDesktopWeb ? [0, 0.18, 1] : [0, 0.1, 0.24, 1]} style={styles.background}>
+    <LinearGradient colors={isDesktopWeb ? theme.gradients.dashboard : soft.background} locations={isDesktopWeb ? [0, 0.18, 1] : [0, 0.1, 0.24, 1]} style={styles.background}>
       <SafeAreaView edges={['top', 'left', 'right']} style={styles.safeArea}>
         <ScreenHeader
           compact={!isDesktopWeb}
@@ -1430,13 +1449,13 @@ export default function OverviewScreen() {
           primaryAction={
             <HeaderIconButton accessibilityLabel="Sök" onPress={handleOpenSearch} style={!isDesktopWeb && { backgroundColor: 'transparent' }}>
               {isDesktopWeb ? <Feather name="search" size={22} color={palette.primaryText} /> : (
-                <View style={styles.mobileSearch}><Feather name="search" size={18} color={palette.inverseText} /></View>
+                <View style={[styles.mobileSearch, soft.pill]}><Feather name="search" size={18} color={soft.text} /></View>
               )}
             </HeaderIconButton>
           }
         >
           <View style={styles.workspaceGreeting}>
-            <Text accessibilityRole="header" accessibilityLabel="Idag" style={[styles.workspaceTitle, !isDesktopWeb && styles.mobileTitle]}>{greeting}</Text>
+            <Text accessibilityRole="header" accessibilityLabel="Idag" style={[styles.workspaceTitle, !isDesktopWeb && styles.mobileTitle]}>{isDesktopWeb ? greeting : 'Idag'}</Text>
             <StableSwitcher variant="caption" date={todayDateLabel} />
           </View>
         </ScreenHeader>
@@ -1448,11 +1467,12 @@ export default function OverviewScreen() {
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
+          {!isDesktopWeb && weatherPanel}
           {urgentAlert || !isDesktopWeb ? stableAlertsSection : null}
           {startHereSection}
           <View style={isDesktopWeb ? styles.desktopRow : styles.mobileStack}>
             <View style={isDesktopWeb ? styles.desktopRowMain : styles.mobileStack}>
-              {nextPassSection}
+              {(isDesktopWeb || !nextInAgenda) && nextPassSection}
               {!isDesktopWeb ? agendaSection : ((!urgentAlert && stableAlertsSection) || staffingSection) ? (
                 <View style={styles.notices}>
                   {!urgentAlert ? stableAlertsSection : null}
@@ -1620,6 +1640,7 @@ export default function OverviewScreen() {
 }
 
 function WeatherPanel({ stableLocation, onEditLocation, compact, mobile }: { mobile?: boolean; compact: boolean; stableLocation?: string; onEditLocation?: () => void }) {
+  const { styles, soft, palette } = useSoftScreen(baseStyles);
   const { data: weather, status, error, retry } = useWeather(stableLocation);
   const locationError = error === 'Ort ej hittad' || error === 'Ange stallets ort';
   const canPress = Boolean(weather) || (status === 'error' && (!locationError || Boolean(onEditLocation)));
@@ -1648,28 +1669,28 @@ function WeatherPanel({ stableLocation, onEditLocation, compact, mobile }: { mob
         }
       }}
     >
-      <LinearGradient colors={mobile ? ['#DBEEFF', '#EFF7FF'] : ['#C7E4FF', '#EAF6FF']} style={[styles.weatherTile, mobile && styles.mobileWeather]}>
-        <View pointerEvents="none" style={[styles.pasture, compact && styles.pastureSmall, mobile && styles.mobilePasture]}>
+      <LinearGradient colors={mobile ? soft.background : ['#C7E4FF', '#EAF6FF']} style={[styles.weatherTile, mobile && styles.mobileWeather]}>
+        {!mobile && <View pointerEvents="none" style={[styles.pasture, compact && styles.pastureSmall]}>
           <Pasture width="100%" height="100%" preserveAspectRatio="none" />
-        </View>
+        </View>}
         {status !== 'error' ? (
           <View style={styles.weatherTileIcon}>
             {status === 'loading' ? <ActivityIndicator size="small" color={palette.primary} /> : symbol === 3 || symbol === 4 ? (
               <SkyIcon width={34} height={34} />
-            ) : <Feather name={icon} size={26} color="#17446E" />}
+            ) : <Feather name={icon} size={mobile ? 20 : 26} color={mobile ? soft.link : "#17446E"} />}
           </View>
         ) : null}
-        <Text style={styles.weatherTileTemperature}>{weather ? '≈' : ''}{weather ? `${weather.temperature}°` : '—'}</Text>
+        <Text style={[styles.weatherTileTemperature, mobile && { color: soft.text, fontSize: 18 }]}>{weather ? '≈' : ''}{weather ? `${weather.temperature}°` : '—'}</Text>
         <View style={[styles.weatherPlace, mobile && styles.mobilePlace]}>
-          <Text numberOfLines={mobile ? undefined : 1} style={styles.weatherTileLocation}>{weather?.location ?? (stableLocation?.trim() || 'Väder')}</Text>
-          <Text style={styles.weatherTileCaption}>{weather?.summary ?? (status === 'loading' ? 'Hämtar väder' : error ?? 'Ej tillgängligt')}</Text>
+          <Text numberOfLines={mobile ? undefined : 1} style={[styles.weatherTileLocation, mobile && { color: soft.text }]}>{weather?.location ?? (stableLocation?.trim() || 'Väder')}</Text>
+          <Text style={[styles.weatherTileCaption, mobile && { color: soft.muted }]}>{weather?.summary ?? (status === 'loading' ? 'Hämtar väder' : error ?? 'Ej tillgängligt')}</Text>
         </View>
         <View style={!mobile && !compact && styles.weatherData}>
           {weather ? <>
-            <Text style={[styles.weatherTileSource, mobile && styles.weatherSourceMobile]}>24h H:{weather.high}° L:{weather.low}°</Text>
-            <Text style={[styles.weatherTileSource, mobile && styles.weatherSourceMobile]}>SMHI · {weather.updatedAt}</Text>
+            <Text style={[styles.weatherTileSource, mobile && [styles.weatherSourceMobile, { color: soft.muted }]]}>24h H:{weather.high}° L:{weather.low}°</Text>
+            <Text style={[styles.weatherTileSource, mobile && [styles.weatherSourceMobile, { color: soft.muted }]]}>SMHI · {weather.updatedAt}</Text>
           </> : status === 'error' ? (
-            <Text style={[styles.weatherTileAction, canPress && { textDecorationLine: 'underline' }]}>
+            <Text style={[styles.weatherTileAction, mobile && { color: soft.link }, canPress && { textDecorationLine: 'underline' }]}>
               {locationError ? onEditLocation ? 'Ändra ort' : 'Be ägaren ändra ort' : 'Försök igen'}
             </Text>
           ) : null}
@@ -1688,6 +1709,7 @@ const QuickActionCard = React.memo(function QuickActionCard({
   onPress?: (action: QuickAction) => void;
   isDesktop?: boolean;
 }) {
+  const { styles, palette } = useSoftScreen(baseStyles);
   const iconColor = action.tint === 'warning' ? palette.warning : palette.primary;
 
   return (
@@ -1764,6 +1786,7 @@ function QuickActionSheet({
   secondaryLabel,
   onSecondary,
 }: QuickActionSheetProps) {
+  const { styles } = useSoftScreen(baseStyles);
   const hasActions = Boolean(primaryLabel || secondaryLabel);
 
   return (
@@ -1833,6 +1856,7 @@ function QuickActionSheet({
 }
 
 const SectionHeader = React.memo(function SectionHeader({ title, count, expanded, onPress }: { title: string; count: number; expanded?: boolean; onPress?: () => void }) {
+  const { styles } = useSoftScreen(baseStyles);
   return (
     <View style={styles.sectionHeader}>
       <View style={styles.sectionTitleGroup}>
@@ -1869,6 +1893,7 @@ const StackedCard = React.memo(function StackedCard({
     top?: string;
   };
 }) {
+  const { styles } = useSoftScreen(baseStyles);
   const [firstOffset = 6, secondOffset = 14] = offset ?? [6, 14];
 
   return (
@@ -1923,51 +1948,50 @@ function formatEventTime(value: string) {
   });
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   mealHorses: { flexDirection: 'row', alignItems: 'center', paddingLeft: 7 },
   mealAvatar: { marginLeft: -7, backgroundColor: '#E4F2FF', borderRadius: 16, borderWidth: 2, borderColor: palette.surface, alignItems: 'center', justifyContent: 'center', width: 32, height: 32 },
   mealPortrait: { width: 28, height: 28, borderRadius: 14 },
   mobileHeading: { fontSize: 18, lineHeight: 24, letterSpacing: -0.35 },
   mobileLink: { fontFamily: theme.fonts.medium, fontSize: 13, color: palette.primary },
-  dayRow: { backgroundColor: '#F6F8FB', paddingVertical: 11, paddingHorizontal: 12, borderRadius: 18 },
+  dayRow: { paddingVertical: 12, paddingHorizontal: 16 },
+  nextRow: { flexDirection: 'column', alignItems: 'stretch', padding: 18, gap: 12 },
   dayDot: { width: 8, height: 8, borderRadius: 4, marginRight: 3 },
   dayMeta: { fontFamily: theme.fonts.regular, fontSize: 13, lineHeight: 18, color: palette.secondaryText },
   dayLabel: { fontFamily: theme.fonts.medium, fontSize: 16, lineHeight: 21, color: palette.primaryText },
-  dayAction: { paddingHorizontal: 11, gap: 4, backgroundColor: 'transparent' },
-  daySecondary: { backgroundColor: '#E4F2FF' },
+  dayAction: { paddingHorizontal: 11, gap: 4, justifyContent: 'center', backgroundColor: 'transparent' },
   dayButtonText: { fontSize: 13 },
   horsePlaceholder: { alignItems: 'center', justifyContent: 'center', backgroundColor: palette.surfaceTint },
   activityToggle: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
-  mobileSearch: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#14181F', alignItems: 'center', justifyContent: 'center' },
-  mobileStack: { gap: 24 },
-  mobileContent: { paddingTop: 14, paddingHorizontal: 20, gap: 24 },
-  mobileTitle: { fontSize: 23, lineHeight: 28, letterSpacing: -0.45 },
+  mobileSearch: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
+  mobileStack: { gap: 18 },
+  mobileContent: { paddingTop: 6, paddingHorizontal: 20, gap: 18 },
+  mobileTitle: { fontSize: 20, lineHeight: 25, letterSpacing: -0.45 },
   mobileActions: { justifyContent: 'space-between', marginTop: 8 },
   mobileComplete: { flexGrow: 0, minWidth: 140, backgroundColor: 'transparent' },
-  mobileSurface: { position: 'absolute', top: 4, bottom: 4, left: 0, right: 0, borderRadius: 20 },
-  mobilePrimary: { backgroundColor: palette.primaryText, top: 3, bottom: 3 },
-  mobileMore: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 18, backgroundColor: '#FFFFFF' },
-  mobileWeather: { minHeight: 106, paddingTop: 14, paddingBottom: 50, paddingHorizontal: 12, flexWrap: 'wrap', columnGap: 8, rowGap: 4 },
-  mobilePasture: { height: 59 },
+  mobileSurface: { position: 'absolute', top: 2, bottom: 2, left: 0, right: 0, borderRadius: 20 },
+  mobileMore: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
+  mobileWeather: { minHeight: 44, paddingVertical: 2, paddingHorizontal: 4, flexWrap: 'wrap', columnGap: 8, rowGap: 4 },
   mobilePlace: { minWidth: 76 },
   weatherSourceMobile: { fontSize: 12, textAlign: 'right', lineHeight: 18 },
   mobilePass: { backgroundColor: '#F6F8FB', borderRadius: 18, paddingBottom: 12 },
   mobilePassTitle: { fontSize: 19, letterSpacing: -0.35, lineHeight: 24 },
   mobilePassLink: { backgroundColor: 'transparent' },
   mobileStaffing: { paddingHorizontal: 0, paddingVertical: 0, minHeight: 44 },
-  mobileAlert: { backgroundColor: '#FFF8EB', borderRadius: 14, paddingTop: 12, paddingBottom: 0 },
-  mobileAlertRow: { gap: 2 },
+  mobileAlert: { paddingVertical: 16, paddingHorizontal: 16 },
+  alertStripe: { position: 'absolute', top: 0, bottom: 0, left: 0, width: 4, borderRadius: 2 },
+  alertFooter: { flexDirection: 'row', gap: 8, alignItems: 'center' },
+  mobileAlertRow: { gap: 10, paddingLeft: 15 },
   mobileAlertBody: { gap: 4 },
   mobileAlertTitle: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
   mobileAlertLabel: { fontSize: 12, color: '#874508', fontFamily: theme.fonts.medium },
-  mobileResolve: { minHeight: 44, alignSelf: 'flex-end' },
-  mobileFeed: { paddingHorizontal: 0, paddingTop: 0, paddingBottom: 0, borderRadius: 0, gap: 12 },
-  compactFeed: { borderTopWidth: 1, borderTopColor: palette.border, paddingTop: 24 },
+  mobileResolve: { minHeight: 44, paddingHorizontal: 20, justifyContent: 'center' },
+  mobileFeed: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 16, gap: 12 },
   mobileFeedHorse: { gap: 12 },
   mobileFeedLabel: { fontSize: 16 },
   mobileFeedPhoto: { width: 44, height: 44, borderRadius: 22 },
   feedNote: { fontSize: 13, marginLeft: 56, lineHeight: 19 },
-  mobileAgenda: { marginTop: 6, gap: 8, paddingHorizontal: 0, borderRadius: 0, paddingVertical: 0 },
+  mobileAgenda: { backgroundColor: 'transparent', marginTop: 6, gap: 16, paddingHorizontal: 0, borderRadius: 0, paddingVertical: 0 },
   weatherWrap: { borderRadius: 19, overflow: 'hidden' },
   pasture: { position: 'absolute', bottom: 0, right: 0, width: '100%', height: 58 },
   pastureSmall: { height: 36 },

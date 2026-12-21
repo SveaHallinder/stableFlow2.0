@@ -1,3 +1,5 @@
+import { useSoftScreen } from '@/design/softUI';
+import { BlueFill } from '@/components/SoftControls';
 import { mobileDate } from '@/lib/mobileDate';
 import { MotionButton } from '@/components/Motion';
 import { MotionModal as Modal } from '@/components/Motion';
@@ -280,6 +282,7 @@ function findVisibleCalendarAssignment(
 }
 
 export default function CalendarScreen() {
+  const { styles, soft, palette } = useSoftScreen(baseStyles);
   const { state, actions, derived, hydrating } = useAppData();
   const { user: authUser } = useAuth();
   const dateTimeScope = JSON.stringify([authUser?.id, state.sessionUserId, state.currentUserId, state.currentStableId]);
@@ -916,6 +919,7 @@ export default function CalendarScreen() {
       };
     });
   }, [
+    palette.secondaryText,
     visiblePassDays,
     users,
     dayEventsByDate,
@@ -1250,7 +1254,7 @@ export default function CalendarScreen() {
         style={[styles.passViewButton, !isDesktopWeb && styles.mobilePassButton, isDesktopWeb && option.id === passView && styles.passViewButtonActive]} activeOpacity={0.8}
         accessibilityRole="button" accessibilityLabel={option.label} accessibilityState={{ selected: option.id === passView }}
         {...(Platform.OS === 'web' ? { 'aria-pressed': option.id === passView } : {})}>
-        {!isDesktopWeb && option.id === passView && <View pointerEvents="none" style={styles.mobileActiveFilter} />}
+        {!isDesktopWeb && option.id === passView && <View pointerEvents="none" style={[styles.mobileActiveFilter, soft.pill]} />}
         <Text style={[styles.passViewText, option.id === passView && styles.passViewTextActive]}>
           {option.label}{option.id === 'open' ? ` (${openPassCount})` : ''}
         </Text>
@@ -1584,7 +1588,7 @@ export default function CalendarScreen() {
 
   if (hydrating) {
     return (
-      <LinearGradient colors={isDesktopWeb ? gradients.dashboard : gradients.mobileDashboard} locations={isDesktopWeb ? [0, 0.18, 1] : [0, 0.1, 0.24, 1]} style={styles.background}>
+      <LinearGradient colors={isDesktopWeb ? gradients.dashboard : soft.background} locations={isDesktopWeb ? [0, 0.18, 1] : [0, 0.1, 0.24, 1]} style={styles.background}>
         <SafeAreaView edges={showOnboardingBack ? undefined : ['top', 'left', 'right']} style={styles.safeArea}>
           <ScreenHeader
             compact={!isDesktopWeb}
@@ -1602,7 +1606,7 @@ export default function CalendarScreen() {
   }
 
   return (
-    <LinearGradient colors={isDesktopWeb ? gradients.dashboard : gradients.mobileDashboard} locations={isDesktopWeb ? [0, 0.18, 1] : [0, 0.1, 0.24, 1]} style={styles.background}>
+    <LinearGradient colors={isDesktopWeb ? gradients.dashboard : soft.background} locations={isDesktopWeb ? [0, 0.18, 1] : [0, 0.1, 0.24, 1]} style={styles.background}>
       <SafeAreaView edges={showOnboardingBack ? undefined : ['top', 'left', 'right']} style={styles.safeArea}>
         <ScreenHeader
           compact={!isDesktopWeb}
@@ -1647,7 +1651,7 @@ export default function CalendarScreen() {
               const active = label === activeFilter;
               return (
                 <TouchableOpacity key={label} onPress={() => router.setParams({ section: filterSections[label], view: passView })} activeOpacity={0.8}
-                  style={[styles.categoryButton, !isDesktopWeb && styles.categoryButtonMobile, active && (isDesktopWeb ? styles.categoryButtonActive : styles.selectedCategory)]}
+                  style={[styles.categoryButton, !isDesktopWeb && styles.categoryButtonMobile, active && (isDesktopWeb ? styles.categoryButtonActive : soft.pill)]}
                   accessibilityRole="button" accessibilityLabel={filterLabels[label]} accessibilityState={{ selected: active }}
                   {...(Platform.OS === 'web' ? { 'aria-pressed': active } : {})}>
                   <Text style={[styles.categoryText, !isDesktopWeb && styles.categoryTextMobile, active && styles.categoryTextActive]}>{filterLabels[label]}</Text>
@@ -1818,6 +1822,12 @@ export default function CalendarScreen() {
               >
                 <Ionicons name="chevron-forward-outline" size={20} color={palette.primaryText} />
               </TouchableOpacity>
+              {!isDesktopWeb && selectedAgendaDate !== todayIso && (
+                <TouchableOpacity style={[styles.textControl, soft.pill, { paddingHorizontal: 12 }]}
+                  onPress={() => handleSelectMonthDate(todayIso)} accessibilityRole="button" accessibilityLabel="Gå till idag">
+                  <Text style={{ color: soft.link, fontFamily: theme.fonts.medium }}>Idag</Text>
+                </TouchableOpacity>
+              )}
               {!isDesktopWeb ? (
                 <TouchableOpacity style={styles.textControl} onPress={() => setSelectedAgendaDate(null)} accessibilityRole="button" accessibilityLabel="Visa hela veckan">
                   <Text style={styles.recurringButtonText}>Hela veckan</Text>
@@ -1845,7 +1855,7 @@ export default function CalendarScreen() {
           ) : null}
 
           {activeFilter === 'Pass' && (!isDesktopWeb || !showMonthView) && passView === 'all' ? (
-            <View style={[styles.datePanel, !isDesktopWeb && styles.datePanelMobile]}>
+            <View style={[styles.datePanel, !isDesktopWeb && [styles.datePanelMobile, soft.sunken, spaciousDay && { marginHorizontal: 0, paddingHorizontal: 4 }]]}>
               <ScrollView ref={dateStrip} horizontal showsHorizontalScrollIndicator={false}
                 onLayout={event => setDateStripWidth(event.nativeEvent.layout.width)}
                 onContentSizeChange={revealSelectedDay} contentContainerStyle={styles.dateStrip}>
@@ -1854,7 +1864,9 @@ export default function CalendarScreen() {
                   return <TouchableOpacity key={day.isoDate} style={[styles.dateButton, !isDesktopWeb && styles.dateButtonMobile, !isDesktopWeb && dateStripWidth < 340 && { minHeight: 48, paddingVertical: 3 }]}
                     onPress={() => setSelectedAgendaDate(day.isoDate)} activeOpacity={0.8}
                     accessibilityRole="button" accessibilityLabel={`Visa ${day.isoDate}`} accessibilityState={{ selected: active }}>
-                    <View pointerEvents="none" style={[styles.dateSurface, !isDesktopWeb && styles.mobileDate, active && styles.dateButtonActive, active && !isDesktopWeb && styles.currentDate]} />
+                    <View pointerEvents="none" style={[styles.dateSurface, !isDesktopWeb && styles.mobileDate, active && styles.dateButtonActive, active && !isDesktopWeb && [soft.blue, { borderRadius: 20 }]]}>
+                      {active && !isDesktopWeb && <BlueFill radius={20} />}
+                    </View>
                     <Text style={[styles.dateWeekday, active && styles.dateActiveText, active && !isDesktopWeb && { color: palette.inverseText }]}>{formatShortWeekday(day.date)}</Text>
                     <Text style={[styles.dateNumber, !isDesktopWeb && styles.mobileNumber, active && styles.dateActiveText, active && !isDesktopWeb && { color: palette.inverseText }]}>{day.date.getDate()}</Text>
                     <View style={[styles.dateDot, day.assignments.length > 0 && (active ? styles.dateDotSelected : styles.dateDotScheduled), active && !isDesktopWeb && day.assignments.length > 0 && { backgroundColor: '#86C8FF' }]} />
@@ -2307,7 +2319,7 @@ export default function CalendarScreen() {
               {sortedDayEvents.length > 0 ? (
                 <View style={styles.dayEventList}>
                   {sortedDayEvents.map((event) => (
-                    <Card key={event.id} tone="muted" style={styles.dayEventCard}>
+                    <Card key={event.id} tone="muted" style={[styles.dayEventCard, soft.dark && soft.card]}>
                       <View style={styles.dayEventCardRow}>
                         <View
                           style={[
@@ -2387,7 +2399,7 @@ export default function CalendarScreen() {
             behavior={Platform.OS === 'ios' ? 'padding' : undefined}
             style={styles.modalKeyboard}
           >
-            <Card tone="muted" style={[styles.modalCard, { maxHeight: '100%' }]}>
+            <Card tone="muted" style={[styles.modalCard, soft.dark && { backgroundColor: soft.surface }, { maxHeight: '100%' }]}>
               <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 12 }} keyboardShouldPersistTaps="handled">
               <Text style={styles.modalTitle}>Ny ridhusbokning</Text>
               {closureConflict ? <Text accessibilityRole="alert" style={{ color: palette.error }}>{closureConflict} Välj en annan tid eller dag.</Text> : null}
@@ -2496,7 +2508,7 @@ export default function CalendarScreen() {
             behavior={Platform.OS === 'ios' ? 'padding' : undefined}
             style={styles.modalKeyboard}
           >
-            <Card tone="muted" style={[styles.modalCard, { maxHeight: '100%' }]}>
+            <Card tone="muted" style={[styles.modalCard, soft.dark && { backgroundColor: soft.surface }, { maxHeight: '100%' }]}>
               <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 12 }} keyboardShouldPersistTaps="handled">
               <Text style={styles.modalTitle}>Ny dagshändelse</Text>
               {noticeSaveError && <Text accessibilityRole="alert" style={{ color: palette.error }}>{noticeSaveError}</Text>}
@@ -2584,7 +2596,7 @@ export default function CalendarScreen() {
             behavior={Platform.OS === 'ios' ? 'padding' : undefined}
             style={styles.modalKeyboard}
           >
-            <Card tone="muted" style={[styles.modalCard, { maxHeight: '100%' }]}>
+            <Card tone="muted" style={[styles.modalCard, soft.dark && { backgroundColor: soft.surface }, { maxHeight: '100%' }]}>
               <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 12 }} keyboardShouldPersistTaps="handled">
               <Text style={styles.modalTitle}>Ridhusstatus</Text>
               {noticeSaveError && <Text accessibilityRole="alert" style={{ color: palette.error }}>{noticeSaveError}</Text>}
@@ -2669,7 +2681,7 @@ export default function CalendarScreen() {
             behavior={Platform.OS === 'ios' ? 'padding' : undefined}
             style={styles.modalKeyboard}
           >
-            <Card tone="muted" style={[styles.modalCard, { maxHeight: '100%' }]}>
+            <Card tone="muted" style={[styles.modalCard, soft.dark && { backgroundColor: soft.surface }, { maxHeight: '100%' }]}>
               <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 12 }} keyboardShouldPersistTaps="handled">
               <Text style={styles.modalTitle}>{linkedRideId ? 'Slutför ridpass' : 'Registrera ridpass'}</Text>
               {rideLogSaveError && <Text accessibilityRole="alert" style={{ color: palette.error }}>{rideLogSaveError}</Text>}
@@ -2822,7 +2834,7 @@ export default function CalendarScreen() {
               behavior={Platform.OS === 'ios' ? 'padding' : undefined}
               style={styles.modalKeyboard}
             >
-              <Card tone="muted" style={styles.modalCard}>
+              <Card tone="muted" style={[styles.modalCard, soft.dark && { backgroundColor: soft.surface }]}>
                 <Text style={styles.modalTitle}>Skapa återkommande pass</Text>
                 <Text style={styles.modalLabel}>Högst {MAX_RECURRING_ASSIGNMENTS_PER_BATCH} nya pass per omgång. Befintliga pass hoppas över.</Text>
                 {recurringSaveError && <Text accessibilityRole="alert" style={{ color: palette.error }}>{recurringSaveError}</Text>}
@@ -3001,7 +3013,7 @@ export default function CalendarScreen() {
 
       <Modal visible={Boolean(detailAssignment)} transparent animationType="slide" onRequestClose={closeAssignmentDetail}>
         <View style={styles.modalBackdrop}>
-          <Card style={styles.modalCard}>
+          <Card style={[styles.modalCard, soft.dark && { backgroundColor: soft.surface }]}>
             {detailAssignment ? <ScrollView contentContainerStyle={styles.assignmentDetail}>
               <View style={styles.sectionHeaderRow}>
                 <Text style={styles.calendarEyebrow}>STALLPASS</Text>
@@ -3152,6 +3164,7 @@ const RegularDayCard = React.memo(function RegularDayCard({
   onDeclineAssignment?: (assignmentId: string) => void;
   onCompleteAssignment?: (assignmentId: string) => void;
 }) {
+  const { styles } = useSoftScreen(baseStyles);
   const visibleSlots =
     mode === 'mine'
       ? slots.filter((slot) => slot.isMine)
@@ -3221,9 +3234,10 @@ const RegularDayCard = React.memo(function RegularDayCard({
           ))}
         </View>
       ) : null}
-      {visibleSlots.length > 0 ? <View style={[styles.daySlots, !isDesktopWeb && styles.mobileSlots]}>
+      {visibleSlots.length > 0 ? <View style={[styles.daySlots, !isDesktopWeb && styles.mobileSlots, !isDesktopWeb && !spacious && { gap: 10 }]}>
         {visibleSlots.map((slot, index) => (
           <ScheduleIcon
+            compact={!isDesktopWeb && !spacious}
             key={slot.id}
             isDesktopWeb={isDesktopWeb}
             label={slot.label}
@@ -3284,6 +3298,7 @@ const RegularDayCard = React.memo(function RegularDayCard({
 });
 
 const ScheduleIcon = React.memo(function ScheduleIcon({
+  compact,
   isDesktopWeb,
   label,
   icon,
@@ -3307,6 +3322,7 @@ const ScheduleIcon = React.memo(function ScheduleIcon({
   onDecline,
   onComplete,
 }: {
+  compact: boolean;
   isDesktopWeb: boolean;
   label: string;
   icon: RegularSlotIcon;
@@ -3330,6 +3346,7 @@ const ScheduleIcon = React.memo(function ScheduleIcon({
   onDecline?: () => void;
   onComplete?: () => void;
 }) {
+  const { styles, soft, palette } = useSoftScreen(baseStyles);
   const noteColor = note ? resolveNoteColor(note) : undefined;
   const isOpen = status === 'open';
   const isCompleted = status === 'completed';
@@ -3338,7 +3355,7 @@ const ScheduleIcon = React.memo(function ScheduleIcon({
     isMine && status === 'assigned' && (assignedVia === 'default' || isDefault);
 
   const buttonSurface = !isDesktopWeb && (
-    <View testID="action-surface" pointerEvents="none" style={[styles.mobileButtonSurface, { backgroundColor: primary ? palette.primaryText : '#E4F2FF' }]} />
+    <View testID="action-surface" pointerEvents="none" style={[styles.mobileButtonSurface, primary ? soft.blue : soft.pill, { top: 2, bottom: 2 }]}>{primary && <BlueFill />}</View>
   );
   const renderIcon = () => {
     if (icon === 'sun') {
@@ -3353,8 +3370,8 @@ const ScheduleIcon = React.memo(function ScheduleIcon({
   const metadata = (
     <View style={styles.scheduleMeta}>
       <View style={styles.scheduleTimeGroup}>
-        {renderIcon()}
-        {time ? <Text style={[styles.scheduleTime, !isDesktopWeb && { fontSize: 13 }]}>{time}</Text> : null}
+        {isDesktopWeb ? renderIcon() : <Feather name="clock" size={14} color={soft.link} />}
+        {time ? <Text style={[styles.scheduleTime, !isDesktopWeb && { fontSize: 13, color: soft.link }]}>{time}</Text> : null}
       </View>
       {assignedTo ? (
         <View style={styles.scheduleAssigneeRow}>
@@ -3372,8 +3389,8 @@ const ScheduleIcon = React.memo(function ScheduleIcon({
   );
 
   return (
-    <View style={[styles.scheduleIcon, !isDesktopWeb && styles.mobileSlot, isLast && styles.scheduleIconLast,
-      isDesktopWeb && isMine && !isCompleted && styles.myScheduleSlot, isDesktopWeb && isCompleted && styles.completedScheduleSlot]}>
+    <View style={[styles.scheduleIcon, !isDesktopWeb && styles.mobileSlot, compact && { paddingVertical: 5 }, isLast && styles.scheduleIconLast,
+      isDesktopWeb && isMine && !isCompleted && styles.myScheduleSlot, isDesktopWeb && isCompleted && styles.completedScheduleSlot, !isDesktopWeb && soft.card]}>
       <View style={styles.scheduleBody}>
         {onOpen ? (
           <TouchableOpacity style={styles.scheduleTitleButton} onPress={onOpen} disabled={isSaving || isClaiming} accessibilityRole="button" accessibilityLabel={openLabel}
@@ -3496,6 +3513,7 @@ const ScheduleIcon = React.memo(function ScheduleIcon({
 });
 
 function CalendarLegendIcon({ id, color: markerColor }: { id: DayEventTone; color: string }) {
+  const { styles } = useSoftScreen(baseStyles);
   if (id === 'feeding') {
     return (
       <View style={styles.feedingLegendIcons}>
@@ -3521,6 +3539,7 @@ const RidingDayRow = React.memo(function RidingDayRow({
   isToday?: boolean;
   onRegisterRide?: () => void;
 }) {
+  const { styles, palette } = useSoftScreen(baseStyles);
   return (
     <Card style={styles.ridingRow}>
       <View style={styles.ridingInfo}>
@@ -3546,6 +3565,7 @@ const RidingDayRow = React.memo(function RidingDayRow({
 });
 
 function CareEventsSection() {
+  const { styles, soft } = useSoftScreen(baseStyles);
   const mobile = !useIsDesktopWeb();
   const { state } = useAppData();
   const router = useRouter();
@@ -3572,7 +3592,7 @@ function CareEventsSection() {
   }
 
   const renderRow = (event: typeof events[number]) => (
-    <Card key={event.id} tone="muted" style={styles.careEventCard}>
+    <Card key={event.id} tone="muted" style={[styles.careEventCard, soft.dark && soft.card]}>
       <View style={styles.careEventHeader}>
         <Text style={styles.careEventDate}>
           {`${mobile ? mobileDate(event.date) : event.date}${event.time ? ` · ${event.time}` : ''}`}
@@ -3623,6 +3643,7 @@ function CareEventsSection() {
 }
 
 const CompetitionCard = React.memo(function CompetitionCard({ event }: { event: CompetitionEvent }) {
+  const { styles, palette } = useSoftScreen(baseStyles);
   const mobile = !useIsDesktopWeb();
   if (mobile) {
     const open = event.status === 'open';
@@ -3668,6 +3689,7 @@ const EmptyStateCard = React.memo(function EmptyStateCard({
   body: string;
   actions?: EmptyStateAction[];
 }) {
+  const { styles } = useSoftScreen(baseStyles);
   return (
     <Card tone="muted" style={styles.emptyStateCard}>
       <Text style={styles.emptyStateTitle}>{title}</Text>
@@ -3863,13 +3885,12 @@ function resolveNoteColor(note: string) {
   return undefined;
 }
 
-const styles = StyleSheet.create({
-  selectedCategory: { backgroundColor: palette.surface, borderRadius: 22 },
+const baseStyles = StyleSheet.create({
   mobileCompetition: { flexDirection: 'row', alignItems: 'center', padding: 16, gap: 12, borderRadius: 18, backgroundColor: '#F6F8FB' },
   mobileRaceDate: { fontSize: 14, lineHeight: 20, color: palette.secondaryText, fontFamily: theme.fonts.regular },
   mobileRaceStatus: { fontSize: 13, fontFamily: theme.fonts.medium, color: palette.primary, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 16, overflow: 'hidden', backgroundColor: palette.surfaceTint },
   mobileTools: { flexDirection: 'column', alignItems: 'stretch', gap: 0, borderRadius: 18, backgroundColor: '#F6F8FB', padding: 8 },
-  mobileNumber: { fontSize: 18 },
+  mobileNumber: { fontSize: 16 },
   mobileFilters: { backgroundColor: 'transparent', paddingHorizontal: 0 },
   mobileActiveFilter: { position: 'absolute', top: 6, bottom: 6, left: 0, right: 0, borderRadius: 16, backgroundColor: '#DCEEFF' },
   mobileTarget: { backgroundColor: 'transparent', borderWidth: 0 },
@@ -3878,13 +3899,12 @@ const styles = StyleSheet.create({
   mobileWeekButton: { width: 44, height: 44 },
   mobileWeek: { gap: 4, paddingHorizontal: 0, flexWrap: 'wrap' },
   mobileDate: { backgroundColor: 'transparent', left: 2, right: 2, borderRadius: 18 },
-  currentDate: { backgroundColor: palette.primaryText, borderWidth: 0 },
   mobileDay: { marginTop: 0, borderRadius: 0, backgroundColor: 'transparent', shadowOpacity: 0, elevation: 0, gap: 4 },
   mobileDayHeader: { paddingHorizontal: 0, paddingTop: 2 },
   mobileDayTitle: { fontSize: 18, color: palette.primaryText, textTransform: 'capitalize' },
   mobileEvents: { paddingHorizontal: 0, gap: 6 },
-  mobileSlots: { paddingHorizontal: 0, gap: 10 },
-  mobileSlot: { paddingHorizontal: 12, paddingTop: 6, paddingBottom: 5, borderRadius: 18, borderBottomWidth: 0, backgroundColor: '#F6F8FB' },
+  mobileSlots: { paddingHorizontal: 0, gap: 16 },
+  mobileSlot: { paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 0 },
   shiftTitle: { flex: 1, minWidth: 0, gap: 3 },
   mobileScheduleLabel: { fontSize: 17, fontFamily: theme.fonts.medium, color: palette.primaryText },
   shiftDot: { width: 7, height: 7, borderRadius: 4, marginRight: 3 },
@@ -3906,7 +3926,7 @@ const styles = StyleSheet.create({
   mobilePassButton: { paddingHorizontal: 5, minWidth: 48, alignItems: 'center' },
   recurringMobile: { paddingHorizontal: 8 },
   datePanel: { gap: 8 },
-  datePanelMobile: { gap: 0, marginHorizontal: -10, backgroundColor: '#F6F8FB', borderRadius: 18, paddingVertical: 4 },
+  datePanelMobile: { gap: 0, marginHorizontal: -10, overflow: 'hidden', paddingVertical: 4 },
   dateActiveText: { color: '#084778' },
   dateDotSelected: { backgroundColor: palette.primary },
   dateStrip: { flexGrow: 1, flexDirection: 'row', gap: 0},

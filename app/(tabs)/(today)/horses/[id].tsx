@@ -1,3 +1,4 @@
+import { useSoftScreen } from '@/design/softUI';
 import { SegmentTrack } from '@/components/Motion';
 import React from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
@@ -44,6 +45,7 @@ const FEED_SLOTS: FeedSlot[] = ['morning', 'lunch', 'evening'];
 const palette = theme.colors;
 
 export default function HorseProfileScreen() {
+  const { styles, soft, palette } = useSoftScreen(baseStyles);
   const router = useRouter();
   const scroll = React.useRef<ScrollView>(null);
   const isDesktopWeb = useIsDesktopWeb();
@@ -132,7 +134,7 @@ export default function HorseProfileScreen() {
 
   if (!horse || wrongStable) {
     return (
-      <LinearGradient colors={isDesktopWeb ? theme.gradients.dashboard : theme.gradients.mobileProfile} locations={isDesktopWeb ? [0, 0.18, 1] : [0, 0.18, 0.38, 1]} style={styles.background}>
+      <LinearGradient colors={isDesktopWeb ? theme.gradients.dashboard : soft.profile} locations={isDesktopWeb ? [0, 0.18, 1] : [0, 0.18, 0.38, 1]} style={styles.background}>
         <SafeAreaView style={styles.safeArea}>
           <ScreenHeader
             title="Hästar"
@@ -144,7 +146,7 @@ export default function HorseProfileScreen() {
             }
           />
           <View style={styles.centerEmpty}>
-            <Card style={styles.emptyCard}>
+            <Card style={[styles.emptyCard, soft.dark && soft.card]}>
               <Ionicons name="alert-circle-outline" size={22} color={palette.primary} />
               <Text style={styles.emptyTitle}>
                 {wrongStable ? `Hästen tillhör ${stable?.name ?? 'ett annat stall'}.` : 'Hästen hittades inte.'}
@@ -192,7 +194,7 @@ export default function HorseProfileScreen() {
   ];
 
   return (
-    <LinearGradient colors={isDesktopWeb ? theme.gradients.dashboard : theme.gradients.mobileProfile} locations={isDesktopWeb ? [0, 0.18, 1] : [0, 0.18, 0.38, 1]} style={styles.background}>
+    <LinearGradient colors={isDesktopWeb ? theme.gradients.dashboard : soft.profile} locations={isDesktopWeb ? [0, 0.18, 1] : [0, 0.18, 0.38, 1]} style={styles.background}>
       <SafeAreaView style={styles.safeArea}>
         <ScreenHeader
           compact={!isDesktopWeb}
@@ -225,7 +227,7 @@ export default function HorseProfileScreen() {
           <DataSyncStatus />
           <Card style={styles.heroCard}>
             <View style={styles.heroTop}>
-              <View style={isDesktopWeb ? styles.heroIcon : styles.mobilePhoto}>
+              <View style={isDesktopWeb ? styles.heroIcon : [styles.mobilePhoto, soft.sunken, { borderRadius: 51 }]}>
                 {horse.image ? (
                   <PrivateImage compact source={horse.image} style={isDesktopWeb ? styles.heroIcon : styles.mobileImage} resizeMode="cover" accessibilityLabel={`Foto av ${horse.name}`} />
                 ) : <HorseIcon />}
@@ -294,7 +296,7 @@ export default function HorseProfileScreen() {
             {!isDesktopWeb && <View style={styles.overviewGrid}>
               {overview.map(item => (
                 <TouchableOpacity key={item.label} accessibilityRole="button" onPress={() => item.target === 'paddocks' ? router.push('/paddocks') : openSection(item.target)}
-                  accessibilityLabel={`${item.label}, ${item.value}`} style={styles.overviewTile} activeOpacity={0.75}>
+                  accessibilityLabel={`${item.label}, ${item.value}`} style={[styles.overviewTile, soft.card]} activeOpacity={0.75}>
                   <View style={styles.overviewIcon}><Ionicons name={item.icon} color={palette.primary} size={17} /></View>
                   <Text style={styles.overviewValue}>{item.value}</Text>
                   <Text style={styles.overviewLabel}>{item.label}</Text>
@@ -518,9 +520,10 @@ function SectionCard({
   children: React.ReactNode;
   inGrid?: boolean;
 }) {
+  const { styles, soft, palette } = useSoftScreen(baseStyles);
   const isDesktopWeb = useIsDesktopWeb();
   return (
-    <Card style={[styles.sectionCard, inGrid ? styles.sectionCardInGrid : null, !isDesktopWeb && styles.mobileSection]}>
+    <Card style={[styles.sectionCard, inGrid ? styles.sectionCardInGrid : null, !isDesktopWeb && [styles.mobileSection, soft.card]]}>
       <View style={styles.sectionHeader}>
         <View style={[styles.sectionIcon, !isDesktopWeb && styles.mobileSectionIcon]}>
           <Ionicons name={icon} size={16} color={palette.primary} />
@@ -533,6 +536,7 @@ function SectionCard({
 }
 
 function InfoRow({ label, value }: { label: string; value: string }) {
+  const { styles } = useSoftScreen(baseStyles);
   return (
     <View style={styles.infoRow}>
       <Text style={styles.infoLabel}>{label}</Text>
@@ -549,6 +553,7 @@ type DailyStatusEditorProps = {
 };
 
 function DailyStatusEditor({ status, canEdit, onUpdate, mobile }: DailyStatusEditorProps) {
+  const { styles, soft, palette } = useSoftScreen(baseStyles);
   const savingRef = React.useRef(false);
   const [saving, setSaving] = React.useState(false);
   const [failed, setFailed] = React.useState(false);
@@ -572,7 +577,7 @@ function DailyStatusEditor({ status, canEdit, onUpdate, mobile }: DailyStatusEdi
     <View style={styles.statusEditorRow}>
       <Text style={styles.statusEditorLabel}>{label}</Text>
       <View style={[styles.statusEditorButtons, mobile && styles.clear]}>
-        {mobile && <View pointerEvents="none" style={styles.mobileTrack} />}
+        {mobile && <View pointerEvents="none" style={[styles.mobileTrack, soft.sunken]} />}
         {(['in', 'out'] as const).map((option) => {
           const active = value === option;
           return (
@@ -592,7 +597,7 @@ function DailyStatusEditor({ status, canEdit, onUpdate, mobile }: DailyStatusEdi
                 !canEdit && styles.statusEditorButtonDisabled,
               ]}
             >
-              {mobile && active && <View testID="selected-surface" pointerEvents="none" style={styles.mobileChoice} />}
+              {mobile && active && <View testID="selected-surface" pointerEvents="none" style={[styles.mobileChoice, soft.pill]} />}
               <Text
                 style={[
                   styles.statusEditorButtonText,
@@ -692,6 +697,7 @@ function FeedPlanList({
   onDelete,
   onCheck,
 }: FeedPlanListProps) {
+  const { styles, palette } = useSoftScreen(baseStyles);
   const mobile = !useIsDesktopWeb();
   const [managedSlot, setManagedSlot] = React.useState<FeedSlot | null>(null);
   const [editing, setEditing] = React.useState<{ slot: FeedSlot; mode: 'override' | 'default' } | null>(null);
@@ -1024,6 +1030,7 @@ function FeedPlanForm({
   onCancel,
   onSubmit,
 }: FeedPlanFormProps) {
+  const { styles, palette } = useSoftScreen(baseStyles);
   const [planId] = React.useState(() => existing?.id ?? generateId());
   const [label, setLabel] = React.useState(existing?.label ?? '');
   const [amount, setAmount] = React.useState(existing?.amount ?? '');
@@ -1124,6 +1131,7 @@ function PlannedRidesEditor({
   onDelete,
   onComplete,
 }: PlannedRidesEditorProps) {
+  const { styles, palette } = useSoftScreen(baseStyles);
   const [creating, setCreating] = React.useState(false);
   const [draft, setDraft] = React.useState({ date: '', time: '', rideTypeId: '', note: '' });
   const [completing, setCompleting] = React.useState<{ id: string; length: string; note: string } | null>(null);
@@ -1486,6 +1494,7 @@ function CareEventsEditor({
   onCancel,
   onDelete,
 }: CareEventsEditorProps) {
+  const { styles, palette } = useSoftScreen(baseStyles);
   const [creating, setCreating] = React.useState(false);
   const newEventId = React.useRef<string | undefined>(undefined);
   const writePending = React.useRef(false);
@@ -1885,7 +1894,7 @@ function CareEventsEditor({
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   mobileEvent: { backgroundColor: '#F6F8FB', padding: 14, gap: 12, borderRadius: 16 },
   mobileEventMeta: { fontSize: 14, lineHeight: 20 },
   overviewGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
@@ -1902,7 +1911,7 @@ const styles = StyleSheet.create({
   mealCheck: { minHeight: 44, backgroundColor: '#E8F4FF', borderWidth: 0 },
   stableName: { textAlign: 'center', fontFamily: theme.fonts.medium, fontSize: 14, color: palette.secondaryText },
   mobileContent: { paddingHorizontal: '5%', gap: 18, paddingBottom: 40 },
-  mobilePhoto: { width: '27%', minWidth: 76, maxWidth: 92, aspectRatio: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 46, overflow: 'hidden', backgroundColor: palette.surfaceTint },
+  mobilePhoto: { width: 102, height: 102, padding: 10, alignItems: 'center', justifyContent: 'center', borderRadius: 46, overflow: 'hidden', backgroundColor: palette.surfaceTint },
   mobileImage: { width: '100%', height: '100%', borderRadius: 46 },
   mobileName: { fontSize: 22, lineHeight: 27, letterSpacing: -0.35 },
   clear: { backgroundColor: 'transparent', borderWidth: 0 },

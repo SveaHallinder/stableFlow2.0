@@ -52,6 +52,7 @@ function screenHarness(horseStableCanEdit, hasHorseStableAccess = true) {
       return { state, derived: { permissions }, actions };
     } };
     if (name === '@/context/AuthContext') return { useAuth: () => ({ user: { id: 'viewer' } }) };
+    if (name === '@/design/softUI') return { useSoftScreen: styles => ({ styles, soft: {}, palette: {} }) };
     if (name === '@/components/theme') return { theme: { colors, gradients: { background: [] }, fonts: {} } };
     if (name === '@/design/tokens') return { color: {}, radius: {} };
     if (name === '@/hooks/useIsDesktopWeb') return { useIsDesktopWeb: () => true };

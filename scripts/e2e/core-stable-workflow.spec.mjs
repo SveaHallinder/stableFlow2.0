@@ -180,7 +180,7 @@ test('quick completion and notice resolution require a deliberate choice', async
   await boot(page);
   const mark = button(page, 'Öppna mitt pass').locator('..').getByRole('button', { name: 'Markera Morgonfodring klart' });
   const resolve = button(page, 'Markera Grinden till Vinterhagen är trög som löst');
-  await expect(resolve).toHaveText('Markera som löst');
+  await expect(resolve).toHaveText('Löst');
   for (const action of [mark, resolve]) {
     const dialogs = [];
     page.once('dialog', async dialog => {
@@ -196,9 +196,24 @@ test('quick completion and notice resolution require a deliberate choice', async
   }
 });
 
+test('mobile theme persists on reload and stays out of desktop', async ({ page }) => {
+  await boot(page);
+  const title = page.getByRole('heading', { name: 'Idag', exact: true });
+  await button(page, 'Öppna mer').click();
+  const toggle = page.getByRole('switch', { name: 'Mörkt läge' });
+  await toggle.click();
+  await expect(toggle).toBeChecked();
+  await page.reload();
+  await expect(title).toHaveCSS('color', 'rgb(241, 245, 249)');
+  await page.setViewportSize({ width: 1366, height: 930 });
+  await expect(title).toHaveCSS('color', 'rgb(20, 24, 31)');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(title).toHaveCSS('color', 'rgb(241, 245, 249)');
+});
+
 test('the main tabs keep the light palette and never use text heavier than medium', async ({ page }) => {
   await boot(page);
-  await expect(page.getByRole('heading', { name: 'Idag', exact: true })).toHaveCSS('color', 'rgb(20, 24, 31)');
+  await expect(page.getByRole('heading', { name: 'Idag', exact: true })).toHaveCSS('color', 'rgb(17, 24, 39)');
   for (const tab of ['Idag', 'Hästar', 'Schema', 'Flöde', 'Chatt']) {
     if (tab !== 'Idag') await navigateTab(page, tab);
     const heavy = await page.locator('body *:visible').evaluateAll(elements => elements
@@ -327,7 +342,7 @@ test('open shifts fit above the bottom bar on a small phone', async ({ page }) =
   await navigateTab(page, 'Schema');
   await button(page, 'Lediga').click();
   const claim = button(page, 'Ta Lunchfodring');
-  await checkMobileAction(claim, 'rgb(20, 24, 31)');
+  await checkMobileAction(claim, 'rgb(33, 150, 243)');
   await expect(claim).toBeInViewport({ ratio: 1 });
   const bounds = await claim.boundingBox();
   expect(bounds.y + bounds.height).toBeLessThanOrEqual((await page.getByRole('tab', { name: 'Idag' }).boundingBox()).y);
@@ -346,7 +361,7 @@ test('the only planned meal is visible before expanding the full stable', async 
   const openPass = button(page, 'Öppna mitt pass');
   const completePass = openPass.locator('..').getByRole('button', { name: 'Markera Morgonfodring klart' });
   await expect(completePass).toContainText('Pass klart');
-  await checkMobileAction(completePass, 'rgb(20, 24, 31)');
+  await checkMobileAction(completePass, 'rgb(33, 150, 243)');
   expect((await completePass.boundingBox()).width).toBeLessThanOrEqual(144);
   const tabBarTop = (await page.getByRole('tab', { name: 'Idag' }).boundingBox()).y;
   for (const action of [openPass, completePass]) {
@@ -355,7 +370,7 @@ test('the only planned meal is visible before expanding the full stable', async 
     expect(bounds.y + bounds.height).toBeLessThanOrEqual(tabBarTop);
   }
   await expect(visibleText(page, 'Avprickat · 0/1 planerat mål')).toBeVisible();
-  await checkMobileAction(button(page, 'Fodrat'), 'rgb(228, 242, 255)');
+  await checkMobileAction(button(page, 'Fodrat'), 'rgb(247, 249, 251)');
   await button(page, 'Öppna hästprofil för Saga').click();
   await expect(visibleText(page, 'Dagens status')).toBeVisible();
   await expect(page.getByRole('tab', { name: 'Hästar', selected: true })).toBeVisible();
@@ -402,9 +417,9 @@ test('Idag → claim and complete the same assignment → updated Today counts',
   await expect(button(page, 'Lediga')).toContainText('Lediga (0)');
   await visibleText(page, 'Mina').click();
   await expect(button(page, 'Markera Lunchfodring klart')).toContainText('Pass klart');
-  await checkMobileAction(button(page, 'Markera Morgonfodring klart'), 'rgb(20, 24, 31)');
-  await checkMobileAction(button(page, 'Markera Lunchfodring klart'), 'rgb(228, 242, 255)');
-  await expect(button(page, 'Släpp Lunchfodring')).not.toHaveCSS('background-color', 'rgb(20, 24, 31)');
+  await checkMobileAction(button(page, 'Markera Morgonfodring klart'), 'rgb(33, 150, 243)');
+  await checkMobileAction(button(page, 'Markera Lunchfodring klart'), 'rgb(247, 249, 251)');
+  await expect(button(page, 'Släpp Lunchfodring')).not.toHaveCSS('background-color', 'rgb(33, 150, 243)');
   await button(page, 'Markera Lunchfodring klart').click();
   await expect(button(page, 'Markera Lunchfodring klart')).toHaveCount(0);
   await navigateTab(page, 'Idag');
@@ -762,10 +777,10 @@ test('horse status shows the selected position without changing the night settin
   const outside = button(page, 'Dag: Ute');
   const inside = button(page, 'Dag: Inne');
   await expect(outside).toHaveAttribute('aria-pressed', 'true');
-  await expect(outside.getByTestId('selected-surface')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(outside.getByTestId('selected-surface')).toHaveCSS('background-color', 'rgb(247, 249, 251)');
   await inside.click();
   await expect(inside).toHaveAttribute('aria-pressed', 'true');
-  await expect(inside.getByTestId('selected-surface')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(inside.getByTestId('selected-surface')).toHaveCSS('background-color', 'rgb(247, 249, 251)');
   await expect(outside.getByTestId('selected-surface')).toHaveCount(0);
   await expect(outside).toHaveAttribute('aria-pressed', 'false');
   await expect(button(page, 'Natt: Inne')).toHaveAttribute('aria-pressed', 'true');

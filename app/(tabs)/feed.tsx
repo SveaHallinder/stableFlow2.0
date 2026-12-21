@@ -1,3 +1,4 @@
+import { useSoftScreen } from '@/design/softUI';
 import React from 'react';
 import Animated from 'react-native-reanimated';
 import { ListRowMotion, useRowMovement } from '@/components/ListMotion';
@@ -48,6 +49,7 @@ const IMAGE_QUALITY = 0.7;
 const IMAGE_ASPECT: [number, number] = [1, 1];
 
 export default function FeedScreen() {
+  const { styles, soft, palette } = useSoftScreen(baseStyles);
   const isDesktopWeb = useIsDesktopWeb();
   const rowMovement = useRowMovement();
   const { width } = useWindowDimensions();
@@ -654,7 +656,7 @@ export default function FeedScreen() {
         <Text style={styles.loadMoreText}>Inga fler inlägg</Text>
       </View>
     );
-  }, [handleLoadMore, postCards.length, postsHasMore, postsLoadError, postsLoadingMore]);
+  }, [handleLoadMore, postCards.length, postsHasMore, postsLoadError, postsLoadingMore, palette.primary, styles]);
 
   const groupSections = React.useMemo(() => {
     const sections: {
@@ -886,7 +888,7 @@ export default function FeedScreen() {
 
 
   const composerClosedCard = !canPublishPost || isComposerOpen ? null : !isDesktopWeb ? (
-      <TouchableOpacity style={styles.mobileComposer} accessibilityRole="button" accessibilityLabel="Skriv nytt inlägg"
+      <TouchableOpacity style={[styles.mobileComposer, soft.card, { paddingHorizontal: 16 }]} accessibilityRole="button" accessibilityLabel="Skriv nytt inlägg"
         onPress={handleOpenComposer} activeOpacity={0.85}>
         <Avatar source={currentUser?.avatar} style={[styles.composerAvatar, styles.mobileAvatar]} />
         <Text style={styles.mobilePrompt}>Skriv en uppdatering…</Text>
@@ -926,7 +928,7 @@ export default function FeedScreen() {
   ) : null;
 
   const importantAlertsStrip = importantAlerts.length ? (
-    <Card tone="muted" padded={false} style={[styles.importantAlertsCard, !isDesktopWeb && styles.mobileImportant, !isDesktopWeb && importantAlerts.some(alert => alert.severity === 'urgent') && styles.mobileUrgent]}>
+    <Card tone="muted" padded={false} style={[styles.importantAlertsCard, !isDesktopWeb && styles.mobileImportant, !isDesktopWeb && importantAlerts.some(alert => alert.severity === 'urgent') && styles.mobileUrgent, !isDesktopWeb && soft.card]}>
       <View style={styles.importantAlertsHeader}>
         <Text style={styles.importantAlertsTitle}>Viktigt i stallet</Text>
         <Text style={styles.importantAlertsMeta}>{`${importantAlerts.length} ${importantAlerts.length === 1 ? 'aktivt' : 'aktiva'}`}</Text>
@@ -1139,7 +1141,7 @@ export default function FeedScreen() {
   };
 
   return (
-    <LinearGradient colors={isDesktopWeb ? gradients.dashboard : gradients.mobileDashboard} locations={isDesktopWeb ? [0, 0.18, 1] : [0, 0.1, 0.24, 1]} style={styles.background}>
+    <LinearGradient colors={isDesktopWeb ? gradients.dashboard : soft.background} locations={isDesktopWeb ? [0, 0.18, 1] : [0, 0.1, 0.24, 1]} style={styles.background}>
       <SafeAreaView edges={['top', 'left', 'right']} style={styles.safeArea}>
         <ScreenHeader
           compact={!isDesktopWeb}
@@ -1275,7 +1277,7 @@ export default function FeedScreen() {
                         <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={[styles.filterChipText, compact && styles.compactFilterLabel, activeGroup && styles.filterChipTextActive, { flexShrink: 1 }]}>
                           {activeGroup?.name ?? 'Grupper'}
                         </Text>
-                        <Feather name={groupFiltersOpen ? 'chevron-up' : 'chevron-down'} size={narrow ? 12 : 14} color={activeGroup ? '#064F8B' : palette.primaryText} />
+                        <Feather name={groupFiltersOpen ? 'chevron-up' : 'chevron-down'} size={narrow ? 12 : 14} color={activeGroup ? soft.link : palette.primaryText} />
                       </Pill>
                     </TouchableOpacity>
                   ) : null}
@@ -1287,6 +1289,7 @@ export default function FeedScreen() {
                 {composerCard}
               </View>
             }
+            ItemSeparatorComponent={PostSpacing}
             ListEmptyComponent={<View style={styles.flatListEmpty}>{emptyState}</View>}
             ListFooterComponent={
               postCards.length > 0 ? (
@@ -1305,7 +1308,11 @@ export default function FeedScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function PostSpacing() {
+  return <View style={{ height: 18 }} />;
+}
+
+const baseStyles = StyleSheet.create({
   mobileImportant: { backgroundColor: '#FFF8EB', borderLeftWidth: 0, borderRadius: 16 },
   mobileUrgent: { backgroundColor: '#FFECE9' },
   mobileContent: { gap: 0, paddingHorizontal: 20, paddingTop: 12 },
@@ -1363,7 +1370,7 @@ const styles = StyleSheet.create({
   },
   flatListHeader: {
     gap: 16,
-    marginBottom: 0,
+    marginBottom: 18,
   },
   flatListEmpty: {
     marginBottom: space.xl,

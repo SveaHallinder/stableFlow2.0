@@ -1,3 +1,5 @@
+import { useSoftScreen } from '@/design/softUI';
+import { ModeSwitch } from '@/components/SoftControls';
 import { MotionModal as Modal } from '@/components/Motion';
 import React from 'react';
 import {
@@ -78,6 +80,7 @@ export function useMoreMenuOptional() {
 }
 
 function MoreSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+  const { styles, palette } = useSoftScreen(baseStyles);
   const router = useRouter();
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
@@ -120,7 +123,7 @@ function MoreSheet({ visible, onClose }: { visible: boolean; onClose: () => void
       activeOpacity={0.8}
     >
       <View style={styles.icon}>
-        {item.horse ? <AppIcon name="horse" size={22} /> : <Ionicons name={item.icon} size={21} color={palette.primaryText} />}
+        {item.horse ? <AppIcon name="horse" color={palette.primaryText} size={22} /> : <Ionicons name={item.icon} size={21} color={palette.primaryText} />}
       </View>
       <View style={styles.rowText}>
         <Text style={styles.rowTitle}>{item.title}</Text>
@@ -141,8 +144,9 @@ function MoreSheet({ visible, onClose }: { visible: boolean; onClose: () => void
         />
         <View style={[styles.sheet, { paddingBottom: Math.max(20, insets.bottom + 8) }]}>
           <View style={styles.handle} />
-          <View style={styles.header}>
+          <View style={[styles.header, { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }]}>
             <Text accessibilityRole="header" style={styles.title}>Mer</Text>
+            <ModeSwitch />
           </View>
           <ScrollView
             style={styles.scroll}
@@ -195,7 +199,7 @@ function MoreSheet({ visible, onClose }: { visible: boolean; onClose: () => void
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   overlay: { flex: 1, justifyContent: 'flex-end' },
   backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(15, 23, 42, 0.35)' },
   sheet: {

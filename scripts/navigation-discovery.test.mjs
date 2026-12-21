@@ -71,6 +71,7 @@ function renderModule(path, {
         },
       }),
     },
+    '@/design/softUI': { useSoftUI: () => ({}), useSoftScreen: styles => ({ styles, soft: {}, palette: {} }) },
     '@/components/theme': { theme: { colors: { background: '#fff', surface: '#fff', surfaceTint: '#f5f5f5', border: '#ddd', primaryText: '#111', secondaryText: '#666', primary: '#09f' }, fonts: { regular: 'Inter', semibold: 'Inter-SemiBold' } } },
     '@/design/system': { systemFonts: { regular: 'Inter', medium: 'Inter-Medium', semibold: 'Inter-SemiBold' }, systemPalette: { textPrimary: '#111', textSecondary: '#666', surfaceAlt: '#eee' } },
     '@/components/Primitives': { Card: 'Card', HeaderIconButton: 'HeaderIconButton', HeaderActionButton: 'HeaderActionButton', Button: 'Button', Chip: 'Chip', SectionHeader: 'SectionHeader', ListRow: 'ListRow' },

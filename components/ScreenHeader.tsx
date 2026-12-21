@@ -1,3 +1,4 @@
+import { useSoftScreen } from '@/design/softUI';
 import React from 'react';
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, TouchableOpacity, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
@@ -35,6 +36,7 @@ type ScreenHeaderProps = {
 const primaryPaths = new Set(['/', '/stable-horses', '/calendar', '/feed', '/messages']);
 
 function AccountShortcut() {
+  const { styles, soft } = useSoftScreen(baseStyles);
   const router = useRouter();
   const moreMenu = useMoreMenuOptional();
   const { state } = useAppData();
@@ -50,14 +52,14 @@ function AccountShortcut() {
         }
         router.push('/menu');
       }}
-      style={styles.accountButton}
+      style={[styles.accountButton, soft.pill]}
       activeOpacity={0.8}
     >
       {user?.avatar ? <Avatar source={user.avatar} style={styles.avatar} /> : (
         <Text style={styles.initials}>{user?.name?.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toLocaleUpperCase('sv-SE') || '·'}</Text>
       )}
-      <View style={styles.accountIndicator}>
-        <Ionicons name="chevron-down" size={14} color={systemPalette.textPrimary} />
+      <View style={[styles.accountIndicator, { backgroundColor: soft.control }]}>
+        <Ionicons name="chevron-down" size={14} color={soft.text} />
       </View>
     </TouchableOpacity>
   );
@@ -68,6 +70,7 @@ export const ScreenHeader = ({
   showLogo = true, subtitle, meta, primaryActionLabel, onPressPrimaryAction,
   primaryAction, primaryActionDisabled,
 }: ScreenHeaderProps) => {
+  const { styles, soft } = useSoftScreen(baseStyles);
   const router = useRouter();
   const pathname = usePathname();
   const params = useGlobalSearchParams();
@@ -80,7 +83,7 @@ export const ScreenHeader = ({
   const showAccount = !isDesktopWeb && primaryPaths.has(pathname) && fromOnboarding !== '1';
   const Mark = inverse ? WhiteLogo : Logo;
   const resolvedLeft = left !== undefined ? left : showLogo && !isDesktopWeb ? (
-    <View style={styles.logo}><Mark width={24} height={27} /></View>
+    <View style={[styles.logo, soft.pill, { borderRadius: 14 }]}><Mark width={24} height={27} /></View>
   ) : null;
   const resolvedRight = right !== undefined ? right : primaryAction ?? (primaryActionLabel ? (
     <HeaderActionButton compact={compact} label={primaryActionLabel} style={isNarrow && styles.narrowAction} onPress={onPressPrimaryAction} disabled={primaryActionDisabled} />
@@ -92,7 +95,7 @@ export const ScreenHeader = ({
         router.push('/search');
       }
     })}>
-      <Ionicons name="search-outline" size={compact ? 18 : 21} color={systemPalette.textPrimary} />
+      <Ionicons name="search-outline" size={compact ? 18 : 21} color={isDesktopWeb ? systemPalette.textPrimary : soft.text} />
     </HeaderIconButton>
   ) : null);
 
@@ -115,7 +118,7 @@ export const ScreenHeader = ({
 
 export default ScreenHeader;
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   inverseTitle: { color: systemPalette.textInverse },
   inverseSubtitle: { color: systemPalette.textInverse },
   header: {
@@ -128,7 +131,7 @@ const styles = StyleSheet.create({
     gap: space.tight,
   },
   leading: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: space.tight },
-  logo: { width: 24, height: 27, alignItems: 'center', justifyContent: 'center' },
+  logo: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   titleStack: { flex: 1, minWidth: 0, gap: 1 },
   title: {
     fontFamily: systemFonts.medium,
@@ -146,7 +149,7 @@ const styles = StyleSheet.create({
   desktopHeader: { minHeight: 80, paddingVertical: 16, paddingHorizontal: space.micro },
   titleDesktop: { fontSize: 30, lineHeight: 38, letterSpacing: -0.9 },
   compactHeader: { minHeight: 60, paddingHorizontal: 20, paddingVertical: 8 },
-  compactTitle: { fontSize: 23, lineHeight: 29, letterSpacing: -0.45 },
+  compactTitle: { fontSize: 20, lineHeight: 25, letterSpacing: -0.45 },
   headerNarrow: { paddingHorizontal: 14, gap: space.micro },
   narrowAction: { paddingHorizontal: space.tight },
   leadingNarrow: { gap: 8 },
@@ -170,7 +173,7 @@ const styles = StyleSheet.create({
     backgroundColor: systemPalette.surfaceAlt,
     color: systemPalette.textPrimary,
     fontFamily: systemFonts.medium,
-    fontSize: 10,
+    fontSize: 12,
   },
   accountIndicator: { position: 'absolute', right: 0, bottom: 1, backgroundColor: systemPalette.surface, width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
 });

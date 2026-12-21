@@ -1,3 +1,4 @@
+import { useSoftScreen } from '@/design/softUI';
 import React from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
@@ -31,6 +32,7 @@ export function StableSwitcher({
   showAccess = false,
   disabled = false,
 }: StableSwitcherProps) {
+  const { styles } = useSoftScreen(baseStyles);
   const desktop = useIsDesktopWeb();
   const { state, actions } = useAppData();
   const { stables, currentStableId, users, currentUserId } = state;
@@ -128,7 +130,7 @@ export function StableSwitcher({
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   single: { minHeight: 44, paddingHorizontal: '5%', justifyContent: 'center' },
   // The title and subtitle share one 44 pt hit area, without a second toolbar.
   captionButton: { marginTop: -26, paddingTop: 26, minHeight: 44, alignSelf: 'flex-start', maxWidth: '100%' },

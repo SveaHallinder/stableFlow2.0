@@ -2,7 +2,7 @@ import { space } from '@/design/tokens';
 import React from 'react';
 import { Tabs, useGlobalSearchParams, usePathname } from 'expo-router';
 import { BottomTabBar } from 'expo-router/js-tabs';
-import { Easing, StatusBar, Text, View, StyleSheet } from 'react-native';
+import { Easing, StatusBar, Text, View, StyleSheet, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useReducedMotion } from '@/components/Motion';
 import { BrandSplash } from '@/components/Loading';
@@ -13,7 +13,7 @@ import { useAppData } from '@/context/AppDataContext';
 import { unreadChatBadge } from '@/lib/chatReadReceipts';
 import { useAuth } from '@/context/AuthContext';
 import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
-import { TAB_BAR_HEIGHT } from '@/hooks/useBottomInset';
+import { useSoftUI } from '@/design/softUI';
 import { registerTodayHomeReset } from '@/lib/todayNavigation';
 
 const palette = theme.colors;
@@ -66,6 +66,9 @@ export default function TabLayout() {
   const isDesktopWeb = useIsDesktopWeb();
   const insets = useSafeAreaInsets();
   const path = usePathname();
+  const soft = useSoftUI();
+  const { width } = useWindowDimensions();
+  const small = width <= 360;
   const reduced = useReducedMotion();
   const { state: appState } = useAppData();
   const searchParams = useGlobalSearchParams();
@@ -89,7 +92,17 @@ export default function TabLayout() {
         const { state } = props;
         const index = state.routes[state.index].name === '(today)' && origin
           ? state.routes.findIndex((route) => route.name === origin) : -1;
-        return <BottomTabBar {...props} state={index < 0 ? state : { ...state, index }} />;
+        const active = state.routes[index < 0 ? state.index : index];
+        const selected = props.descriptors[active.key];
+        const descriptors = {
+          ...props.descriptors,
+          [active.key]: { ...selected, options: { ...selected.options, tabBarItemStyle: [styles.tabBarItem, soft.sunken] } },
+        };
+        return (
+          <View style={{ backgroundColor: soft.canvas }}>
+            <BottomTabBar {...props} descriptors={descriptors} state={index < 0 ? state : { ...state, index }} />
+          </View>
+        );
       }}
       screenListeners={({ navigation, route }) => ({
         tabPress: (event) => {
@@ -106,12 +119,15 @@ export default function TabLayout() {
         headerShown: false,
         animation: reduced ? 'none' : 'fade',
         transitionSpec: reduced ? undefined : { animation: 'timing', config: { duration: 150, easing: Easing.out(Easing.cubic) } },
-        sceneStyle: { backgroundColor: '#F6F8FB' },
+        sceneStyle: { backgroundColor: isDesktopWeb ? '#F6F8FB' : soft.canvas },
         tabBarStyle: hideTabs || isDesktopWeb
           ? styles.tabBarHidden
-          : [styles.tabBar, { height: TAB_BAR_HEIGHT, marginBottom: Math.max(10, insets.bottom), paddingBottom: 2 }],
-        tabBarActiveTintColor: '#FFFFFF',
-        tabBarInactiveTintColor: '#BBC3CF',
+          : [styles.tabBar, soft.dock, {
+              height: small ? 56 : 66, marginBottom: Math.max(small ? 6 : 12, insets.bottom),
+              paddingVertical: small ? 4 : 6, paddingBottom: small ? 4 : 6,
+            }],
+        tabBarActiveTintColor: soft.dark ? soft.link : palette.primary,
+        tabBarInactiveTintColor: soft.muted,
         tabBarActiveBackgroundColor: 'transparent',
         tabBarItemStyle: styles.tabBarItem,
         tabBarLabelPosition: 'below-icon',
@@ -160,7 +176,7 @@ export default function TabLayout() {
 
   if (!isDesktopWeb || hideTabs) return (
     <>
-      <StatusBar barStyle="dark-content" />
+      <StatusBar barStyle={soft.dark ? "light-content" : "dark-content"} />
       {tabs}
     </>
   );
@@ -175,9 +191,7 @@ export default function TabLayout() {
 const styles = StyleSheet.create({
   loading: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: palette.background },
   tabBar: {
-    marginHorizontal: 14, marginTop: 4, borderRadius: 28,
-    backgroundColor: '#101318', borderTopWidth: 0,
-    paddingTop: 2, paddingHorizontal: 4, elevation: 2,
+    marginHorizontal: 14, marginTop: 6, borderTopWidth: 0, paddingHorizontal: 6, elevation: 0,
   },
   tabBarItem: { minHeight: 48, minWidth: 48, paddingVertical: 0, justifyContent: 'center' },
   chatBadge: { backgroundColor: palette.primary, color: palette.inverseText, fontSize: 12, top: 0, end: -8, minWidth: 16, height: 16, lineHeight: 16, borderRadius: 8, maxWidth: 29, paddingHorizontal: 2 },

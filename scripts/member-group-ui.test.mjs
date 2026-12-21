@@ -40,6 +40,7 @@ function fixture({ owner = true, viewer = 'me', participants = ['me', 'a', 'b'],
     if (name === '@/hooks/useBottomInset') return { useBottomInset: () => 120, TAB_BAR_HEIGHT: 64 };
     if (name === '@/components/ToastProvider') return { useToast: () => ({ showToast() {} }) };
     if (name === '@/lib/chatReadReceipts') return readHelpers.exports;
+    if (name === '@/design/softUI') return { useSoftScreen: styles => ({ styles, soft: {}, palette: {} }) };
     if (name === '@/components/theme') return { theme: { colors: {}, shadows: {}, fonts: {}, gradients: { background: [] } } };
     if (name === '@/design/system') return { systemPalette: {} };
     if (name === '@/design/tokens') return { radius: {}, space: { screenMargin: 16, cardPadding: 16, touchTarget: 48, tight: 8, default: 16, section: 24, micro: 4, xs: 4, sm: 8, md: 16, lg: 24, xl: 32 }, typeScale: { xs: 12, sm: 14, md: 16, lg: 20, xl: 24, hero: 32 }, layout: { tabBarHeight: 64 }, color: {} };
