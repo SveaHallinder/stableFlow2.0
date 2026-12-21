@@ -1,3 +1,4 @@
+import { useSoftScreen } from '@/design/softUI';
 import { mobileDate } from '@/lib/mobileDate';
 import { MotionModal as Modal } from '@/components/Motion';
 import { sourceTab } from '@/lib/todayNavigation';
@@ -21,7 +22,7 @@ import { theme } from '@/components/theme';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { DataSyncStatus } from '@/components/DataSyncStatus';
 import { PrivateImage } from '@/components/PrivateImage';
-import { HeaderIconButton, Card, mobileUI } from '@/components/Primitives';
+import { HeaderIconButton, Card, mobileUI as baseMobileUI } from '@/components/Primitives';
 import { StableSwitcher } from '@/components/StableSwitcher';
 import { color, radius, space } from '@/design/tokens';
 import { useAppData, resolveStableSettings } from '@/context/AppDataContext';
@@ -141,6 +142,8 @@ async function openPrintDialog(html: string) {
 }
 
 export default function PaddocksScreen() {
+  const { styles, palette, soft } = useSoftScreen(baseStyles);
+  const { styles: mobileUI } = useSoftScreen(baseMobileUI);
   const router = useRouter();
   const toast = useToast();
   const { state, actions, derived } = useAppData();
@@ -517,7 +520,7 @@ export default function PaddocksScreen() {
   }, [from, navigation, router]);
 
   return (
-    <LinearGradient colors={isDesktopWeb ? theme.gradients.background : theme.gradients.mobileDashboard} locations={isDesktopWeb ? undefined : [0, 0.1, 0.24, 1]} style={styles.background}>
+    <LinearGradient colors={isDesktopWeb ? theme.gradients.background : soft.background} locations={isDesktopWeb ? undefined : [0, 0.1, 0.24, 1]} style={styles.background}>
       <SafeAreaView style={[styles.safeArea, !isDesktopWeb && { backgroundColor: 'transparent' }]}>
         <>
             <ScreenHeader
@@ -1036,7 +1039,7 @@ export default function PaddocksScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   mobileDate: { backgroundColor: '#F3F7FB', paddingVertical: 2, borderWidth: 0 },
   addPaddock: { backgroundColor: color.accent, paddingVertical: 10, paddingHorizontal: 18, minHeight: 44, alignSelf: 'flex-end' },
   mobileList: { gap: 20 },

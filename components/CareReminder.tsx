@@ -1,3 +1,4 @@
+import { useSoftScreen } from '@/design/softUI';
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Card } from '@/components/Primitives';
@@ -36,6 +37,7 @@ export function CareReminderFields(props: CareReminderProps) {
 }
 
 function CareReminderForm({ scope, event, horseName, recipients, canEdit, today, onSave, initialPlan = null, saveTimeoutMs = 15_000 }: CareReminderProps) {
+  const { styles, palette } = useSoftScreen(baseStyles);
   const [draft, setDraft] = React.useState<CareReminderDraft>(() => initialPlan ? { nextDate: initialPlan.nextDate, recipientUserIds: [...initialPlan.recipientUserIds] } : emptyCareReminderDraft());
   const [phase, setPhase] = React.useState<'idle' | 'saving' | 'rejected' | 'uncertain' | 'saved'>('idle');
   const [reason, setReason] = React.useState<string | null>(null);
@@ -171,7 +173,8 @@ function CareReminderForm({ scope, event, horseName, recipients, canEdit, today,
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
+  reminderContent: { gap: 10 },
   card: { padding: 20, gap: 12 },
   heading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   title: { fontSize: 19, fontWeight: '500', color: palette.primaryText },
@@ -203,6 +206,7 @@ const styles = StyleSheet.create({
 
 // This connected caller reuses current account/permission state without changing AuthContext.
 export function CareReminder({ event, horseId, horseName }: { event: CareEvent; horseId: string; horseName: string }) {
+  const { styles } = useSoftScreen(baseStyles);
   const { state, derived } = useAppData();
   const { user, loading, pendingAccountDeletionId } = useAuth();
   const [open, setOpen] = React.useState(false);
@@ -249,7 +253,7 @@ export function CareReminder({ event, horseId, horseName }: { event: CareEvent; 
   const visible = loaded?.scope === scope && loaded.retry === retry ? loaded : null;
   const capturedEpoch = accountEpoch.current;
   const isCurrent = () => current.current === context && context.canEdit && context.open && accountEpoch.current === capturedEpoch;
-  return <View style={{ gap: 10 }}>
+  return <View style={styles.reminderContent}>
     <TouchableOpacity accessibilityRole="button" disabled={!canRead} onPress={() => setOpen(value => !value)} style={{ minHeight: 44, justifyContent: 'center' }}>
       <Text style={styles.link}>{open ? 'Stäng påminnelse' : 'Nästa datum och påminnelse'}</Text>
     </TouchableOpacity>

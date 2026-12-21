@@ -1,3 +1,4 @@
+import { useSoftScreen } from '@/design/softUI';
 import { MotionModal as Modal } from '@/components/Motion';
 import React from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
@@ -13,12 +14,14 @@ import { generateId } from '@/lib/ids';
 const palette = theme.colors;
 
 function GroupButton({ label, accessibilityLabel = label, onPress, disabled = false, destructive = false }: { label: string; accessibilityLabel?: string; onPress: () => void; disabled?: boolean; destructive?: boolean }) {
+  const { styles } = useSoftScreen(baseStyles);
   return <TouchableOpacity accessibilityRole="button" accessibilityLabel={accessibilityLabel} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={[styles.button, disabled && styles.disabled]}>
     <Text style={[styles.buttonText, destructive && styles.destructive]}>{label}</Text>
   </TouchableOpacity>;
 }
 
 function MemberPicker({ members, selected, onToggle, disabled, maxSelected }: { members: UserProfile[]; selected: string[]; onToggle: (id: string) => void; disabled: boolean; maxSelected: number }) {
+  const { styles, palette } = useSoftScreen(baseStyles);
   return <ScrollView style={styles.memberList} nestedScrollEnabled keyboardShouldPersistTaps="handled">
     {members.length ? members.map(member => {
       const checked = selected.includes(member.id);
@@ -33,6 +36,7 @@ function MemberPicker({ members, selected, onToggle, disabled, maxSelected }: { 
 }
 
 export function MemberGroupCreateForm({ onCreated, onBusyChange }: { onCreated: (group: MessagePreview) => void; onBusyChange?: (busy: boolean) => void }) {
+  const { styles, palette } = useSoftScreen(baseStyles);
   const { state, actions } = useAppData();
   const [title, setTitle] = React.useState('');
   const [search, setSearch] = React.useState('');
@@ -106,6 +110,7 @@ export function MemberGroupCreateForm({ onCreated, onBusyChange }: { onCreated: 
 
 type GroupMode = 'overview' | 'rename' | 'add' | 'transfer' | 'leave';
 export function MemberGroupModal({ conversationId, onClose, onLeft, onLeaveGroup }: { conversationId: string; onClose: () => void; onLeft: () => void; onLeaveGroup?: (input: LeaveMemberGroupInput) => Promise<ActionResult<LeaveMemberGroupReceipt>> }) {
+  const { styles, palette } = useSoftScreen(baseStyles);
   const { state, actions } = useAppData();
   const group = state.messages.find(item => item.id === conversationId && item.chatKind === 'custom');
   const [mode, setMode] = React.useState<GroupMode>('overview');
@@ -236,7 +241,7 @@ export function MemberGroupModal({ conversationId, onClose, onLeft, onLeaveGroup
   </Modal>;
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   form: { gap: 12 },
   label: { fontFamily: theme.fonts.medium, fontSize: 14, color: palette.primaryText },
   hint: { fontFamily: theme.fonts.regular, fontSize: 13, lineHeight: 20, color: palette.secondaryText },

@@ -1,3 +1,4 @@
+import { useSoftScreen } from '@/design/softUI';
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { theme } from '@/components/theme';
@@ -17,6 +18,7 @@ export type AccountMediaProps = {
   onReload: () => void;
 };
 export function AccountMedia(props: AccountMediaProps) {
+  const { styles } = useSoftScreen(baseStyles);
   const [phase, setPhase] = React.useState<'idle' | 'confirm' | 'pending' | 'uncertain' | 'done'>('idle');
   const [reason, setReason] = React.useState<string | null>(null);
   const [attemptCount, setAttemptCount] = React.useState(0);
@@ -140,7 +142,7 @@ export function AccountMedia(props: AccountMediaProps) {
     <TouchableOpacity accessibilityRole="button" accessibilityLabel="Kontrollera filstatus" onPress={() => { if (alive.current && current.current.scope === scope && !pending.current) current.current.props.onReload(); }} disabled={phase === 'pending'}><Text style={styles.link}>Kontrollera filstatus</Text></TouchableOpacity>
   </View>;
 }
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   panel: { gap: 12, paddingVertical: 16, borderTopWidth: 1, borderColor: palette.border },
   title: { fontSize: 16, fontWeight: '500', color: palette.primaryText },
   body: { fontSize: 13, lineHeight: 20, color: palette.secondaryText },

@@ -1,3 +1,4 @@
+import { useSoftScreen } from '@/design/softUI';
 import { MotionModal as Modal } from '@/components/Motion';
 import React from 'react';
 import {
@@ -74,6 +75,7 @@ type FeedbackModalProps = {
 };
 
 export function FeedbackModal({ visible, onClose }: FeedbackModalProps) {
+  const { styles, palette } = useSoftScreen(baseStyles);
   const insets = useSafeAreaInsets();
   const pathname = usePathname();
   const toast = useToast();
@@ -231,7 +233,7 @@ export function FeedbackModal({ visible, onClose }: FeedbackModalProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   overlay: {
     flex: 1,
     justifyContent: 'flex-end',

@@ -1,10 +1,11 @@
+import { useSoftScreen } from '@/design/softUI';
 import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useRouter, type Href } from 'expo-router';
 import { OnboardingShell } from '@/components/OnboardingShell';
-import { Card, mobileUI } from '@/components/Primitives';
+import { Card, mobileUI as baseMobileUI } from '@/components/Primitives';
 import { theme } from '@/components/theme';
 import { radius } from '@/design/tokens';
 import { resolveStableSettings, useAppData } from '@/context/AppDataContext';
@@ -14,6 +15,8 @@ import { getOwnerOnboardingStep, ONBOARDING_FINISH_ROUTE, OWNER_ONBOARDING_STEPS
 const palette = theme.colors;
 
 export default function OnboardingSetup() {
+  const { styles, palette } = useSoftScreen(baseStyles);
+  const { styles: mobileUI } = useSoftScreen(baseMobileUI);
   const mobile = !useIsDesktopWeb();
   const router = useRouter();
   const { state, actions, hydrating } = useAppData();
@@ -114,7 +117,7 @@ export default function OnboardingSetup() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   stack: { gap: 8 },
   label: { fontSize: 13, fontFamily: 'Inter-Medium', color: palette.primaryText },
   nextCard: { padding: 24, gap: 8, borderRadius: radius.lg },

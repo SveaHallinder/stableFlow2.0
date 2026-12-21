@@ -128,6 +128,7 @@ test('Min profil exposes Back, members and joining another stable before the leg
   const currentUser = { id: 'member', name: 'Medlem', membership: [{ stableId: 'stable', role: 'rider', access: 'view' }], horses: [], awayNotices: [], defaultPasses: [] };
   const context = {
     exports: {}, React: { createElement: (type, props, ...children) => ({ type, props, children }), memo: fn => fn, useMemo: fn => fn(), useCallback: fn => fn, useEffect() {}, useRef: value => ({ current: value }), useState: initial => [typeof initial === 'function' ? initial() : initial, () => {}] },
+    useSoftScreen: styles => ({ styles, palette: {}, soft: {} }),
     StyleSheet: { create: value => value, hairlineWidth: 1 }, theme: { colors: {}, shadows: {}, tints: {}, radii: {}, fonts: {}, gradients: { background: [] } }, radius: {}, surfacePresets: {}, roleLabels: { rider: 'Ryttare' },
     useRouter: () => ({ canGoBack: () => false, replace: route => routes.push(route), push: route => routes.push(route) }), useToast: () => ({}), useIsDesktopWeb: () => false, useLocalSearchParams: () => ({}),
     useAppData: () => ({ state: { currentUserId: 'member', users: { member: currentUser }, currentStableId: 'stable', stables: [{ id: 'stable', name: 'Mitt stall' }] }, actions: {}, derived: { canManageOnboardingAny: false, upcomingAssignmentsForUser: [] } }),
@@ -166,6 +167,7 @@ async function renderMemberScreen(file, { owner, phone, desktop = false, self = 
   const member = { id: 'member', name: 'Lisa', phone, membership: [{ stableId: 'stable', role: 'rider', access: 'view' }], defaultPasses: [], awayNotices: [] };
   const context = {
     exports: {}, React: { createElement: (type, props, ...children) => ({ type, props, children }), useMemo: fn => fn(), useCallback: fn => fn, useEffect() {}, useRef: value => ({ current: value }), useState: initial => { const index = stateIndex++; if (!(index in stateValues)) stateValues[index] = typeof initial === 'function' ? initial() : initial; return [stateValues[index], value => { stateValues[index] = typeof value === 'function' ? value(stateValues[index]) : value; }]; } },
+    useSoftScreen: styles => ({ styles, palette: {}, soft: {} }),
     StyleSheet: { create: value => value, hairlineWidth: 1 }, theme: { colors: { primaryText: '#111111', inverseText: '#ffffff', surface: '#ffffff' }, fonts: {}, gradients: { background: [] }, tints: {} }, radius: {}, space: {}, webStickyStyle: {}, roleLabels: { admin: 'Admin', staff: 'Personal', rider: 'Ryttare' }, roleOrder: ['admin', 'staff', 'rider'], accessLabels: {},
     memberHorseNames: () => [], riderLabels: {}, useNavigation: () => ({}),
     useRouter: () => ({ push: route => events.push(route) }), useToast: () => ({ showToast() {} }), useIsDesktopWeb: () => desktop, useWindowDimensions: () => ({ width: desktop ? 1440 : 390 }), useLocalSearchParams: () => ({ id: self ? 'viewer' : 'member' }), Linking: { openURL: async url => events.push(url) },

@@ -16,7 +16,7 @@ import {
   type ViewStyle,
   type ViewProps,
 } from 'react-native';
-import { useSoftUI } from '@/design/softUI';
+import { useSoftScreen, useSoftUI } from '@/design/softUI';
 import { shadow, color, radius, space, typeScale } from '../design/tokens';
 import { systemFonts, systemPalette, systemTypography } from '../design/system';
 
@@ -48,15 +48,15 @@ const itemStyles = StyleSheet.create({
 });
 
 export const mobileUI = StyleSheet.create({
-  canvas: { backgroundColor: '#F2F4F7' },
-  primary: { backgroundColor: color.accent, alignItems: 'center', borderWidth: 0, borderRadius: radius.full, minHeight: 48, paddingVertical: 13, justifyContent: 'center' },
+  canvas: { backgroundColor: '#F3F6FA' },
+  primary: { backgroundColor: color.accent, alignItems: 'center', borderWidth: 0, borderRadius: radius.full, minHeight: 48, paddingVertical: 12, justifyContent: 'center' },
   primaryLabel: { color: '#FFFFFF', fontFamily: systemFonts.medium, fontSize: 15 },
   choice: { minHeight: 44, minWidth: 44, justifyContent: 'center', backgroundColor: '#EDF1F6', borderWidth: 0, borderRadius: 16 },
-  choiceSelected: { backgroundColor: '#DAEDFF', borderWidth: 1, borderColor: color.accent },
-  field: { minWidth: 0, borderWidth: 0, borderRadius: 15, backgroundColor: '#EAEFF4', boxShadow: 'inset 2px 3px 6px rgba(13,39,80,0.07)', minHeight: 48, paddingHorizontal: 14, fontSize: 16 },
+  choiceSelected: { backgroundColor: '#DAEDFF', borderWidth: 0, borderColor: color.accent },
+  field: { minWidth: 0, borderWidth: 0, borderRadius: 16, backgroundColor: '#EAF0F6', color: color.text, minHeight: 48, paddingHorizontal: 16, fontSize: 16 },
   heading: { fontFamily: systemFonts.medium, fontSize: 23, lineHeight: 29, letterSpacing: -0.5 },
-  panel: { padding: 18, borderRadius: 22, gap: 16, borderWidth: 0, backgroundColor: '#F8FAFC',
-    boxShadow: '-5px -5px 12px rgba(255,255,255,0.9), 0px 7px 16px rgba(13,39,80,0.06)' },
+  panel: { paddingHorizontal: 16, paddingVertical: 16, borderRadius: 20, gap: 12, borderWidth: 0, backgroundColor: '#FFFFFF',
+    boxShadow: '0px 4px 12px rgba(15,23,42,0.05)' },
 });
 
 type CardProps = PropsWithChildren<
@@ -84,15 +84,18 @@ export const Card = ({
   padded = true,
   ...props
 }: CardProps) => {
+  const soft = useSoftUI();
   const desktop = useIsDesktopWeb();
   return (
     <View
       style={[
         {
-          backgroundColor: tone === 'muted' ? (desktop ? color.cardGlass : '#F6F8FB') : color.card,
-          borderRadius: desktop ? radius.md : 18,
+          ...(desktop ? {
+            backgroundColor: tone === 'muted' ? color.cardGlass : color.card,
+            borderRadius: radius.md,
+            ...getCardShadow(elevated || tone === 'default'),
+          } : soft.card),
           ...(padded && { padding: space.cardPadding }),
-          ...(desktop ? getCardShadow(elevated || tone === 'default') : shadow.ios.none),
         },
         style,
       ]}
@@ -110,24 +113,29 @@ type PillProps = PropsWithChildren<
   }
 >;
 
-export const Pill = ({ active, style, children, ...props }: PillProps) => (
-  <View
-    style={[
-      {
-        paddingHorizontal: space.default,
-        paddingVertical: space.tight,
-        borderRadius: radius.full,
-        backgroundColor: active ? color.cardGlass : color.card,
-        borderWidth: active ? 1 : 0,
-        borderColor: active ? color.text : color.divider,
-      },
-      style,
-    ]}
-    {...props}
-  >
-    {children}
-  </View>
-);
+export const Pill = ({ active, style, children, ...props }: PillProps) => {
+  const soft = useSoftUI();
+  const desktop = useIsDesktopWeb();
+  return (
+    <View
+      style={[
+        {
+          paddingHorizontal: space.default,
+          paddingVertical: space.tight,
+          borderRadius: radius.full,
+          backgroundColor: active ? color.cardGlass : color.card,
+          borderWidth: active ? 1 : 0,
+          borderColor: active ? color.text : color.divider,
+        },
+        !desktop && { backgroundColor: active ? soft.control : soft.surface, borderWidth: 0 },
+        style,
+      ]}
+      {...props}
+    >
+      {children}
+    </View>
+  );
+};
 
 type ButtonVariant = 'primary' | 'secondary' | 'text';
 
@@ -151,6 +159,7 @@ export const Button = ({
   textStyle,
   ...props
 }: ButtonProps) => {
+  const { styles: buttonStyles } = useSoftScreen(baseButtonStyles);
   const mobile = !useIsDesktopWeb();
   const isDisabled = disabled || loading;
   return (
@@ -193,7 +202,7 @@ export const Button = ({
   );
 };
 
-const buttonStyles = StyleSheet.create({
+const baseButtonStyles = StyleSheet.create({
   mobile: { minHeight: 48, borderRadius: radius.full },
   base: {
     minHeight: 56,
@@ -253,26 +262,29 @@ export const Chip = ({
   style,
   textStyle,
   ...props
-}: ChipProps) => (
-  <MotionButton
-    accessibilityRole="button"
-    accessibilityLabel={label}
-    accessibilityState={{ selected: active, disabled: props.disabled }}
-    // Web e2e and switchers assert aria-pressed for toggle chips.
-    {...(Platform.OS === 'web' ? { 'aria-pressed': active } : {})}
-    activeOpacity={0.85}
-    style={[chipStyles.base, active && chipStyles.active, style]}
-    {...props}
-  >
-    {children ?? (
-      <Text style={[chipStyles.label, active && chipStyles.labelActive, textStyle]} numberOfLines={1}>
-        {label}
-      </Text>
-    )}
-  </MotionButton>
-);
+}: ChipProps) => {
+  const { styles: chipStyles } = useSoftScreen(baseChipStyles);
+  return (
+    <MotionButton
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ selected: active, disabled: props.disabled }}
+      // Web e2e and switchers assert aria-pressed for toggle chips.
+      {...(Platform.OS === 'web' ? { 'aria-pressed': active } : {})}
+      activeOpacity={0.85}
+      style={[chipStyles.base, active && chipStyles.active, style]}
+      {...props}
+    >
+      {children ?? (
+        <Text style={[chipStyles.label, active && chipStyles.labelActive, textStyle]} numberOfLines={1}>
+          {label}
+        </Text>
+      )}
+    </MotionButton>
+  );
+};
 
-const chipStyles = StyleSheet.create({
+const baseChipStyles = StyleSheet.create({
   base: {
     minHeight: space.touchTarget,
     paddingHorizontal: space.default,
@@ -308,16 +320,19 @@ type SectionHeaderProps = {
   titleStyle?: StyleProp<TextStyle>;
 };
 
-export const SectionHeader = ({ title, action, style, titleStyle }: SectionHeaderProps) => (
-  <View style={[sectionHeaderStyles.row, style]}>
-    <Text accessibilityRole="header" style={[sectionHeaderStyles.title, titleStyle]}>
-      {title}
-    </Text>
-    {action}
-  </View>
-);
+export const SectionHeader = ({ title, action, style, titleStyle }: SectionHeaderProps) => {
+  const { styles: sectionHeaderStyles } = useSoftScreen(baseSectionHeaderStyles);
+  return (
+    <View style={[sectionHeaderStyles.row, style]}>
+      <Text accessibilityRole="header" style={[sectionHeaderStyles.title, titleStyle]}>
+        {title}
+      </Text>
+      {action}
+    </View>
+  );
+};
 
-const sectionHeaderStyles = StyleSheet.create({
+const baseSectionHeaderStyles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -348,6 +363,7 @@ export const ListRow = ({
   testID,
   accessibilityLabel,
 }: ListRowProps) => {
+  const { styles: listRowStyles } = useSoftScreen(baseListRowStyles);
   if (onPress) {
     return (
       <MotionButton
@@ -370,7 +386,7 @@ export const ListRow = ({
   );
 };
 
-const listRowStyles = StyleSheet.create({
+const baseListRowStyles = StyleSheet.create({
   row: {
     minHeight: space.touchTarget,
     flexDirection: 'row',
@@ -384,35 +400,41 @@ type SearchBarProps = React.ComponentProps<typeof TextInput> & {
   style?: StyleProp<ViewStyle>;
 };
 
-export const SearchBar = ({ style, ...props }: SearchBarProps) => (
-  <View
-    style={[
-      {
-        backgroundColor: color.card,
-        borderRadius: radius.md,
-        paddingVertical: space.default,
-        paddingHorizontal: space.default,
-        borderWidth: 1,
-        borderColor: color.divider,
-        minHeight: 56,
-        justifyContent: 'center',
-      },
-      style,
-    ]}
-  >
-    <TextInput
-      placeholderTextColor={color.textMuted}
-      style={{
-        fontFamily: systemFonts.regular,
-        fontSize: typeScale.md,
-        color: color.text,
-        padding: 0,
-        margin: 0,
-      }}
-      {...props}
-    />
-  </View>
-);
+export const SearchBar = ({ style, ...props }: SearchBarProps) => {
+  const desktop = useIsDesktopWeb();
+  const soft = useSoftUI();
+  return (
+    <View
+      style={[
+        {
+          backgroundColor: color.card,
+          borderRadius: radius.md,
+          paddingVertical: space.default,
+          paddingHorizontal: space.default,
+          borderWidth: 1,
+          borderColor: color.divider,
+          minHeight: 56,
+          justifyContent: 'center',
+        },
+        style,
+        !desktop && { backgroundColor: soft.control, borderWidth: 0, paddingVertical: 0 },
+      ]}
+    >
+      <TextInput
+        placeholderTextColor={desktop ? color.textMuted : soft.muted}
+        style={{
+          fontFamily: systemFonts.regular,
+          fontSize: typeScale.md,
+          color: desktop ? color.text : soft.text,
+          minHeight: desktop ? undefined : 44,
+          padding: 0,
+          margin: 0,
+        }}
+        {...props}
+      />
+    </View>
+  );
+};
 
 const headerStyles = StyleSheet.create({
   container: {
@@ -522,7 +544,7 @@ export const HeaderIconButton = ({ compact, children, style, ...props }: HeaderI
   return (
     <MotionButton
       accessibilityRole="button"
-      style={[headerStyles.iconButton, compact && headerStyles.clearButton, style]}
+      style={[headerStyles.iconButton, compact && headerStyles.clearButton, style, soft.dark && !compact && { backgroundColor: soft.control }]}
       activeOpacity={0.85}
       {...props}
     >
@@ -567,4 +589,4 @@ export const HeaderActionButton = ({ label, children, compact, style, textStyle,
   );
 };
 
-export { headerStyles, buttonStyles, chipStyles };
+export { headerStyles, baseButtonStyles as buttonStyles, baseChipStyles as chipStyles };

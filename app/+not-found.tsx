@@ -1,8 +1,10 @@
+import { useSoftScreen } from '@/design/softUI';
 import React from 'react';
 import { Link, Stack } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 
 export default function NotFoundScreen() {
+  const { styles } = useSoftScreen(baseStyles);
   return (
     <>
       <Stack.Screen options={{ title: 'Sidan hittades inte' }} />
@@ -19,7 +21,7 @@ export default function NotFoundScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   container: {
     flex: 1,
     alignItems: 'center',

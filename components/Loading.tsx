@@ -1,3 +1,4 @@
+import { useSoftScreen } from '@/design/softUI';
 import React from 'react';
 import { ActivityIndicator, Animated, Platform, StatusBar, StyleSheet, Text, View } from 'react-native';
 import Logo from '@/assets/images/figma/logo.svg';
@@ -5,9 +6,10 @@ import { theme } from './theme';
 import { useReducedMotion } from './Motion';
 
 export function BrandSplash({ label }: { label?: string }) {
+  const { styles, soft } = useSoftScreen(baseStyles);
   return (
     <View style={styles.splash} accessibilityRole="progressbar" accessibilityLabel={label ?? 'StableFlow'}>
-      <StatusBar barStyle="dark-content" />
+      <StatusBar barStyle={soft.dark ? 'light-content' : 'dark-content'} />
       <Logo width={88} height={96} />
       {label && <View style={styles.caption}>
         <ActivityIndicator color={theme.colors.primary} />
@@ -18,6 +20,7 @@ export function BrandSplash({ label }: { label?: string }) {
 }
 
 export function LoadingOverlay({ visible, children }: React.PropsWithChildren<{ visible: boolean }>) {
+  const { styles } = useSoftScreen(baseStyles);
   const reduced = useReducedMotion();
   const [present, setPresent] = React.useState(visible);
   const [opacity] = React.useState(() => new Animated.Value(1));
@@ -40,6 +43,7 @@ export function LoadingOverlay({ visible, children }: React.PropsWithChildren<{ 
 }
 
 export function LoadingRows() {
+  const { styles } = useSoftScreen(baseStyles);
   const reduced = useReducedMotion();
   const [opacity] = React.useState(() => new Animated.Value(1));
   React.useEffect(() => {
@@ -64,7 +68,7 @@ export function LoadingRows() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   overlay: { backgroundColor: theme.colors.background, alignItems: 'center', justifyContent: 'center', gap: 16 },
   splash: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.background },
   caption: { position: 'absolute', top: '65%', gap: 16 },

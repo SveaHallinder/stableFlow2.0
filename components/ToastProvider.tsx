@@ -1,3 +1,4 @@
+import { useSoftScreen } from '@/design/softUI';
 import { useReducedMotion } from '@/components/Motion';
 import { Feather } from '@expo/vector-icons';
 import React from 'react';
@@ -69,6 +70,7 @@ export function useToast() {
 }
 
 function ToastViewport({ toasts, dismissing }: { toasts: ToastRecord[]; dismissing: Set<string> }) {
+  const { styles } = useSoftScreen(baseStyles);
   return (
     <View pointerEvents="none" style={styles.viewport}>
       {Platform.OS === 'web' ? (
@@ -92,6 +94,7 @@ function ToastViewport({ toasts, dismissing }: { toasts: ToastRecord[]; dismissi
 }
 
 function ToastItem({ toast, isDismissing }: { toast: ToastRecord; isDismissing: boolean }) {
+  const { styles } = useSoftScreen(baseStyles);
   const reduced = useReducedMotion();
   const [progress] = React.useState(() => new Animated.Value(reduced ? 1 : 0));
   React.useEffect(() => {
@@ -125,7 +128,7 @@ function ToastItem({ toast, isDismissing }: { toast: ToastRecord; isDismissing: 
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   viewport: {
     position: 'absolute',
     top: Platform.select({ ios: 80, android: 60 }),

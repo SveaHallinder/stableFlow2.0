@@ -1,10 +1,11 @@
+import { useSoftScreen } from '@/design/softUI';
 import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
 import { DataSyncStatus } from '@/components/DataSyncStatus';
 import React from 'react';
 import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { OnboardingShell } from '@/components/OnboardingShell';
-import { Card, mobileUI } from '@/components/Primitives';
+import { Card, mobileUI as baseMobileUI } from '@/components/Primitives';
 import { theme } from '@/components/theme';
 import { radius } from '@/design/tokens';
 import { useAppData } from '@/context/AppDataContext';
@@ -13,6 +14,8 @@ import { useToast } from '@/components/ToastProvider';
 const palette = theme.colors;
 
 export default function OnboardingStableDetails() {
+  const { styles, palette } = useSoftScreen(baseStyles);
+  const { styles: mobileUI } = useSoftScreen(baseMobileUI);
   const mobile = !useIsDesktopWeb();
   const router = useRouter();
   const toast = useToast();
@@ -187,7 +190,7 @@ export default function OnboardingStableDetails() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   card: { padding: 16, gap: 12, borderRadius: radius.lg },
   sectionTitle: { fontSize: 16, fontWeight: '500', color: palette.primaryText },
   input: {

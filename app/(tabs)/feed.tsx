@@ -54,7 +54,7 @@ export default function FeedScreen() {
   const rowMovement = useRowMovement();
   const { width } = useWindowDimensions();
   const narrow = width < 408;
-  const compact = width < 360;
+  const compact = width < 376;
   const stickyPanelStyle = isDesktopWeb ? webStickyStyle : undefined;
   const contentPaddingBottom = useBottomInset();
   const toast = useToast();
@@ -889,7 +889,7 @@ export default function FeedScreen() {
 
 
   const composerClosedCard = !canPublishPost || isComposerOpen ? null : !isDesktopWeb ? (
-      <TouchableOpacity style={[styles.mobileComposer, soft.sunken, { paddingHorizontal: 16, borderRadius: radius.full }]} accessibilityRole="button" accessibilityLabel="Skriv nytt inlägg"
+      <TouchableOpacity style={[styles.mobileComposer, soft.field, { paddingHorizontal: 16, borderRadius: radius.full }]} accessibilityRole="button" accessibilityLabel="Skriv nytt inlägg"
         onPress={handleOpenComposer} activeOpacity={0.85}>
         <Avatar source={currentUser?.avatar} style={[styles.composerAvatar, styles.mobileAvatar]} />
         <Text style={styles.mobilePrompt}>Skriv en uppdatering…</Text>
@@ -1049,12 +1049,13 @@ export default function FeedScreen() {
             active={groupFilter === option.id}
             style={[
               styles.filterChip,
-              !isDesktopWeb && styles.mobileFilterChip,
+
               variant === 'panel' ? styles.filterChipPanel : styles.filterChipInline,
               narrow && styles.narrowFilterChip,
-              narrow && width >= 376 && !activeGroup && { paddingHorizontal: 7 },
+              narrow && width >= 376 && !activeGroup && { paddingHorizontal: 8 },
               compact && styles.compactFilterChip,
               groupFilter === option.id && styles.filterSelected,
+              !isDesktopWeb && [styles.mobileFilterChip, groupFilter === option.id ? soft.chipActive : soft.chip],
             ]}
           >
             <Text
@@ -1062,7 +1063,7 @@ export default function FeedScreen() {
               style={[
                 styles.filterChipText,
                 compact && styles.compactFilterLabel,
-                groupFilter === option.id && styles.filterChipTextActive,
+                groupFilter === option.id && (isDesktopWeb ? styles.filterChipTextActive : soft.chipLabel),
               ]}
             >
               {option.label}
@@ -1096,6 +1097,7 @@ export default function FeedScreen() {
         <View style={styles.customFilterRow}>
           <TouchableOpacity
             accessibilityRole="button"
+            style={!isDesktopWeb && styles.filterTarget}
             accessibilityState={{ selected: !customFilterId }}
             aria-pressed={!customFilterId}
             onPress={() => selectGroupFilter('')}
@@ -1103,12 +1105,12 @@ export default function FeedScreen() {
           >
             <Pill
               active={!customFilterId}
-              style={[styles.filterChip, styles.customFilterChip, !customFilterId && styles.filterSelected]}
+              style={[styles.filterChip, styles.customFilterChip, isDesktopWeb ? !customFilterId && styles.filterSelected : [styles.mobileFilterChip, !customFilterId ? soft.chipActive : soft.chip]]}
             >
               <Text
                 style={[
                   styles.filterChipText,
-                  !customFilterId && styles.filterChipTextActive,
+                  !customFilterId && (isDesktopWeb ? styles.filterChipTextActive : soft.chipLabel),
                 ]}
               >
                 Alla grupper
@@ -1119,6 +1121,7 @@ export default function FeedScreen() {
             <TouchableOpacity
               key={group.id}
               accessibilityRole="button"
+              style={!isDesktopWeb && styles.filterTarget}
               accessibilityState={{ selected: customFilterId === group.id }}
               aria-pressed={customFilterId === group.id}
               onPress={() => selectGroupFilter(group.id)}
@@ -1126,12 +1129,12 @@ export default function FeedScreen() {
             >
               <Pill
                 active={customFilterId === group.id}
-                style={[styles.filterChip, styles.customFilterChip, customFilterId === group.id && styles.filterSelected]}
+                style={[styles.filterChip, styles.customFilterChip, isDesktopWeb ? customFilterId === group.id && styles.filterSelected : [styles.mobileFilterChip, customFilterId === group.id ? soft.chipActive : soft.chip]]}
               >
                 <Text
                   style={[
                     styles.filterChipText,
-                    customFilterId === group.id && styles.filterChipTextActive,
+                    customFilterId === group.id && (isDesktopWeb ? styles.filterChipTextActive : soft.chipLabel),
                   ]}
                 >
                   {group.name}
@@ -1259,7 +1262,7 @@ export default function FeedScreen() {
             ListHeaderComponent={
               <View style={styles.flatListHeader}>
                 <StableSwitcher multipleOnly variant="inline" showLocation={false} disabled={publishing} />
-                <View style={[styles.mobileFilters, width < 376 && styles.narrowMobileFilters]}>
+                <View style={styles.mobileFilters}>
                   <ScrollView
                     horizontal
                     showsHorizontalScrollIndicator={false}
@@ -1277,11 +1280,11 @@ export default function FeedScreen() {
                       onPress={() => setGroupFiltersOpen(open => !open)}
                       style={styles.groupFilterToggle}
                     >
-                      <Pill style={[styles.filterChip, styles.groupFilterPill, styles.mobileFilterChip, narrow && styles.narrowGroupPill, compact && styles.compactGroup, activeGroup && styles.filterSelected]}>
-                        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={[styles.filterChipText, compact && styles.compactFilterLabel, activeGroup && styles.filterChipTextActive, { flexShrink: 1 }]}>
+                      <Pill style={[styles.filterChip, styles.groupFilterPill, styles.mobileFilterChip, narrow && styles.narrowGroupPill, compact && styles.compactGroup, activeGroup ? soft.chipActive : soft.chip]}>
+                        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={[styles.filterChipText, compact && styles.compactFilterLabel, activeGroup && soft.chipLabel, { flexShrink: 1 }]}>
                           {activeGroup?.name ?? 'Grupper'}
                         </Text>
-                        <Feather name={groupFiltersOpen ? 'chevron-up' : 'chevron-down'} size={narrow ? 12 : 14} color={activeGroup ? soft.link : palette.primaryText} />
+                        <Feather name={groupFiltersOpen ? 'chevron-up' : 'chevron-down'} size={compact ? 10 : narrow ? 12 : 14} color={activeGroup ? soft.link : palette.primaryText} />
                       </Pill>
                     </TouchableOpacity>
                   ) : null}
@@ -1318,9 +1321,9 @@ function PostSpacing() {
 
 const baseStyles = StyleSheet.create({
   mobileImportant: { borderLeftWidth: 0, borderRadius: 18, paddingHorizontal: 16, paddingVertical: 14 },
-  mobileContent: { gap: 0, paddingHorizontal: 20, paddingTop: 12 },
+  mobileContent: { gap: 0, paddingHorizontal: 16, paddingTop: 12 },
   mobileAvatar: { width: 40, height: 40, borderRadius: 20 },
-  mobileFilterChip: { minHeight: 32 },
+  mobileFilterChip: { minHeight: 36, height: 36, paddingVertical: 0, borderWidth: 0 },
   mobileComposer: { minHeight: 62, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },
   mobilePrompt: { flex: 1, fontSize: 15, fontFamily: theme.fonts.regular, color: palette.secondaryText },
   hiddenPanel: { display: 'none' },
@@ -1747,15 +1750,14 @@ const baseStyles = StyleSheet.create({
   mobileFilters: {
     marginHorizontal: 0,
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-start',
     alignItems: 'center',
     gap: 8,
   },
-  narrowMobileFilters: { marginHorizontal: -8},
   narrowFilterChip: { paddingHorizontal: 3},
   compactFilterChip: { minWidth: 44, paddingHorizontal: 0, gap: 0 },
-  compactGroup: { paddingHorizontal: 1, gap: 0 },
-  compactFilterLabel: { fontSize: 12, fontFamily: theme.fonts.regular, letterSpacing: -0.3 },
+  compactGroup: { paddingHorizontal: 0, gap: 0 },
+  compactFilterLabel: { fontSize: 12, fontFamily: theme.fonts.regular, letterSpacing: -0.6 },
   narrowGroupPill: { paddingHorizontal: 3, gap: 0},
   filterScroll: { flexShrink: 1, flexGrow: 0 },
   groupFilterToggle: { minWidth: 48, minHeight: 44, justifyContent: 'center', maxWidth: '48%' },

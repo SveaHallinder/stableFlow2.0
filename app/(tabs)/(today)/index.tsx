@@ -756,8 +756,8 @@ export default function OverviewScreen() {
       {!isDesktopWeb && feedFocus.plannedCount > 0 && (
         <View accessibilityRole="progressbar" accessibilityLabel="Fodring"
           accessibilityValue={{ min: 0, max: feedFocus.plannedCount, now: feedFocus.checkedCount }}
-          style={[soft.sunken, { height: 11, padding: 2 }]}>
-          <View style={{ width: `${Math.min(100, 100 * feedFocus.checkedCount / feedFocus.plannedCount)}%`, height: 7 }}>
+          style={[soft.field, { height: 8 }]}>
+          <View style={{ width: `${Math.min(100, 100 * feedFocus.checkedCount / feedFocus.plannedCount)}%`, height: 8 }}>
             <BlueFill />
           </View>
         </View>
@@ -765,9 +765,9 @@ export default function OverviewScreen() {
       {!isDesktopWeb && feedFocus.items.length > 1 && !feedExpanded && (
         <View style={styles.mealHorses} accessibilityLabel={`${feedFocus.items.length} hästar`}>
           {feedFocus.items.slice(0, 4).map(({ horse }) => (
-            <View key={horse.id} style={styles.mealAvatar}>
+            <View key={horse.id} style={[styles.mealAvatar, { backgroundColor: soft.control }]}>
               {horse.image ? <PrivateImage compact source={horse.image} resizeMode="cover" style={styles.mealPortrait} />
-                : <AppIcon name="horse" size={17} focused />}
+                : <AppIcon name="horse" size={17} color={soft.dark ? '#CBD5E1' : soft.text} focused />}
             </View>
           ))}
           {feedFocus.items.length > 4 && <Text style={styles.dayMeta}> +{feedFocus.items.length - 4}</Text>}
@@ -796,7 +796,7 @@ export default function OverviewScreen() {
                     activeOpacity={0.85}
                   >
                     {item.horse.image ? <PrivateImage compact source={item.horse.image} style={[styles.feedPhoto, !isDesktopWeb && styles.mobileFeedPhoto]} resizeMode="cover" accessibilityLabel={`Foto av ${item.horse.name}`} /> : !isDesktopWeb ? (
-                      <View style={[styles.mobileFeedPhoto, styles.horsePlaceholder]}><AppIcon name="horse" size={24} focused /></View>
+                      <View style={[styles.mobileFeedPhoto, styles.horsePlaceholder]}><AppIcon name="horse" size={24} color={soft.dark ? '#CBD5E1' : soft.text} focused /></View>
                     ) : null}
                     <View style={{ flexShrink: 1 }}>
                       <View style={styles.feedHorseTitle}>
@@ -840,7 +840,7 @@ export default function OverviewScreen() {
                         activeOpacity={0.85}
                         style={[styles.workspaceButton, styles.feedAction, isDesktopWeb && (isChecked ? styles.feedChecked : styles.feedReady)]}
                       >
-                        {!isDesktopWeb && <View testID="action-surface" pointerEvents="none" style={[styles.mobileSurface, isChecked ? soft.sunken : soft.pill]} />}
+                        {!isDesktopWeb && <View testID="action-surface" pointerEvents="none" style={[styles.mobileSurface, isChecked ? soft.field : soft.pill]} />}
                         <Feather name="check" size={16} color={isChecked ? palette.success : isDesktopWeb ? '#08599B' : soft.link} />
                         <Text style={[styles.workspaceButtonText, isChecked ? styles.feedCheckedText : styles.feedReadyText]}>
                           {feedSavingHorseId === item.horse.id ? 'Sparar…' : isChecked ? 'Klart' : 'Fodrat'}
@@ -856,7 +856,7 @@ export default function OverviewScreen() {
                 </Text>
               ) : null}
               {deviationActive ? (
-                <View style={{ padding: 10, gap: 8, borderRadius: radius.md, backgroundColor: palette.surfaceTint }}>
+                <View style={{ padding: isDesktopWeb ? 10 : 12, gap: 8, borderRadius: radius.md, backgroundColor: palette.surfaceTint }}>
                   <TextInput
                     multiline
                     value={feedDeviation?.text ?? ''}
@@ -890,7 +890,7 @@ export default function OverviewScreen() {
                       disabled={feedSavingHorseId !== null || !feedDeviation.text.trim()}
                       accessibilityRole="button"
                       activeOpacity={0.85}
-                      style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.border }}
+                      style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, backgroundColor: palette.surface, borderWidth: isDesktopWeb ? 1 : 0, borderColor: palette.border }}
                     >
                       <Text style={{ fontFamily: theme.fonts.medium, fontSize: 12, color: palette.primaryText }}>
                         {feedSavingHorseId === item.horse.id ? 'Sparar…' : 'Spara avvikelse'}
@@ -1329,7 +1329,7 @@ export default function OverviewScreen() {
           <>
             <Text style={[styles.workspacePassTitle, !isDesktopWeb && styles.mobilePassTitle, width < 360 && styles.narrowTitle]}>Inget pass tilldelat just nu.</Text>
             <Text style={styles.workspacePassNote}>Dina kommande pass visas här. Du kan också se vad som är ledigt i schemat.</Text>
-            <Button accessibilityRole="button" onPress={() => router.push('/calendar?view=open')} style={[styles.workspaceButton, { paddingHorizontal: 10 }]}><Text style={[styles.workspaceButtonText, { flexShrink: 1 }]}>Se lediga pass</Text><Feather name="arrow-right" size={17} color={palette.primaryText} /></Button>
+            <Button accessibilityRole="button" onPress={() => router.push('/calendar?view=open')} style={[styles.workspaceButton, { paddingHorizontal: isDesktopWeb ? 10 : 12 }]}><Text style={[styles.workspaceButtonText, { flexShrink: 1 }]}>Se lediga pass</Text><Feather name="arrow-right" size={17} color={palette.primaryText} /></Button>
           </>
         )}
       </View>}
@@ -1396,7 +1396,7 @@ export default function OverviewScreen() {
                       confirmLabel: 'Pass klart',
                     })) handleCompleteAssignment(assignment.id);
                   }}
-                  style={[styles.workspaceInlineAction, !isDesktopWeb && styles.dayAction, isNext && { minWidth: 112 }, compact && { paddingHorizontal: 7 }]}
+                  style={[styles.workspaceInlineAction, !isDesktopWeb && styles.dayAction, isNext && { minWidth: 112 }, compact && { paddingHorizontal: 8 }]}
                   activeOpacity={0.85}
                 >
                   {!isDesktopWeb && <View testID="action-surface" pointerEvents="none" style={[styles.mobileSurface, isNext ? soft.blue : soft.pill]}>{isNext && <BlueFill />}</View>}
@@ -1410,7 +1410,7 @@ export default function OverviewScreen() {
                   accessibilityState={{ busy: isClaiming }}
                   disabled={isClaiming}
                   onPress={() => handleClaimAssignment(assignment.id)}
-                  style={[styles.workspaceInlineAction, !isDesktopWeb && styles.dayAction, compact && { paddingHorizontal: 7 }]}
+                  style={[styles.workspaceInlineAction, !isDesktopWeb && styles.dayAction, compact && { paddingHorizontal: 8 }]}
                   activeOpacity={0.85}
                 >
                   {!isDesktopWeb && <View pointerEvents="none" style={[styles.mobileSurface, soft.pill]} />}
@@ -1434,7 +1434,7 @@ export default function OverviewScreen() {
   const horseStatusSection = (
     <View style={styles.workspaceSection}>
       <TouchableOpacity accessibilityRole="button" accessibilityLabel="Häststatus & ansvar" accessibilityState={{ expanded: horseStatusExpanded }} onPress={() => setHorseStatusExpanded(value => !value)} style={styles.workspaceDisclosure}>
-        <AppIcon name="horse" size={22} focused /><Text style={styles.workspaceDisclosureText}>Häststatus & ansvar</Text><Feather name={horseStatusExpanded ? 'chevron-up' : 'chevron-down'} size={18} color={palette.primaryText} />
+        <AppIcon name="horse" size={22} color={palette.primaryText} focused /><Text style={styles.workspaceDisclosureText}>Häststatus & ansvar</Text><Feather name={horseStatusExpanded ? 'chevron-up' : 'chevron-down'} size={18} color={palette.primaryText} />
       </TouchableOpacity>
       {horseStatusExpanded ? prioritySection : null}
     </View>
@@ -1455,7 +1455,7 @@ export default function OverviewScreen() {
             </HeaderIconButton>
           }
         >
-          <View style={[styles.workspaceGreeting, !isDesktopWeb && { gap: width < 360 ? 3 : 4 }]}>
+          <View style={[styles.workspaceGreeting, !isDesktopWeb && { gap: 4 }]}>
             <Text accessibilityRole="header" accessibilityLabel="Idag" style={[styles.workspaceTitle, !isDesktopWeb && styles.mobileTitle]}>{isDesktopWeb ? greeting : 'Idag'}</Text>
             <StableSwitcher variant="caption" date={isDesktopWeb ? todayDateLabel : todayDateLabel.replace(/\.$/, '')} />
           </View>
@@ -2064,8 +2064,8 @@ const baseStyles = StyleSheet.create({
   horsePlaceholder: { alignItems: 'center', justifyContent: 'center', backgroundColor: palette.surfaceTint },
   activityToggle: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
   mobileSearch: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
-  mobileStack: { gap: 14 },
-  mobileContent: { paddingTop: 12, paddingHorizontal: 20, gap: 14 },
+  mobileStack: { gap: 24 },
+  mobileContent: { paddingTop: 12, paddingHorizontal: 16, gap: 24 },
   mobileTitle: { fontSize: 20, lineHeight: 24, letterSpacing: -0.45 },
   mobileActions: { justifyContent: 'space-between', marginTop: 8 },
   mobileComplete: { flexGrow: 0, minWidth: 140, backgroundColor: 'transparent' },
@@ -2091,7 +2091,7 @@ const baseStyles = StyleSheet.create({
   mobileFeedLabel: { fontSize: 16 },
   mobileFeedPhoto: { width: 44, height: 44, borderRadius: 22 },
   feedNote: { fontSize: 13, marginLeft: 56, lineHeight: 19 },
-  mobileAgenda: { backgroundColor: 'transparent', marginTop: 0, gap: 14, paddingHorizontal: 0, borderRadius: 0, paddingVertical: 0 },
+  mobileAgenda: { backgroundColor: 'transparent', marginTop: 0, gap: 12, boxShadow: 'none', paddingHorizontal: 0, borderRadius: 0, paddingVertical: 0 },
   forecastInk: { color: '#FFFFFF' },
   forecastCard: { backgroundColor: 'transparent', borderRadius: 28, marginBottom: 4 },
   forecastSky: { borderRadius: 28, flexDirection: 'row', minHeight: 120, paddingLeft: 21, paddingRight: 8, alignItems: 'center', overflow: 'hidden' },
@@ -2137,7 +2137,7 @@ const baseStyles = StyleSheet.create({
   workspacePassNote: { fontFamily: theme.fonts.regular, fontSize: 14, lineHeight: 23, color: palette.secondaryText },
   workspaceButton: { alignSelf: 'flex-start', minHeight: 48, paddingHorizontal: 16, paddingVertical: 8, borderRadius: radius.full, backgroundColor: palette.surface, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   workspaceButtonText: { fontFamily: theme.fonts.medium, fontSize: 14, color: palette.primaryText },
-  compactContent: { paddingHorizontal: 16, paddingTop: 10, gap: 12 },
+  compactContent: { paddingHorizontal: 16, paddingTop: 12, gap: 24 },
   compactStaffing: { gap: 8, minHeight: 52 },
 
   passDetails: { minHeight: 48, justifyContent: 'center', gap: 3 },

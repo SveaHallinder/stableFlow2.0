@@ -1,3 +1,4 @@
+import { useSoftScreen } from '@/design/softUI';
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
@@ -8,6 +9,7 @@ import { theme } from '@/components/theme';
 const palette = theme.colors;
 
 export function DataSyncStatus() {
+  const { styles, palette } = useSoftScreen(baseStyles);
   const { actions, hydrating, refreshing, refreshError, lastRefreshedAt } = useAppData();
   const [actionError, setActionError] = React.useState<string | null>(null);
   React.useEffect(() => {
@@ -48,7 +50,7 @@ export function DataSyncStatus() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   container: { gap: 4 },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   caption: { flex: 1, fontFamily: theme.fonts.regular, fontSize: 11, color: palette.secondaryText },

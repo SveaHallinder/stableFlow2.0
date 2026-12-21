@@ -1,8 +1,13 @@
 import { useSoftScreen } from '@/design/softUI';
 import { ModeSwitch } from '@/components/SoftControls';
-import { MotionModal as Modal } from '@/components/Motion';
+import { MotionModal, useReducedMotion } from '@/components/Motion';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
+import { scheduleOnRN } from 'react-native-worklets';
 import React from 'react';
 import {
+  Modal as NativeModal,
+  useWindowDimensions,
   Platform,
   Pressable,
   ScrollView,
@@ -84,6 +89,43 @@ export function useMoreMenuOptional() {
 function MoreSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const { styles, palette } = useSoftScreen(baseStyles);
   const isDesktopWeb = useIsDesktopWeb();
+  const Modal = isDesktopWeb ? MotionModal : NativeModal;
+  const reduced = useReducedMotion();
+  const { height } = useWindowDimensions();
+  const offset = useSharedValue(height);
+  const fade = useSharedValue(0);
+  const instant = reduced || isDesktopWeb;
+  React.useLayoutEffect(() => {
+    if (!visible) {
+      offset.set(height);
+      fade.set(0);
+      return;
+    }
+    offset.set(instant ? 0 : withSpring(0, { damping: 26, stiffness: 280 }));
+    fade.set(instant ? 1 : withTiming(1, { duration: 200 }));
+  }, [visible, instant, height, offset, fade]);
+  const sheetMotion = useAnimatedStyle(() => ({ transform: [{ translateY: offset.get() }] }));
+  const backdropMotion = useAnimatedStyle(() => ({ opacity: fade.get() }));
+  const dismiss = () => {
+    'worklet';
+    if (instant) {
+      scheduleOnRN(onClose);
+      return;
+    }
+    fade.set(withTiming(0, { duration: 200 }));
+    offset.set(withTiming(height, { duration: 200 }, finished => {
+      if (finished) scheduleOnRN(onClose);
+    }));
+  };
+  // Only the header owns the gesture. Rows can scroll freely to the last action.
+  const pan = Gesture.Pan().enabled(!isDesktopWeb).activeOffsetY(8)
+    .onUpdate(event => {
+      offset.set(Math.max(0, event.translationY));
+    })
+    .onFinalize((event, success) => {
+      if (success && (event.translationY > 88 || event.velocityY > 850)) dismiss();
+      else offset.set(reduced ? 0 : withSpring(0, { damping: 26, stiffness: 280 }));
+    });
   const router = useRouter();
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
@@ -122,7 +164,7 @@ function MoreSheet({ visible, onClose }: { visible: boolean; onClose: () => void
         }
         if (item.route) navigate(item.route);
       }}
-      style={styles.row}
+      style={[styles.row, !isDesktopWeb && { paddingVertical: 12 }]}
       activeOpacity={0.8}
     >
       <View style={styles.icon}>
@@ -136,24 +178,30 @@ function MoreSheet({ visible, onClose }: { visible: boolean; onClose: () => void
     </TouchableOpacity>
   );
 
+  if (!visible) return null;
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.overlay}>
+    <Modal visible={visible} transparent animationType={isDesktopWeb ? 'slide' : 'none'} onRequestClose={onClose}>
+      <GestureHandlerRootView style={styles.overlay}>
+        <Animated.View pointerEvents="none" style={[styles.backdrop, !isDesktopWeb && backdropMotion]} />
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Stäng mer-menyn"
-          style={styles.backdrop}
-          onPress={onClose}
+          style={StyleSheet.absoluteFill}
+          onPress={instant ? onClose : dismiss}
         />
-        <View style={[styles.sheet, { paddingBottom: Math.max(20, insets.bottom + 8) }]}>
-          <View style={styles.handle} />
-          <View style={[styles.header, { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }]}>
-            <Text accessibilityRole="header" style={styles.title}>Mer</Text>
-            <ModeSwitch />
-          </View>
+        <Animated.View style={[styles.sheet, isDesktopWeb ? { paddingBottom: Math.max(20, insets.bottom + 8) } : sheetMotion]}>
+          <GestureDetector gesture={pan}>
+            <View collapsable={false}>
+              <View style={styles.handle} />
+              <View style={[styles.header, { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, !isDesktopWeb && { paddingHorizontal: 16 }]}>
+                <Text accessibilityRole="header" style={styles.title}>Mer</Text>
+                <ModeSwitch />
+              </View>
+            </View>
+          </GestureDetector>
           <ScrollView
             style={styles.scroll}
-            contentContainerStyle={styles.content}
+            contentContainerStyle={[styles.content, !isDesktopWeb && { paddingHorizontal: 16, paddingBottom: Math.max(insets.bottom, 24) + 16 }]}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
           >
@@ -202,8 +250,8 @@ function MoreSheet({ visible, onClose }: { visible: boolean; onClose: () => void
               <View style={styles.list}>{accountItems.map(renderItem)}</View>
             </View>
           </ScrollView>
-        </View>
-      </View>
+        </Animated.View>
+      </GestureHandlerRootView>
     </Modal>
   );
 }

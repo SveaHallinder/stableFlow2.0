@@ -1,3 +1,4 @@
+import { useSoftScreen } from '@/design/softUI';
 import { InviteReceipt } from '@/components/InviteReceipt';
 import { StableInviteList } from '@/components/StableInviteList';
 import type { InviteConfirmation } from '@/context/AppDataContext';
@@ -20,7 +21,7 @@ import { theme } from '@/components/theme';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { DesktopNav } from '@/components/DesktopNav';
 import { StableSwitcher } from '@/components/StableSwitcher';
-import { mobileUI, Card, HeaderIconButton } from '@/components/Primitives';
+import { mobileUI as baseMobileUI, Card, HeaderIconButton } from '@/components/Primitives';
 import { radius } from '@/design/tokens';
 import { useAppData } from '@/context/AppDataContext';
 import { useToast } from '@/components/ToastProvider';
@@ -107,6 +108,8 @@ const quickRoleOptions: {
 ];
 
 export default function AdminDashboard() {
+  const { styles, palette, soft } = useSoftScreen(baseStyles);
+  const { styles: mobileUI } = useSoftScreen(baseMobileUI);
   const router = useRouter();
   const toast = useToast();
   const { state, actions, derived } = useAppData();
@@ -404,7 +407,7 @@ export default function AdminDashboard() {
 
   if (!canManageOnboarding) {
     return (
-      <LinearGradient colors={isDesktopWeb ? theme.gradients.background : theme.gradients.mobileDashboard} locations={isDesktopWeb ? undefined : [0, 0.1, 0.24, 1]} style={styles.background}>
+      <LinearGradient colors={isDesktopWeb ? theme.gradients.background : soft.background} locations={isDesktopWeb ? undefined : [0, 0.1, 0.24, 1]} style={styles.background}>
         <SafeAreaView style={[styles.safeArea, !isDesktopWeb && { backgroundColor: 'transparent' }]}>
           {wrapDesktop(
             <View style={styles.centerState}>
@@ -425,7 +428,7 @@ export default function AdminDashboard() {
   }
 
   return (
-    <LinearGradient colors={isDesktopWeb ? theme.gradients.background : theme.gradients.mobileDashboard} locations={isDesktopWeb ? undefined : [0, 0.1, 0.24, 1]} style={styles.background}>
+    <LinearGradient colors={isDesktopWeb ? theme.gradients.background : soft.background} locations={isDesktopWeb ? undefined : [0, 0.1, 0.24, 1]} style={styles.background}>
       <SafeAreaView style={[styles.safeArea, !isDesktopWeb && { backgroundColor: 'transparent' }]}>
         {wrapDesktop(
           <>
@@ -776,7 +779,7 @@ export default function AdminDashboard() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   mobileTile: { minWidth: 100, padding: 13, minHeight: 96, gap: 14, borderWidth: 0, borderRadius: 16 },
   fieldLabel: { fontSize: 13, fontFamily: 'Inter-Medium', color: palette.primaryText },
   workspaceIntro: { gap: 8, paddingVertical: 12 },

@@ -1,6 +1,8 @@
+import { Reveal } from '@/components/Motion';
+import { ListRowMotion } from '@/components/ListMotion';
 import { useSoftScreen } from '@/design/softUI';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Reveal } from '@/components/Motion';
+
 import { LoadingRows } from '@/components/Loading';
 import React from 'react';
 import {
@@ -112,6 +114,7 @@ export default function MessagesScreen() {
     [blockedUserIds, conversations, currentUserId],
   );
   const isDesktopWeb = useIsDesktopWeb();
+  const RowMotion = isDesktopWeb ? Reveal : ListRowMotion;
   const bottomInset = useBottomInset();
   const canManageOnboarding = derived.permissions.canManageOnboarding;
   const canOpenAdmin = canManageOnboarding;
@@ -261,10 +264,10 @@ export default function MessagesScreen() {
   const messageList = activeMessages.length === 0
     ? emptyState
     : activeMessages.map((item, index) => (
-        <Reveal key={item.id} index={index}>
-          {index > 0 ? <View style={styles.conversationDivider} /> : null}
+        <RowMotion key={item.id} index={index}>
+          {isDesktopWeb && index > 0 ? <View style={styles.conversationDivider} /> : null}
           <MessageItem item={item} onPress={() => handleOpenConversation(item)} desktop={isDesktopWeb} />
-        </Reveal>
+        </RowMotion>
       ));
 
   if (hydrating) {
@@ -337,7 +340,7 @@ export default function MessagesScreen() {
                   label={option.label}
                   active={newChatMode === option.value}
                   style={styles.panelChip}
-                  textStyle={[styles.panelChipText, newChatMode === option.value && styles.panelChipTextActive]}
+                  textStyle={[styles.panelChipText, newChatMode === option.value && styles.panelChipTextActive, !isDesktopWeb && [styles.mobileFilter, newChatMode === option.value ? [soft.chipActive, soft.chipLabel] : soft.chip]]}
                   disabled={creatingUserId !== null || creatingGroup}
                   onPress={() => { if (!creatingRef.current && !creatingGroupRef.current) setNewChatMode(option.value); }}
                 />
@@ -389,7 +392,7 @@ export default function MessagesScreen() {
                 label={option.label}
                 active={active}
                 style={styles.panelChip}
-                textStyle={[styles.panelChipText, !isDesktopWeb && styles.mobileFilter, active && styles.panelChipTextActive]}
+                textStyle={[styles.panelChipText, active && styles.panelChipTextActive, !isDesktopWeb && [styles.mobileFilter, active ? [soft.chipActive, soft.chipLabel] : soft.chip]]}
                 onPress={() => setFilter(option.value)}
               />
             );
@@ -403,9 +406,9 @@ export default function MessagesScreen() {
 }
 
 const baseStyles = StyleSheet.create({
-  mobileList: { borderRadius: 0, gap: 16, overflow: 'visible', backgroundColor: 'transparent' },
-  mobileContent: { paddingHorizontal: '5%', paddingTop: 12, gap: 16 },
-  mobileItem: { paddingHorizontal: 14, paddingVertical: 16, gap: 4 },
+  mobileList: { borderRadius: 0, gap: 12, overflow: 'visible', backgroundColor: 'transparent' },
+  mobileContent: { paddingHorizontal: 16, paddingTop: 12, gap: 16 },
+  mobileItem: { paddingHorizontal: 16, paddingVertical: 16, gap: 4 },
   mobileName: { fontSize: 16, fontFamily: theme.fonts.medium, fontWeight: '500' },
   mobileAvatar: { width: 44, height: 44 },
   mobileBody: { gap: 4, justifyContent: 'center' },
@@ -413,7 +416,7 @@ const baseStyles = StyleSheet.create({
   mobileGroup: { backgroundColor: '#E8F4FF' },
   mobileBadge: { backgroundColor: '#0066B8', minWidth: 20, minHeight: 20, borderRadius: 12, paddingHorizontal: 6, justifyContent: 'center' },
   mobileUnread: { color: palette.primaryText },
-  mobileFilter: { backgroundColor: 'transparent' },
+  mobileFilter: { height: 36, lineHeight: 36, paddingVertical: 0, paddingHorizontal: 8, minWidth: 44, textAlign: 'center' },
   hiddenChooser: { display: 'none' },
   introduction: { gap: 8 },
   introductionTitle: { fontFamily: theme.fonts.medium, fontSize: 17, lineHeight: 24, color: palette.primaryText },

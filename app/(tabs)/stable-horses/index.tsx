@@ -1,3 +1,4 @@
+import { ListRowMotion } from '@/components/ListMotion';
 import { useSoftScreen } from '@/design/softUI';
 import { Reveal, SegmentTrack } from '@/components/Motion';
 import React from 'react';
@@ -59,6 +60,7 @@ export default function HorsesScreen() {
   const router = useRouter();
   const { state, derived } = useAppData();
   const isDesktopWeb = useIsDesktopWeb();
+  const RowMotion = isDesktopWeb ? Reveal : ListRowMotion;
   const bottomInset = useBottomInset();
   const todayIso = stockholmScheduleNow().slice(0, 10);
   const [filter, setFilter] = React.useState<HorseListFilter>('all');
@@ -181,7 +183,7 @@ export default function HorsesScreen() {
 
           {stableHorses.length ? (
             <View style={[styles.searchRow, !isDesktopWeb && styles.mobileSearch]}>
-              {!isDesktopWeb && <View pointerEvents="none" style={[soft.sunken, styles.searchSurface]} />}
+              {!isDesktopWeb && <View pointerEvents="none" style={[soft.field, styles.searchSurface]} />}
               <Ionicons name="search-outline" size={18} color={palette.secondaryText} />
               <TextInput
                 accessibilityLabel="Sök häst efter namn"
@@ -216,7 +218,7 @@ export default function HorsesScreen() {
                     {...(Platform.OS === 'web' ? { 'aria-pressed': active } : {})}
                     onPress={() => setFilter(option.id)}
                   >
-                    <Text style={[styles.filterChipText, !isDesktopWeb && !active && styles.mobileInactive, active && styles.filterChipTextActive]}>
+                    <Text style={[styles.filterChipText, !isDesktopWeb && !active && [styles.mobileInactive, { color: soft.tabMuted }], active && styles.filterChipTextActive]}>
                       {option.label}{compactList && option.id === 'all' ? `  ${stableHorses.length}` : ''}
                     </Text>
                   </Chip>
@@ -226,7 +228,7 @@ export default function HorsesScreen() {
           ) : null}
 
           {visibleHorses.length ? (
-            <View style={[styles.horseList, !isDesktopWeb && [styles.mobileList, soft.card, { paddingHorizontal: 14 }]]}>
+            <View style={[styles.horseList, !isDesktopWeb && [styles.mobileList, soft.card, { paddingHorizontal: 16 }]]}>
               {visibleHorses.map((horse, index) => {
                 const status = todayStatuses.find((entry) => entry.horseId === horse.id);
                 const horsePaddocks = getHorsePaddocks(horse, stablePaddocks);
@@ -257,13 +259,13 @@ export default function HorsesScreen() {
                   </View>
                 );
                 return (
-                  <Reveal key={horse.id} index={index}>
-                    <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Öppna ${horse.name}`} accessibilityHint={!isDesktopWeb ? formatStatus(status) : undefined} onPress={() => router.push({ pathname: '/horses/[id]', params: { id: horse.id, from: 'stable-horses' } })} activeOpacity={0.85} style={[styles.horseCard, !isDesktopWeb && [styles.horseRow, { borderBottomColor: soft.line, borderBottomWidth: index === visibleHorses.length - 1 ? 0 : 1 }]]}>
+                  <RowMotion key={horse.id} index={index}>
+                    <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Öppna ${horse.name}`} accessibilityHint={!isDesktopWeb ? formatStatus(status) : undefined} onPress={() => router.push({ pathname: '/horses/[id]', params: { id: horse.id, from: 'stable-horses' } })} activeOpacity={0.85} style={[styles.horseCard, !isDesktopWeb && styles.horseRow]}>
                       <View style={[styles.horseTopRow, !isDesktopWeb && styles.mobileTop]}>
                         <View style={[styles.horseAvatar, !isDesktopWeb && styles.mobileAvatar]}>
                           {horse.image ? (
                             <PrivateImage compact source={horse.image} style={[styles.horseAvatar, !isDesktopWeb && styles.mobileAvatar]} resizeMode="cover" accessibilityLabel={`Foto av ${horse.name}`} />
-                          ) : <HorseIcon />}
+                          ) : <HorseIcon color={soft.dark ? '#CBD5E1' : undefined} />}
                         </View>
                         <View style={styles.horseTitleBlock}>
                           <View style={styles.horseNameRow}>
@@ -292,13 +294,13 @@ export default function HorsesScreen() {
 
                       {isDesktopWeb ? statusLine : null}
                     </TouchableOpacity>
-                  </Reveal>
+                  </RowMotion>
                 );
               })}
             </View>
           ) : (
             <Card tone="default" style={[styles.emptyCard, soft.dark && soft.card]}>
-              <HorseIcon />
+              <HorseIcon color={soft.dark ? '#CBD5E1' : undefined} />
               <Text style={styles.emptyTitle}>
                 {stableHorses.length
                   ? normalizeName(search)
@@ -345,14 +347,14 @@ export default function HorsesScreen() {
 
 const baseStyles = StyleSheet.create({
   mobileDeviation: { color: '#824507', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 12, overflow: 'hidden', backgroundColor: '#FFF1D8' },
-  mobileContent: { paddingHorizontal: '5%', paddingTop: 16 },
+  mobileContent: { paddingHorizontal: 16, paddingTop: 16 },
   mobileSearch: { borderWidth: 0, backgroundColor: 'transparent' },
   searchSurface: { position: 'absolute', top: 3, bottom: 3, left: 0, right: 0, borderRadius: radius.full },
-  mobileTrack: { backgroundColor: '#ECF1F6', borderRadius: 24 },
+  mobileTrack: { backgroundColor: 'transparent', borderRadius: 24 },
   mobileInactive: { fontFamily: theme.fonts.regular, fontWeight: '400', color: palette.secondaryText },
   mobileName: { fontSize: 17, lineHeight: 21 },
   mobileList: { gap: 0 },
-  horseRow: { paddingHorizontal: 0, paddingVertical: 20, borderRadius: 0, backgroundColor: 'transparent', borderBottomWidth: 1, borderBottomColor: palette.border, gap: 0 },
+  horseRow: { paddingHorizontal: 0, paddingVertical: 16, borderRadius: 0, backgroundColor: 'transparent', gap: 0 },
   mobileTop: { alignItems: 'center', gap: 12 },
   mobileAvatar: { width: 52, height: 52, borderRadius: 26 },
   mobileMeta: { fontSize: 14 },

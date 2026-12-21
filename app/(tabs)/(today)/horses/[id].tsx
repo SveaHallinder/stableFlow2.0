@@ -74,7 +74,7 @@ export default function HorseProfileScreen() {
   );
   const sectionProps = (id: typeof section) => ({
     testID: `horse-section-${id}`,
-    style: section === id ? [styles.profilePanel, !isDesktopWeb && { gap: 14 }] : styles.hiddenPanel,
+    style: section === id ? [styles.profilePanel, !isDesktopWeb && { gap: 12 }] : styles.hiddenPanel,
     accessibilityElementsHidden: section !== id,
     importantForAccessibility: section === id ? 'auto' as const : 'no-hide-descendants' as const,
   });
@@ -227,10 +227,10 @@ export default function HorseProfileScreen() {
           <DataSyncStatus />
           <Card style={styles.heroCard}>
             <View style={styles.heroTop}>
-              <View style={isDesktopWeb ? styles.heroIcon : [styles.mobilePhoto, soft.sunken, { borderRadius: 45 }]}>
+              <View style={isDesktopWeb ? styles.heroIcon : [styles.mobilePhoto, soft.field, { borderRadius: 45 }]}>
                 {horse.image ? (
                   <PrivateImage compact source={horse.image} style={isDesktopWeb ? styles.heroIcon : styles.mobileImage} resizeMode="cover" accessibilityLabel={`Foto av ${horse.name}`} />
-                ) : <HorseIcon />}
+                ) : <HorseIcon color={soft.dark ? '#CBD5E1' : undefined} />}
               </View>
               <View style={styles.heroText}>
                 <Text accessibilityRole="header" style={[styles.heroTitle, !isDesktopWeb && styles.mobileName]}>{horse.name}</Text>
@@ -579,7 +579,7 @@ function DailyStatusEditor({ status, canEdit, onUpdate, mobile }: DailyStatusEdi
     <View style={styles.statusEditorRow}>
       <Text style={styles.statusEditorLabel}>{label}</Text>
       <View style={[styles.statusEditorButtons, mobile && styles.clear]}>
-        {mobile && <View pointerEvents="none" style={[styles.mobileTrack, soft.sunken]} />}
+        {mobile && <View pointerEvents="none" style={[styles.mobileTrack, soft.field]} />}
         {(['in', 'out'] as const).map((option) => {
           const active = value === option;
           return (
@@ -653,10 +653,10 @@ function DailyStatusEditor({ status, canEdit, onUpdate, mobile }: DailyStatusEdi
   );
 
   return (
-    <View style={{ gap: 6 }}>
+    <View style={{ gap: mobile ? 8 : 6 }}>
       {renderInOutToggle('Dag', status?.dayStatus, 'dayStatus')}
       {renderInOutToggle('Natt', status?.nightStatus, 'nightStatus')}
-      <View style={[styles.statusChecks, mobile && { gap: 12, paddingTop: 2 }]}>
+      <View style={[styles.statusChecks, mobile && { gap: 12, paddingTop: 4 }]}>
         {renderToggle('Hö', status?.hay, 'hay')}
         {renderToggle('Vatten', status?.water, 'water')}
         {renderToggle('Kollad', status?.checked, 'checked')}
@@ -1195,7 +1195,7 @@ function PlannedRidesEditor({
   const rideTypes = stable?.rideTypes ?? [];
 
   return (
-    <View style={{ gap: 10 }}>
+    <View style={{ gap: mobile ? 12 : 10 }}>
       {sortedRides.length ? (
         sortedRides.map((ride) => {
           const rideType = rideTypes.find((item) => item.id === ride.rideTypeId);
@@ -1694,23 +1694,23 @@ function CareEventsEditor({
   };
 
   return (
-    <View style={{ gap: 10 }}>
+    <View style={{ gap: mobile ? 12 : 10 }}>
       {focused || upcoming.length || history.length ? (
         <>
           {focused ? (
-            <View style={{ gap: 10 }}>
+            <View style={{ gap: mobile ? 12 : 10 }}>
               <Text style={styles.feedHistoryTitle}>Vald vårdhändelse</Text>
               {renderEvent(focused)}
             </View>
           ) : null}
           {upcoming.length ? (
-            <View style={{ gap: 10 }}>
+            <View style={{ gap: mobile ? 12 : 10 }}>
               <Text style={styles.feedHistoryTitle}>Kommande vård</Text>
               {upcoming.map(renderEvent)}
             </View>
           ) : null}
           {history.length ? (
-            <View style={{ gap: 10 }}>
+            <View style={{ gap: mobile ? 12 : 10 }}>
               <Text style={styles.feedHistoryTitle}>Vårdhistorik</Text>
               {history.map(renderEvent)}
             </View>
@@ -1931,7 +1931,7 @@ const baseStyles = StyleSheet.create({
   mealTool: { minHeight: 44, paddingHorizontal: 6, backgroundColor: 'transparent', borderWidth: 0 },
   mealCheck: { minHeight: 44, backgroundColor: '#E8F4FF', borderWidth: 0 },
   stableName: { textAlign: 'center', fontFamily: theme.fonts.medium, fontSize: 14, color: palette.secondaryText },
-  mobileContent: { paddingHorizontal: '5%', gap: 14, paddingBottom: 40 },
+  mobileContent: { paddingHorizontal: 16, gap: 12, paddingBottom: 100 },
   mobilePhoto: { width: 90, height: 90, padding: 7, alignItems: 'center', justifyContent: 'center', borderRadius: 46, overflow: 'hidden', backgroundColor: palette.surfaceTint },
   mobileImage: { width: '100%', height: '100%', borderRadius: 46 },
   mobileName: { fontSize: 20, lineHeight: 24, letterSpacing: -0.35 },

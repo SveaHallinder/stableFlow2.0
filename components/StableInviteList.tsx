@@ -1,3 +1,4 @@
+import { useSoftScreen } from '@/design/softUI';
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useAppData, type InviteConfirmation, type UserRole } from '@/context/AppDataContext';
@@ -13,6 +14,7 @@ type InviteScope = { authUserId: string | undefined; viewerId: string; stableId:
 type ListState = { scope: InviteScope; status: 'loading' | 'ready' | 'error'; result?: StableInviteListResult };
 
 export function StableInviteList({ confirmation, mobile = false }: { confirmation: InviteConfirmation | null; mobile?: boolean }) {
+  const { styles } = useSoftScreen(baseStyles);
   function formatDate(value: string | null) {
     const date = value ? new Date(value) : null;
     if (!date || !Number.isFinite(date.getTime())) return 'Datum saknas';
@@ -95,7 +97,7 @@ export function StableInviteList({ confirmation, mobile = false }: { confirmatio
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   card: { padding: 18, gap: 12 },
   title: { fontSize: 18, fontWeight: '500', color: theme.colors.primaryText },
   hint: { fontSize: 14, lineHeight: 20, color: theme.colors.secondaryText },

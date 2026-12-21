@@ -1,3 +1,4 @@
+import { useSoftScreen } from '@/design/softUI';
 import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
 import { InviteReceipt } from '@/components/InviteReceipt';
 import type { InviteConfirmation } from '@/context/AppDataContext';
@@ -5,7 +6,7 @@ import React from 'react';
 import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { OnboardingShell } from '@/components/OnboardingShell';
-import { mobileUI, Card } from '@/components/Primitives';
+import { mobileUI as baseMobileUI, Card } from '@/components/Primitives';
 import { theme } from '@/components/theme';
 import { radius } from '@/design/tokens';
 import { useAppData, type UserRole, type StableMembership } from '@/context/AppDataContext';
@@ -109,6 +110,8 @@ const roleOptions: RoleOption[] = [
 ];
 
 export default function OnboardingMembers() {
+  const { styles, palette } = useSoftScreen(baseStyles);
+  const { styles: mobileUI } = useSoftScreen(baseMobileUI);
   const mobile = !useIsDesktopWeb();
   const router = useRouter();
   const toast = useToast();
@@ -343,7 +346,7 @@ export default function OnboardingMembers() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   card: { padding: 16, gap: 12, borderRadius: radius.lg },
   sectionTitle: { fontSize: 16, fontWeight: '500', color: palette.primaryText },
   sectionHint: { fontSize: 12, color: palette.secondaryText },

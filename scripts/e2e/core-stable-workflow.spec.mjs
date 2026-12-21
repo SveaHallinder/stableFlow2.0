@@ -249,23 +249,26 @@ test('registration starts with stable choice and preserves login fields with red
   await expect(button(page, 'Logga in').last()).toBeDisabled();
 });
 
-test('the entire week fits at 320px and the swipe hint follows actual overflow', async ({ page }) => {
+test('the entire week fits at 393px and the swipe hint follows actual overflow at 320px', async ({ page }) => {
   await boot(page);
   await navigateTab(page, 'Schema');
   const hint = visibleText(page, 'Svep för fler dagar');
   const sunday = button(page, 'Visa 2026-10-11');
   await expect(sunday).toBeInViewport({ ratio: 1 });
   await expect(hint).toHaveCount(0);
-  await page.setViewportSize({ width: 320, height: 640 });
+  await page.setViewportSize({ width: 393, height: 852 });
   await expect(hint).toHaveCount(0);
   for (let day = 5; day <= 11; day++) {
     const date = button(page, `Visa 2026-10-${String(day).padStart(2, '0')}`);
     await expect(date).toBeInViewport({ ratio: 1 });
     const bounds = await date.boundingBox();
-    expect(bounds.width).toBeGreaterThanOrEqual(44);
-    expect(bounds.height).toBeGreaterThanOrEqual(44);
+    expect(bounds.width).toBe(44);
+    expect(bounds.height).toBe(56);
   }
-  await page.setViewportSize({ width: 300, height: 640 });
+  await page.setViewportSize({ width: 320, height: 640 });
+  await expect(button(page, 'Visa 2026-10-07')).toBeInViewport({ ratio: 1 });
+  await expect(sunday).toHaveCSS('width', '44px');
+  await expect(sunday).toHaveCSS('height', '56px');
   await expect(hint).toBeInViewport({ ratio: 1 });
   await button(page, 'Visa 2026-10-07').hover();
   await page.mouse.wheel(250, 0);
@@ -344,7 +347,8 @@ test('the mobile week stays reachable while scrolling shifts and returning to to
   const date = button(page, 'Visa 2026-10-07');
   await expect(button(page, 'Gå till idag')).toBeVisible();
   const before = await date.boundingBox();
-  expect(before.y + before.height).toBeLessThanOrEqual(196);
+  expect(before.height).toBe(56);
+  expect(before.y).toBeLessThanOrEqual(152);
   const filters = button(page, 'Planera');
   await expect(filters).toBeInViewport();
   await page.mouse.move(160, 400);
@@ -392,7 +396,7 @@ test('the only planned meal is visible before expanding the full stable', async 
     expect(bounds.y + bounds.height).toBeLessThanOrEqual(tabBarTop);
   }
   await expect(visibleText(page, 'Avprickat · 0/1 planerat mål')).toBeVisible();
-  await checkMobileAction(button(page, 'Fodrat'), 'rgb(238, 242, 246)');
+  await checkMobileAction(button(page, 'Fodrat'), 'rgb(234, 240, 246)');
   await button(page, 'Öppna hästprofil för Saga').click();
   await expect(visibleText(page, 'Dagens status')).toBeVisible();
   await expect(page.getByRole('tab', { name: 'Hästar', selected: true })).toBeVisible();
@@ -440,7 +444,7 @@ test('Idag → claim and complete the same assignment → updated Today counts',
   await visibleText(page, 'Mina').click();
   await expect(button(page, 'Markera Lunchfodring klart')).toContainText('Pass klart');
   await checkMobileAction(button(page, 'Markera Morgonfodring klart'), 'rgb(33, 150, 243)');
-  await checkMobileAction(button(page, 'Markera Lunchfodring klart'), 'rgb(238, 242, 246)');
+  await checkMobileAction(button(page, 'Markera Lunchfodring klart'), 'rgb(234, 240, 246)');
   await expect(button(page, 'Släpp Lunchfodring')).not.toHaveCSS('background-color', 'rgb(33, 150, 243)');
   await button(page, 'Markera Lunchfodring klart').click();
   await expect(button(page, 'Markera Lunchfodring klart')).toHaveCount(0);

@@ -1,3 +1,4 @@
+import { useSoftScreen } from '@/design/softUI';
 import { MotionModal as Modal } from '@/components/Motion';
 import React from 'react';
 import {
@@ -31,6 +32,7 @@ export function SeasonOccurrenceModal({
   assignment: currentAssignment, period, scopeKey, currentUserId, owner, canChoose, members, busy,
   onClose, onWeekly, onSubmit, onSaved,
 }: SeasonOccurrenceModalProps) {
+  const { styles, palette } = useSoftScreen(baseStyles);
   const [assignment] = React.useState(currentAssignment);
   const [single, setSingle] = React.useState(false);
   const [date, setDate] = React.useState(assignment.date);
@@ -186,7 +188,7 @@ export function SeasonOccurrenceModal({
 }
 
 const palette = theme.colors;
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: palette.overlay },
   backdrop: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
   sheet: { width: '100%', maxWidth: 620, maxHeight: '92%', alignSelf: 'center', backgroundColor: palette.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingTop: 8 },

@@ -1,3 +1,4 @@
+import { useSoftScreen } from '@/design/softUI';
 import React from 'react';
 import {
   Platform,
@@ -49,6 +50,7 @@ type PreferenceView = {
 };
 
 export default function NotificationSettingsScreen() {
+  const { styles, palette, soft } = useSoftScreen(baseStyles);
   const router = useRouter();
   const handleBack = React.useCallback(() => {
     if (router.canGoBack()) { router.back(); return; }
@@ -265,7 +267,7 @@ export default function NotificationSettingsScreen() {
       ? 'Notisbehörigheten är aktiverad, men enheten kunde inte registreras. Försök igen.' : null;
 
   return (
-    <LinearGradient colors={isDesktopWeb ? theme.gradients.background : theme.gradients.mobileDashboard} locations={isDesktopWeb ? undefined : [0, 0.1, 0.24, 1]} style={styles.background}>
+    <LinearGradient colors={isDesktopWeb ? theme.gradients.background : soft.background} locations={isDesktopWeb ? undefined : [0, 0.1, 0.24, 1]} style={styles.background}>
       <SafeAreaView style={[styles.safeArea, !isDesktopWeb && { backgroundColor: 'transparent' }]}>
         <ScreenHeader
           style={[styles.pageHeader, isDesktopWeb && styles.pageHeaderDesktop]}
@@ -431,6 +433,7 @@ function ToggleRow({
   onToggle: () => void;
   disabled: boolean;
 }) {
+  const { styles, palette } = useSoftScreen(baseStyles);
   return (
     <View style={styles.toggleRow}>
       <View style={styles.toggleText}>
@@ -449,7 +452,7 @@ function ToggleRow({
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   background: {
     flex: 1,
   },

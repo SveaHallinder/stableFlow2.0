@@ -1,3 +1,4 @@
+import { useSoftScreen } from '@/design/softUI';
 import { sourceTab } from '@/lib/todayNavigation';
 import React from 'react';
 import {
@@ -31,6 +32,7 @@ const palette = theme.colors;
 const accessLevel: Record<string, number> = { view: 0, edit: 1, owner: 2 };
 
 export default function MembersScreen() {
+  const { styles, palette, soft } = useSoftScreen(baseStyles);
   const toast = useToast();
   const router = useRouter();
   const navigation = useNavigation();
@@ -270,7 +272,7 @@ export default function MembersScreen() {
   );
 
   return (
-    <LinearGradient colors={isDesktopWeb ? theme.gradients.background : theme.gradients.mobileDashboard} locations={isDesktopWeb ? undefined : [0, 0.1, 0.24, 1]} style={styles.background}>
+    <LinearGradient colors={isDesktopWeb ? theme.gradients.background : soft.background} locations={isDesktopWeb ? undefined : [0, 0.1, 0.24, 1]} style={styles.background}>
       <SafeAreaView style={[styles.safeArea, !isDesktopWeb && { backgroundColor: 'transparent' }]}>
           <>
             <ScreenHeader
@@ -635,7 +637,7 @@ export default function MembersScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   personMeta: { fontSize: 13, lineHeight: 18 },
   moreTarget: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   directory: { backgroundColor: 'transparent', paddingHorizontal: 0, paddingVertical: 0, gap: 6 },

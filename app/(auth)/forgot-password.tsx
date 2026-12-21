@@ -1,3 +1,4 @@
+import { useSoftScreen } from '@/design/softUI';
 import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
 import React from 'react';
 import {
@@ -13,7 +14,7 @@ import {
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
-import { mobileUI, Card } from '@/components/Primitives';
+import { mobileUI as baseMobileUI, Card } from '@/components/Primitives';
 import { theme } from '@/components/theme';
 import { clearRecoveryCodeSession, getRecoveryCodeState, requestRecoveryCode, supabaseConfig } from '@/lib/supabase';
 import { useToast } from '@/components/ToastProvider';
@@ -22,6 +23,8 @@ import { authRedirectUrl } from '@/lib/authRedirect';
 const palette = theme.colors;
 
 export default function ForgotPasswordScreen() {
+  const { styles, palette, soft } = useSoftScreen(baseStyles);
+  const { styles: mobileUI } = useSoftScreen(baseMobileUI);
   const mobile = !useIsDesktopWeb();
   const router = useRouter();
   const toast = useToast();
@@ -100,7 +103,7 @@ export default function ForgotPasswordScreen() {
   }, [email, router, submitting, toast]);
 
   return (
-    <LinearGradient colors={theme.gradients.background} style={styles.background}>
+    <LinearGradient colors={soft.dark ? soft.background : theme.gradients.background} style={styles.background}>
       <SafeAreaView style={[styles.safeArea, mobile && mobileUI.canvas]}>
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -166,7 +169,7 @@ export default function ForgotPasswordScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   background: {
     flex: 1,
   },

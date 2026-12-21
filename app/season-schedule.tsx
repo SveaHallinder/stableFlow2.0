@@ -1,3 +1,4 @@
+import { useSoftScreen } from '@/design/softUI';
 import React from 'react';
 import {
   ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet,
@@ -43,6 +44,7 @@ function newPeriod(): SavePeriodInput {
 }
 
 export default function SeasonScheduleScreen() {
+  const { styles, palette, soft } = useSoftScreen(baseStyles);
   const isDesktopWeb = useIsDesktopWeb();
   const router = useRouter();
   const params = useLocalSearchParams<{ assignmentId?: string | string[]; memberId?: string | string[] }>();
@@ -249,7 +251,7 @@ export default function SeasonScheduleScreen() {
     .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time)).slice(0, 7);
 
   return (
-    <LinearGradient colors={isDesktopWeb ? theme.gradients.background : theme.gradients.mobileDashboard} locations={isDesktopWeb ? undefined : [0, 0.1, 0.24, 1]} style={styles.background}>
+    <LinearGradient colors={isDesktopWeb ? theme.gradients.background : soft.background} locations={isDesktopWeb ? undefined : [0, 0.1, 0.24, 1]} style={styles.background}>
       <SafeAreaView style={[styles.safeArea, !isDesktopWeb && { backgroundColor: 'transparent' }]}>
         <ScreenHeader title="Fasta pass" showSearch={false} showLogo={false} style={styles.header}
           left={<HeaderIconButton accessibilityLabel={assignmentParam ? 'Tillbaka till schema' : 'Tillbaka'} disabled={blocked} onPress={() => router.canGoBack() ? router.back() : router.replace('/calendar')}>
@@ -429,7 +431,7 @@ export default function SeasonScheduleScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   background: { flex: 1, backgroundColor: palette.background },
   safeArea: { flex: 1 },
   header: { minHeight: 68, paddingHorizontal: 16 },

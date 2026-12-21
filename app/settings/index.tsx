@@ -1,3 +1,4 @@
+import { useSoftScreen } from '@/design/softUI';
 import React from 'react';
 import {
   Linking,
@@ -73,6 +74,7 @@ const infoItems: SettingsItem[] = [
 ];
 
 export default function SettingsScreen() {
+  const { styles, palette, soft } = useSoftScreen(baseStyles);
   const router = useRouter();
   const feedback = useFeedbackOptional();
   const handleBack = React.useCallback(() => {
@@ -111,7 +113,7 @@ export default function SettingsScreen() {
   );
 
   return (
-    <LinearGradient colors={isDesktopWeb ? theme.gradients.background : theme.gradients.mobileDashboard} locations={isDesktopWeb ? undefined : [0, 0.1, 0.24, 1]} style={styles.background}>
+    <LinearGradient colors={isDesktopWeb ? theme.gradients.background : soft.background} locations={isDesktopWeb ? undefined : [0, 0.1, 0.24, 1]} style={styles.background}>
       <SafeAreaView style={[styles.safeArea, !isDesktopWeb && { backgroundColor: 'transparent' }]}>
         <ScreenHeader
           style={[styles.pageHeader, isDesktopWeb && styles.pageHeaderDesktop]}
@@ -146,7 +148,7 @@ export default function SettingsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   background: {
     flex: 1,
   },

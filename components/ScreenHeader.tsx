@@ -101,10 +101,10 @@ export const ScreenHeader = ({
   ) : null);
 
   return (
-    <View style={[styles.header, isDesktopWeb && styles.desktopHeader, style, isNarrow && styles.headerNarrow, compact && styles.compactHeader, compact && isNarrow && { minHeight: 44, paddingHorizontal: 16, paddingVertical: 0 }, !isDesktopWeb && { minHeight: 48, paddingVertical: 0, marginTop: isNarrow ? 12 : 16 }]}>
-      <View style={[styles.leading, isNarrow && styles.leadingNarrow, mobileTab && { gap: isNarrow ? 10 : 12 }]}>
+    <View style={[styles.header, isDesktopWeb && styles.desktopHeader, style, isNarrow && styles.headerNarrow, compact && styles.compactHeader, compact && isNarrow && { minHeight: 44, paddingHorizontal: 16, paddingVertical: 0 }, !isDesktopWeb && { minHeight: 48, paddingHorizontal: 16, paddingVertical: 0, marginTop: isNarrow ? 12 : 16 }]}>
+      <View style={[styles.leading, isNarrow && styles.leadingNarrow, mobileTab && { gap: isNarrow ? 8 : 12 }]}>
         {resolvedLeft}
-        <View style={[styles.titleStack, mobileTab && { gap: isNarrow ? 3 : 4 }]}>
+        <View style={[styles.titleStack, mobileTab && { gap: 4 }]}>
           {children ?? <>
             <Text accessibilityRole="header" numberOfLines={1} style={[styles.title, isDesktopWeb && styles.titleDesktop, isNarrow && styles.titleNarrow, compact && styles.compactTitle, inverse && styles.inverseTitle]}>{title}</Text>
             {subtitle ? <Text style={[styles.subtitle, inverse && styles.inverseSubtitle]}>{subtitle}</Text> : null}

@@ -21,7 +21,7 @@ function renderNavigation({ session = {}, params = {}, desktop = false } = {}) {
     '@/components/Motion': { useReducedMotion: () => true },
     '@/components/Loading': { BrandSplash: 'BrandSplash' },
     '@/design/softUI': { useSoftUI: () => ({}), useSoftScreen: styles => ({ styles, soft: {}, palette: {} }) },
-    '@/components/theme': { theme: { colors: {}, shadows: {}, fonts: {}, radii: {} } },
+    '@/components/theme': { theme: { colors: {}, brand: { tint: '#2196F3' }, shadows: {}, fonts: {}, radii: {} } },
     '@/components/AppIcon': { AppIcon: 'AppIcon' },
     '@/components/DesktopNav': { DesktopNav: 'DesktopNav' },
     'expo-blur': { BlurView: 'BlurView' },

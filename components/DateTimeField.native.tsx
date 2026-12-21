@@ -1,3 +1,4 @@
+import { useSoftScreen } from '@/design/softUI';
 import { MotionModal as Modal } from '@/components/Motion';
 import React from 'react';
 import { Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
@@ -43,6 +44,7 @@ export function DateTimeField({
   label, mode, value, scopeKey, onChangeText, style, placeholder, placeholderTextColor,
   editable, accessibilityLabel, testID, allowClear = false, active = true,
 }: DateTimeFieldProps) {
+  const { styles } = useSoftScreen(baseStyles);
   const [editor, setEditor] = React.useState<{ request: PickerRequest; selection: Date } | null>(null);
   const [error, setError] = React.useState('');
   const fieldContext = React.useMemo(() => ({ mode, value, scopeKey, editable, active }),
@@ -228,7 +230,7 @@ export function DateTimeField({
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   clear: { alignSelf: 'flex-start', paddingVertical: space.xs },
   clearText: { color: color.textMuted, fontSize: 13 },
   error: { color: '#F95F5F', fontSize: 13, marginTop: space.xs },

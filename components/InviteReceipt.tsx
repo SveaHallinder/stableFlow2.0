@@ -1,3 +1,4 @@
+import { useSoftScreen } from '@/design/softUI';
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
@@ -6,6 +7,7 @@ import { useToast } from './ToastProvider';
 import { theme } from './theme';
 
 export function InviteReceipt({ confirmation }: { confirmation: InviteConfirmation | null }) {
+  const { styles } = useSoftScreen(baseStyles);
   const { state } = useAppData();
   const toast = useToast();
   if (!confirmation || (confirmation.createdByUserId && confirmation.createdByUserId !== state.currentUserId)) return null;
@@ -58,7 +60,7 @@ export function InviteReceipt({ confirmation }: { confirmation: InviteConfirmati
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   receipt: { padding: 16, gap: 8, borderRadius: 16, backgroundColor: theme.colors.surfaceTint },
   title: { fontSize: 14, fontWeight: '500', color: theme.colors.primaryText },
   description: { fontSize: 14, lineHeight: 20, color: theme.colors.secondaryText },

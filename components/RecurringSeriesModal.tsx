@@ -1,3 +1,4 @@
+import { useSoftScreen } from '@/design/softUI';
 import { MotionModal as Modal } from '@/components/Motion';
 import React from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
@@ -17,6 +18,7 @@ type Props = {
 };
 
 export function RecurringSeriesModal({ scopeKey, assignments, initialSeriesId, onClose, onSave }: Props) {
+  const { styles } = useSoftScreen(baseStyles);
   const bySeries = new Map<string, Assignment>();
   for (const assignment of assignments) {
     if (!assignment.seriesId) continue;
@@ -102,7 +104,7 @@ export function RecurringSeriesModal({ scopeKey, assignments, initialSeriesId, o
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   overlay: { flex: 1, justifyContent: 'center', padding: 16, backgroundColor: 'rgba(0,0,0,0.4)' },
   sheet: { backgroundColor: theme.colors.background, borderRadius: 18, maxHeight: '90%', width: '100%', maxWidth: 560, alignSelf: 'center' },
   content: { padding: 20, gap: 12 },

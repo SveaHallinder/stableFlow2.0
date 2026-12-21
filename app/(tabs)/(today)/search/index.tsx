@@ -1,3 +1,4 @@
+import { useSoftScreen } from '@/design/softUI';
 import React from 'react';
 import {
   ScrollView,
@@ -176,6 +177,7 @@ function ResultRow({
   subtitle?: string;
   onPress: () => void;
 }) {
+  const { styles } = useSoftScreen(baseStyles);
   return (
     <TouchableOpacity accessibilityRole="button" style={styles.resultRow} onPress={onPress} activeOpacity={0.85}>
       <View style={styles.resultIcon}>{icon}</View>
@@ -188,6 +190,7 @@ function ResultRow({
 }
 
 export default function SearchScreen() {
+  const { styles, palette, soft } = useSoftScreen(baseStyles);
   const router = useRouter();
   const { q, from } = useLocalSearchParams<{ q?: string | string[]; from?: string }>();
   const { state, actions } = useAppData();
@@ -1097,7 +1100,7 @@ export default function SearchScreen() {
 
 
   return (
-    <LinearGradient colors={isDesktopWeb ? theme.gradients.background : theme.gradients.mobileDashboard} locations={isDesktopWeb ? undefined : [0, 0.1, 0.24, 1]} style={styles.background}>
+    <LinearGradient colors={isDesktopWeb ? theme.gradients.background : soft.background} locations={isDesktopWeb ? undefined : [0, 0.1, 0.24, 1]} style={styles.background}>
       <SafeAreaView style={[styles.safeArea, !isDesktopWeb && { backgroundColor: 'transparent' }]}>
         <>
             <ScreenHeader
@@ -1519,7 +1522,7 @@ export default function SearchScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   background: { flex: 1 },
   safeArea: { flex: 1, backgroundColor: palette.background },
   scroll: { flex: 1 },

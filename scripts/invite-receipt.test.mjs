@@ -15,6 +15,7 @@ async function loadReceipt({ clipboardFailure } = {}) {
   const logs = [];
   const dependencies = {
     React, View: 'View', Text: 'Text', TouchableOpacity: 'TouchableOpacity',
+    useSoftScreen: styles => ({ styles, palette: {}, soft: {} }),
     StyleSheet: { create: styles => styles },
     Clipboard: { setStringAsync: async value => {
       if (clipboardFailure === 'throw') throw new Error('Synthetic clipboard failure');

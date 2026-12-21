@@ -1,3 +1,4 @@
+import { useSoftScreen } from '@/design/softUI';
 import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
 import { InviteReceipt } from '@/components/InviteReceipt';
 import type { InviteConfirmation } from '@/context/AppDataContext';
@@ -9,7 +10,7 @@ import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-nativ
 import { Feather } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { OnboardingShell } from '@/components/OnboardingShell';
-import { mobileUI, Card } from '@/components/Primitives';
+import { mobileUI as baseMobileUI, Card } from '@/components/Primitives';
 import { theme } from '@/components/theme';
 import { radius } from '@/design/tokens';
 import { useAppData, type Horse } from '@/context/AppDataContext';
@@ -25,6 +26,8 @@ const genderOptions: { id: NonNullable<Horse['gender']>; label: string }[] = [
 ];
 
 export default function OnboardingHorses() {
+  const { styles, palette } = useSoftScreen(baseStyles);
+  const { styles: mobileUI } = useSoftScreen(baseMobileUI);
   const mobile = !useIsDesktopWeb();
   const router = useRouter();
   const toast = useToast();
@@ -386,7 +389,7 @@ export default function OnboardingHorses() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   card: { padding: 16, gap: 12, borderRadius: radius.lg },
   sectionTitle: { fontSize: 16, fontWeight: '500', color: palette.primaryText },
   sectionLabel: { fontSize: 13, fontWeight: '500', color: palette.primaryText },

@@ -4,7 +4,7 @@ import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
 /** Fixed tab bar content height (excludes device safe-area inset). */
 export const TAB_BAR_HEIGHT = layout.tabBarHeight;
 
-/** The in-flow tab bar owns the safe area. Lists only need their trailing gap. */
+/** Leave room below the last mobile action and the floating dock. */
 export function useBottomInset() {
-  return useIsDesktopWeb() ? space.section + space.default : space.section;
+  return useIsDesktopWeb() ? space.section + space.default : 100;
 }

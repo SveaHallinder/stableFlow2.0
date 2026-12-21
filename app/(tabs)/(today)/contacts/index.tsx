@@ -1,3 +1,4 @@
+import { useSoftScreen } from '@/design/softUI';
 import { sourceTab } from '@/lib/todayNavigation';
 import React from 'react';
 import { generateId } from '@/lib/ids';
@@ -6,7 +7,7 @@ import { Link, useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather } from '@expo/vector-icons';
-import { Card, HeaderIconButton, ItemActions, mobileUI } from '@/components/Primitives';
+import { Card, HeaderIconButton, ItemActions, mobileUI as baseMobileUI } from '@/components/Primitives';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { DataSyncStatus } from '@/components/DataSyncStatus';
 import { StableSwitcher } from '@/components/StableSwitcher';
@@ -48,6 +49,8 @@ type Draft = {
 };
 
 export default function ContactsScreen() {
+  const { styles, palette, soft } = useSoftScreen(baseStyles);
+  const { styles: mobileUI } = useSoftScreen(baseMobileUI);
   const router = useRouter();
   const isDesktopWeb = useIsDesktopWeb();
   const { state, derived, actions } = useAppData();
@@ -139,7 +142,7 @@ export default function ContactsScreen() {
   }, [from, router]);
 
   return (
-    <LinearGradient colors={isDesktopWeb ? theme.gradients.background : theme.gradients.mobileDashboard} locations={isDesktopWeb ? undefined : [0, 0.1, 0.24, 1]} style={styles.background}>
+    <LinearGradient colors={isDesktopWeb ? theme.gradients.background : soft.background} locations={isDesktopWeb ? undefined : [0, 0.1, 0.24, 1]} style={styles.background}>
       <SafeAreaView style={[styles.safeArea, !isDesktopWeb && { backgroundColor: 'transparent' }]}>
         <ScreenHeader
           style={[styles.pageHeader, isDesktopWeb && styles.pageHeaderDesktop]}
@@ -287,7 +290,7 @@ export default function ContactsScreen() {
           ) : null}
 
           {visibleContacts.length ? (
-            <View style={{ gap: 10 }}>
+            <View style={{ gap: isDesktopWeb ? 10 : 12 }}>
               {visibleContacts.map((contact) => (
                 <Card key={contact.id} elevated style={[styles.contactCard, !isDesktopWeb && styles.mobileContact]}>
                   <View style={[styles.contactDetails, !isDesktopWeb && styles.mobileDetails]}>
@@ -397,7 +400,7 @@ export default function ContactsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   mobileSummary: { paddingHorizontal: 0, paddingVertical: 0, backgroundColor: 'transparent' },
   mobileTitle: { fontSize: 15, lineHeight: 21, color: palette.secondaryText },
   mobileContact: { padding: 16, borderRadius: 20, borderWidth: 0, gap: 6 },

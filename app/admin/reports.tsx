@@ -1,3 +1,4 @@
+import { useSoftScreen } from '@/design/softUI';
 import React from 'react';
 import {
   ActivityIndicator,
@@ -23,6 +24,7 @@ import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
 const palette = theme.colors;
 
 export default function ModerationReportsScreen() {
+  const { styles, palette, soft } = useSoftScreen(baseStyles);
   const router = useRouter();
   const toast = useToast();
   const { state, actions, derived } = useAppData();
@@ -108,7 +110,7 @@ export default function ModerationReportsScreen() {
   };
 
   return (
-    <LinearGradient colors={isDesktopWeb ? theme.gradients.background : theme.gradients.mobileDashboard} style={styles.background}>
+    <LinearGradient colors={isDesktopWeb ? theme.gradients.background : soft.background} style={styles.background}>
       <SafeAreaView style={[styles.safeArea, !isDesktopWeb && { backgroundColor: 'transparent' }]}>
         {wrapDesktop(
           <>
@@ -198,7 +200,7 @@ export default function ModerationReportsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   background: { flex: 1 },
   safeArea: { flex: 1 },
   desktopShell: { flex: 1, flexDirection: 'row' },

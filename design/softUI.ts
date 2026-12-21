@@ -1,5 +1,4 @@
 import { useMemo, useSyncExternalStore } from 'react';
-import { usePathname } from 'expo-router';
 import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { theme } from '@/components/theme';
@@ -35,10 +34,10 @@ export function toggleSoftMode() {
 }
 
 function materials(dark: boolean) {
-  const canvas = dark ? '#141820' : '#F2F4F7';
-  const surface = dark ? '#1C222D' : '#F8FAFC';
-  const control = dark ? '#242B38' : '#EEF2F6';
-  const track = dark ? '#10131A' : '#EAEFF4';
+  const canvas = dark ? '#0E141B' : '#F3F6FA';
+  const surface = dark ? '#17202B' : '#FFFFFF';
+  const control = dark ? '#212D3B' : '#EAF0F6';
+  const track = control;
   const text = dark ? '#F1F5F9' : '#111827';
   const muted = dark ? '#ACB9CC' : '#5A677A';
   const link = dark ? '#69BCFF' : color.accent;
@@ -46,12 +45,8 @@ function materials(dark: boolean) {
   const green = dark ? '#86EFAC' : '#166534';
   const red = dark ? '#FF9A9F' : '#AE3540';
   const line = dark ? 'rgba(210,228,255,0.10)' : 'rgba(13,39,80,0.08)';
-  const cardShadow = dark
-    ? '0px 10px 24px rgba(3,6,14,0.42), 0px 2px 6px rgba(3,6,14,0.24), inset 0px 1px 0px rgba(210,228,255,0.07)'
-    : '-6px -6px 14px rgba(255,255,255,0.92), 0px 8px 20px rgba(13,39,80,0.065), 0px 2px 5px rgba(13,39,80,0.03)';
-  const inset = dark
-    ? 'inset 0px 3px 8px rgba(3,6,14,0.65), inset 0px -1px 0px rgba(210,228,255,0.04)'
-    : 'inset 3px 3px 7px rgba(13,39,80,0.08), inset -3px -3px 7px rgba(255,255,255,0.85)';
+  const cardShadow = dark ? 'none' : '0px 4px 12px rgba(15,23,42,0.05)';
+  const tint = 'rgba(33, 150, 243, 0.14)';
   const palette = {
     ...theme.colors, background: canvas, backgroundAlt: canvas, surface, surfaceMuted: track, surfaceTint: control,
     primaryText: text, secondaryText: muted, mutedText: muted, primary: link, accent: link, icon: text,
@@ -61,25 +56,28 @@ function materials(dark: boolean) {
     palette, dark, canvas, surface, control, track, text, muted, link, amber, green, red, line,
     background: [canvas, canvas, canvas, canvas] as const,
     profile: dark ? ['#172B45', '#172130', canvas, canvas] as const : ['#E2EEF9', '#EBF2F8', canvas, canvas] as const,
-    card: { backgroundColor: surface, boxShadow: cardShadow, borderWidth: 0, borderRadius: 22 },
+    card: { backgroundColor: surface, boxShadow: cardShadow, borderWidth: 0, borderRadius: 20 },
     pill: { backgroundColor: control, borderWidth: 0, borderRadius: 20 },
-    selected: { backgroundColor: dark ? control : '#FFFFFF', borderWidth: 0, borderRadius: 16 },
-    disabled: { backgroundColor: dark ? '#252C3A' : '#DCE3EC' },
-    sunken: { backgroundColor: track, boxShadow: inset, borderWidth: 0, borderRadius: 16 },
-    dock: { backgroundColor: surface, borderRadius: 20 },
-    blue: { backgroundColor: color.tint, borderWidth: 0, borderRadius: 22, boxShadow: '0px 6px 14px rgba(33,150,243,0.26)' },
+    selected: { backgroundColor: dark ? control : surface, borderWidth: 0, borderRadius: 16 },
+    disabled: { backgroundColor: dark ? control : '#DCE3EC', shadowOpacity: 0, boxShadow: 'none' },
+    field: { backgroundColor: control, borderWidth: 0, borderRadius: 16 },
+    blue: { backgroundColor: color.tint, borderWidth: 0, borderRadius: 22,
+      shadowColor: color.tint, shadowOpacity: dark ? 0.20 : 0.26, shadowRadius: dark ? 8 : 14, shadowOffset: { width: 0, height: 4 } },
+    tab: { backgroundColor: dark ? control : surface, boxShadow: cardShadow, borderRadius: 18 },
+    tabMuted: dark ? muted : '#64748B',
+    chip: { backgroundColor: surface, borderRadius: 18 },
+    chipActive: { backgroundColor: tint, borderRadius: 18 },
+    chipLabel: { color: dark ? color.tint : '#1565C0', fontFamily: theme.fonts.medium },
   };
 }
 
 const day = materials(false);
 const night = materials(true);
-// Keep existing light-only detail screens and their shared headers in sync.
-const themedRoutes = new Set(['/', '/login', '/stable-horses', '/calendar', '/feed', '/messages']);
+// The preference applies to the whole mobile stack, including deep links.
 export function useSoftUI() {
-  const path = usePathname();
   const desktop = useIsDesktopWeb();
   const dark = useSyncExternalStore(subscribe, () => darkMode, () => false);
-  return !desktop && dark && (themedRoutes.has(path) || path.startsWith('/horses/')) ? night : day;
+  return !desktop && dark ? night : day;
 }
 
 // A full screen can have hundreds of styles shared by all its rows.
@@ -93,11 +91,15 @@ function resolveStyles<T extends Record<string, object>>(sheet: T, soft: typeof 
   const cached = cache.get(sheet);
   if (cached) return cached as T;
   const ink: Record<string, string> = {
+    '#824507': soft.amber, '#1C2439': soft.text, '#5A6785': soft.muted,
     '#526175': soft.muted, '#315978': soft.muted, '#064F8B': soft.link,
     [color.text]: soft.text, [color.textMuted]: soft.muted, '#666666': soft.muted, '#8A93A0': soft.muted,
     [color.accent]: soft.link, '#08599B': soft.link, '#28724B': soft.green, '#9A631A': soft.amber, '#BE4444': soft.red,
   };
   const fills: Record<string, string> = {
+    '#F3F6FA': soft.canvas, '#EAF0F6': soft.control, '#F2F4F7': soft.canvas, '#F8FAFC': soft.surface, '#FAFAFA': soft.surface,
+    '#EDF1F6': soft.control, '#EAEFF4': soft.control, '#ECF1F6': soft.control, '#F3F6F9': soft.control,
+    '#EAF1F8': soft.control, '#E6EDF5': soft.control, '#E6EBF3': soft.control, '#DCE3EC': soft.disabled.backgroundColor,
     '#EBF8F1': soft.dark ? 'rgba(74,222,128,0.12)' : '#E8F5EC',
     '#E9F4FF': soft.dark ? '#1B3854' : '#E9F4FF',
     '#E5F3FF': soft.dark ? '#1B3854' : '#E5F3FF',
@@ -108,13 +110,37 @@ function resolveStyles<T extends Record<string, object>>(sheet: T, soft: typeof 
     '#E4F2FF': soft.dark ? '#1B3854' : '#E4F2FF', '#E6F3FF': soft.dark ? '#1B3854' : '#E6F3FF',
     '#EDF5EE': soft.dark ? '#173628' : '#EDF5EE', '#FBEDED': soft.dark ? '#412329' : '#FBEDED',
   };
+  if (soft.dark) {
+    for (const key of ['#DAEDFF', '#DCEEFF', '#D4EAFF', '#D5E4F0', '#F3F9FF', '#EEF5FC', '#EDF4FB', '#EBF5FF', '#E9F5FF', '#E5F5FF']) fills[key] = '#1B3854';
+    for (const key of ['#FFECEC', '#FFECE9', '#FFE5E5']) fills[key] = '#412329';
+    for (const key of ['#F4FBF7', '#E4F6EE', '#DAF6E7']) fills[key] = '#173628';
+    fills['#FFF1D8'] = fills['#FAF2E5'] = '#412F1B';
+  }
   const mapped = Object.fromEntries(Object.entries(sheet).map(([name, value]) => {
     const row = { ...value } as Record<string, unknown>;
     if (typeof row.fontSize === 'number' && row.fontSize < 12) row.fontSize = 12;
     if (typeof row.color === 'string') row.color = ink[row.color] ?? row.color;
     if (typeof row.backgroundColor === 'string') row.backgroundColor = fills[row.backgroundColor] ?? row.backgroundColor;
-    if (row.borderColor === color.divider) row.borderColor = soft.line;
-    if (row.borderBottomColor === color.divider) row.borderBottomColor = soft.line;
+    if (row.backgroundColor === soft.surface && /^(background|safeArea|canvas|screen|splash|overlay)$/.test(name)) {
+      row.backgroundColor = soft.canvas;
+    }
+    for (const [key, val] of Object.entries(row)) {
+      if (/^border.*Width$/.test(key)) row[key] = 0;
+      if (/^(padding|margin|gap|columnGap|rowGap)/.test(key) && typeof val === 'number' && val > 0 && val <= 24) {
+        row[key] = Math.max(4, Math.round(val / 4) * 4);
+      }
+    }
+    if (/^(scrollContent|content|mobileContent|pageHeader|restrictedWrap)$/.test(name) && (row.paddingHorizontal || row.padding)) {
+      row.paddingHorizontal = 16;
+    }
+    if (/Card$|^card$/.test(name) && row.backgroundColor === soft.surface) {
+      row.borderRadius = 20;
+      for (const key of ['padding', 'paddingHorizontal', 'paddingVertical']) {
+        if (row[key]) row[key] = 16;
+      }
+    }
+    if (row.boxShadow && (soft.dark || String(row.boxShadow).includes('inset'))) row.boxShadow = 'none';
+    if (soft.dark && row.shadowColor) row.shadowOpacity = 0;
     return [name, row];
   })) as T;
   cache.set(sheet, mapped);

@@ -79,7 +79,8 @@ function mount({ userId = actor, platform = 'ios', permission = 'granted', permi
     } },
   });
   const dependencies = {
-    React, Platform: { OS: platform }, StyleSheet: { create: value => value, hairlineWidth: 1 },
+    React, Platform: { OS: platform }, useSoftScreen: styles => ({ styles, palette: {}, soft: {} }),
+    StyleSheet: { create: value => value, hairlineWidth: 1 },
     theme: { colors: {}, gradients: { background: ['#fff', '#eee'] } }, radius: { lg: 16, full: 999 },
     useAuth: () => ({ user: currentUserId ? { id: currentUserId } : null }),
     useAppData: () => ({ state: { currentStableId: 'synthetic-stable' }, derived: { getMissedAssignmentsForStable: () => [] } }),

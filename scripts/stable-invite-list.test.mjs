@@ -141,7 +141,8 @@ async function componentHarness() {
   };
   const helpers = await loadHelpers(sdk((url, options) => new Promise((resolve, reject) => requests.push({ url: new URL(url), options, resolve, reject }))));
   const { StableInviteList } = await loadSource('../components/StableInviteList.tsx', {
-    React: hooks, StyleSheet: { create: styles => styles, hairlineWidth: 1 }, Text: 'Text', TouchableOpacity: 'TouchableOpacity', View: 'View', Card: 'Card',
+    React: hooks, useSoftScreen: styles => ({ styles, palette: {}, soft: {} }),
+    StyleSheet: { create: styles => styles, hairlineWidth: 1 }, Text: 'Text', TouchableOpacity: 'TouchableOpacity', View: 'View', Card: 'Card',
     useAppData: () => ({ state: fixture.state }), useAuth: () => fixture.auth, isQaDemoMode: false,
     roleLabels: { rider: 'Ryttare', staff: 'Personal', trainer: 'Tränare' }, theme: { colors: {} },
     console: { warn: (...args) => logs.push(args) }, ...helpers,

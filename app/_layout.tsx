@@ -1,10 +1,11 @@
-import { stackLayout } from '@/components/StackTransition';
+import { useSoftUI } from '@/design/softUI';
+import { stackLayout, useStackOptions } from '@/components/StackTransition';
 import { Stack, useGlobalSearchParams, useRootNavigationState, useRouter, useSegments } from 'expo-router';
 import { useFrameworkReady } from '@/hooks/useFrameworkReady';
 import React from 'react';
-import { MotionProvider, useReducedMotion } from '@/components/Motion';
+import { MotionProvider } from '@/components/Motion';
 import { BrandSplash, LoadingOverlay } from '@/components/Loading';
-import { StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Platform, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { AppDataProvider, useAppData } from '@/context/AppDataContext';
 import { ToastProvider } from '@/components/ToastProvider';
 import { MoreMenuProvider } from '@/components/MoreMenu';
@@ -16,6 +17,7 @@ import { systemPalette } from '@/design/system';
 
 export default function RootLayout() {
   useFrameworkReady();
+  const soft = useSoftUI();
   const [fontsLoaded, fontError] = useFonts({
     Inter: require('@/assets/fonts/Inter-Regular.ttf'),
     'Inter-Medium': require('@/assets/fonts/Inter-Medium.ttf'),
@@ -31,7 +33,7 @@ export default function RootLayout() {
 
   return (
     <ErrorBoundary>
-      <StatusBar barStyle="dark-content" backgroundColor={systemPalette.background} />
+      <StatusBar barStyle={soft.dark ? 'light-content' : 'dark-content'} backgroundColor={soft.dark ? soft.canvas : systemPalette.background} />
       <MotionProvider>
         <ToastProvider>
           <AuthProvider>
@@ -55,11 +57,11 @@ export default function RootLayout() {
 }
 
 function AppStack() {
-  const reduced = useReducedMotion();
+  const options = useStackOptions();
   return (
-    <Stack screenLayout={stackLayout} screenOptions={{ headerShown: false, animation: reduced ? 'none' : 'slide_from_right', animationDuration: 220 }}>
-      <Stack.Screen name="(tabs)" options={{ animation: reduced ? 'none' : 'fade' }} />
-      <Stack.Screen name="(auth)" options={{ animation: reduced ? 'none' : 'fade' }} />
+    <Stack screenLayout={stackLayout} screenOptions={options}>
+      <Stack.Screen name="(tabs)" options={Platform.OS === 'ios' ? undefined : { animation: options.animation === 'none' ? 'none' : 'fade' }} />
+      <Stack.Screen name="(auth)" options={Platform.OS === 'ios' ? undefined : { animation: options.animation === 'none' ? 'none' : 'fade' }} />
       <Stack.Screen name="(onboarding)" />
       <Stack.Screen name="+not-found" />
     </Stack>

@@ -1,3 +1,4 @@
+import { useSoftScreen } from '@/design/softUI';
 import { MotionModal as Modal } from '@/components/Motion';
 import React from 'react';
 import {
@@ -60,6 +61,7 @@ export function ReportMessageModal({
   onClose,
   onSubmit,
 }: ReportMessageModalProps) {
+  const { styles, palette } = useSoftScreen(baseStyles);
   const [category, setCategory] = React.useState<ContentReportCategory | null>(null);
   const [details, setDetails] = React.useState('');
 
@@ -184,7 +186,7 @@ export function ReportMessageModal({
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   overlay: {
     flex: 1,
     justifyContent: 'center',

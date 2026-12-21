@@ -1,3 +1,4 @@
+import { useSoftScreen } from '@/design/softUI';
 import { MotionButton } from '@/components/Motion';
 import React from 'react';
 import { useRouter } from 'expo-router';
@@ -9,7 +10,7 @@ import { ScreenHeader } from '@/components/ScreenHeader';
 import { theme } from '@/components/theme';
 import { radius } from '@/design/tokens';
 import { useAppData } from '@/context/AppDataContext';
-import { mobileUI, HeaderIconButton } from '@/components/Primitives';
+import { mobileUI as baseMobileUI, HeaderIconButton } from '@/components/Primitives';
 import { ONBOARDING_FINISH_ROUTE, OWNER_ONBOARDING_STEPS } from '@/lib/onboarding-flow';
 
 type OnboardingShellProps = {
@@ -49,6 +50,8 @@ export function OnboardingShell({
   allowExit = true,
   showProgress = true,
 }: OnboardingShellProps) {
+  const { styles, palette } = useSoftScreen(baseStyles);
+  const { styles: mobileUI } = useSoftScreen(baseMobileUI);
   const router = useRouter();
   const { actions } = useAppData();
   const progress = Math.min(1, Math.max(1, step) / Math.max(1, total)) * 100;
@@ -98,10 +101,10 @@ export function OnboardingShell({
             ) : null
           }
         />
-        <ScrollView contentContainerStyle={[styles.content, mobile && { paddingHorizontal: 20, paddingTop: 20 }]} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={[styles.content, mobile && { paddingHorizontal: 16, paddingTop: 16 }]} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
           <View style={styles.stack}>
             <View style={styles.main}>
-              <View style={[styles.header, mobile && { gap: 10 }]}>
+              <View style={[styles.header, mobile && { gap: 12 }]}>
                 {showProgress ? (
                   <Text style={[styles.stepLabel, mobile && styles.mobileStep]}>Steg {step} av {total}{total === 4 ? ` · ${OWNER_ONBOARDING_STEPS[step - 1]}` : ''}</Text>
                 ) : null}
@@ -166,7 +169,7 @@ export function OnboardingShell({
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   mobileTitle: { fontSize: 23, letterSpacing: -0.5, lineHeight: 30 },
   mobileStep: { textTransform: 'none', color: palette.primary },
   mobileTrack: { height: 4, backgroundColor: '#EAF1F8' },

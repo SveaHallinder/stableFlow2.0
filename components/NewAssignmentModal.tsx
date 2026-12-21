@@ -1,3 +1,4 @@
+import { useSoftScreen } from '@/design/softUI';
 import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
 import { MotionModal as Modal } from '@/components/Motion';
 import React from 'react';
@@ -78,6 +79,7 @@ export function NewAssignmentModal({
   mode = 'create',
   onDelete,
 }: NewAssignmentModalProps) {
+  const { styles } = useSoftScreen(baseStyles);
   const mobile = !useIsDesktopWeb();
   const defaultDate = initialDate ?? dateOptions[0]?.value ?? '';
   const defaultSlot = initialSlot ?? 'Morning';
@@ -368,7 +370,7 @@ export function NewAssignmentModal({
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   mobileTitle: { fontSize: 23, lineHeight: 29, letterSpacing: -0.5 },
   mobileOption: { backgroundColor: '#F5F7FA', minHeight: 44, paddingHorizontal: 12, borderWidth: 0 },
   mobileSelected: { backgroundColor: '#DCEEFF', borderWidth: 0 },

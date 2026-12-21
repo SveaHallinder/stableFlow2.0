@@ -1,6 +1,8 @@
 import React from 'react';
 import { Platform, View } from 'react-native';
 import { useNavigationState, useRoute } from 'expo-router/react-navigation';
+import { useSoftUI } from '@/design/softUI';
+import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
 import { useReducedMotion } from './Motion';
 
 // Expo Router's native stack already handles the iOS edge swipe. On web the
@@ -33,3 +35,16 @@ function WebStackFrame({ children }: React.PropsWithChildren) {
 export const stackLayout = Platform.OS === 'web'
   ? ({ children }: React.PropsWithChildren) => <WebStackFrame>{children}</WebStackFrame>
   : undefined;
+
+export function useStackOptions() {
+  const reduced = useReducedMotion();
+  const soft = useSoftUI();
+  const desktop = useIsDesktopWeb();
+  return {
+    headerShown: false,
+    gestureEnabled: true,
+    ...(!desktop && { contentStyle: { backgroundColor: soft.canvas } }),
+    animation: reduced ? 'none' as const : Platform.OS === 'ios' ? 'default' as const : 'slide_from_right' as const,
+    ...(Platform.OS !== 'ios' && { animationDuration: 220, fullScreenGestureEnabled: true }),
+  };
+}

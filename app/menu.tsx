@@ -1,3 +1,4 @@
+import { useSoftScreen } from '@/design/softUI';
 import React from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { Redirect } from 'expo-router';
@@ -9,6 +10,7 @@ import { useMoreMenuOptional } from '@/components/MoreMenu';
  * Keeps old deep links and fallbacks from breaking.
  */
 export default function MenuRedirectScreen() {
+  const { styles } = useSoftScreen(baseStyles);
   const moreMenu = useMoreMenuOptional();
 
   React.useEffect(() => {
@@ -23,7 +25,7 @@ export default function MenuRedirectScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   page: {
     flex: 1,
     alignItems: 'center',

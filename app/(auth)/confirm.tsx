@@ -1,3 +1,4 @@
+import { useSoftScreen } from '@/design/softUI';
 import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
 import React from 'react';
 import {
@@ -11,7 +12,7 @@ import {
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
-import { mobileUI, Card } from '@/components/Primitives';
+import { mobileUI as baseMobileUI, Card } from '@/components/Primitives';
 import { theme } from '@/components/theme';
 import { PRIMARY_SESSION_MUTATION_UNSUPPORTED_MESSAGE, PrimarySessionMutationUnsupportedError, supabase, withPrimarySessionMutation } from '@/lib/supabase';
 
@@ -36,6 +37,8 @@ function parseParamsFromUrl(url: string) {
 }
 
 export default function ConfirmEmailScreen() {
+  const { styles, palette, soft } = useSoftScreen(baseStyles);
+  const { styles: mobileUI } = useSoftScreen(baseMobileUI);
   const mobile = !useIsDesktopWeb();
   const router = useRouter();
   const [error, setError] = React.useState<string | null>(null);
@@ -116,7 +119,7 @@ export default function ConfirmEmailScreen() {
   }, [applyUrl]);
 
   return (
-    <LinearGradient colors={theme.gradients.background} style={styles.background}>
+    <LinearGradient colors={soft.dark ? soft.background : theme.gradients.background} style={styles.background}>
       <SafeAreaView style={[styles.safeArea, mobile && mobileUI.canvas]}>
         <View style={styles.content}>
           <Card elevated style={[styles.card, mobile && mobileUI.panel]}>
@@ -151,7 +154,7 @@ export default function ConfirmEmailScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   background: { flex: 1 },
   safeArea: { flex: 1 },
   content: {

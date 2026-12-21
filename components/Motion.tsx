@@ -3,17 +3,19 @@ import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
 import React from 'react';
 import {
   AccessibilityInfo, Animated, Easing, Modal as NativeModal, Platform,
-  StyleSheet, TouchableOpacity, View, type ViewStyle, type StyleProp,
+  Pressable, StyleSheet, TouchableOpacity, View, type ViewStyle, type StyleProp,
 } from 'react-native';
+import Reanimated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import * as Haptics from 'expo-haptics';
 import { theme } from './theme';
 import { radius } from '@/design/tokens';
 
-const ReducedMotion = React.createContext(true);
+const ReducedMotion = React.createContext(false);
 const preference = Platform.OS === 'web' && typeof window !== 'undefined'
   ? window.matchMedia?.('(prefers-reduced-motion: reduce)') : undefined;
 
 export function MotionProvider({ children }: React.PropsWithChildren) {
-  const [reduced, setReduced] = React.useState(preference?.matches ?? true);
+  const [reduced, setReduced] = React.useState(preference?.matches ?? false);
   React.useEffect(() => {
     if (preference) {
       const update = () => setReduced(preference.matches);
@@ -27,7 +29,7 @@ export function MotionProvider({ children }: React.PropsWithChildren) {
     });
     void AccessibilityInfo.isReduceMotionEnabled().then(value => {
       if (current) setReduced(value);
-    }).catch(() => { /* Keep motion off if the preference is unavailable. */ });
+    }).catch(() => { /* Keep the default if the preference is unavailable. */ });
     return () => { current = false; subscription.remove(); };
   }, []);
   return <ReducedMotion.Provider value={reduced}>{children}</ReducedMotion.Provider>;
@@ -38,9 +40,42 @@ const easeOut = Easing.out(Easing.cubic);
 const timing = (value: Animated.Value, toValue: number, duration: number, delay = 0) =>
   Animated.timing(value, { toValue, duration, delay, easing: easeOut, useNativeDriver: Platform.OS !== 'web' });
 
+export function selectionHaptic() {
+  if (Platform.OS === 'ios') void Haptics.selectionAsync().catch(() => { /* Unavailable on simulator. */ });
+}
+
+const SpringPressable = Reanimated.createAnimatedComponent(Pressable);
+const pressSpring = { damping: 20, stiffness: 420 };
+type ButtonProps = React.ComponentProps<typeof TouchableOpacity>;
+
+export function MotionButton(props: ButtonProps) {
+  const desktop = useIsDesktopWeb();
+  return desktop ? <DesktopButton {...props} /> : <MobileButton {...props} />;
+}
+
+function MobileButton({ onPressIn, onPressOut, style, activeOpacity: _opacity, ...props }: ButtonProps) {
+  const reduced = useReducedMotion();
+  const scale = useSharedValue(1);
+  const motion = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+  return (
+    <SpringPressable
+      {...props}
+      style={[style, !reduced && motion]}
+      onPressIn={event => {
+        if (!reduced) scale.set(withSpring(0.97, pressSpring));
+        onPressIn?.(event);
+      }}
+      onPressOut={event => {
+        scale.set(reduced ? 1 : withSpring(1, pressSpring));
+        onPressOut?.(event);
+      }}
+    />
+  );
+}
+
 const AnimatedTouch = Animated.createAnimatedComponent(TouchableOpacity);
 
-export function MotionButton({ onPressIn, onPressOut, style, ...props }: React.ComponentProps<typeof TouchableOpacity>) {
+function DesktopButton({ onPressIn, onPressOut, style, ...props }: React.ComponentProps<typeof TouchableOpacity>) {
   const reduced = useReducedMotion();
   const [scale] = React.useState(() => new Animated.Value(1));
   return (
@@ -135,8 +170,8 @@ export function SegmentTrack({ index, count, children, style, accessibilityRole,
     return () => animation.stop();
   }, [position, stretch, reduced, index]);
   return (
-    <View accessibilityRole={accessibilityRole} style={[styles.track, style, mobile && !underline && soft.sunken, pill && styles.pill]} onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}>
-      <Animated.View pointerEvents="none" style={[styles.thumb, underline && styles.underline, mobile && !underline && soft.selected, pill && styles.pill, {
+    <View accessibilityRole={accessibilityRole} style={[styles.track, style, mobile && !underline && (pill ? { backgroundColor: 'transparent' } : soft.field), pill && styles.pill]} onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}>
+      <Animated.View pointerEvents="none" style={[styles.thumb, underline && styles.underline, mobile && !underline && soft.tab, !mobile && pill && styles.pill, {
         width: Math.max(0, width / count - 8),
         transform: [{ translateX: Animated.multiply(position, width / count) }, { scaleX: stretch }],
       }]} />

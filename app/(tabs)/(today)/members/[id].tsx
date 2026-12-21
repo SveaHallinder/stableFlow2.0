@@ -1,3 +1,4 @@
+import { useSoftScreen } from '@/design/softUI';
 import React from 'react';
 import {
   Linking,
@@ -47,6 +48,7 @@ function hasDefaultPass(passes: DefaultPass[], weekday: WeekdayIndex, slot: Assi
 }
 
 export default function MemberProfileScreen() {
+  const { styles, palette, soft } = useSoftScreen(baseStyles);
   const router = useRouter();
   const toast = useToast();
   const { state, actions } = useAppData();
@@ -267,7 +269,7 @@ export default function MemberProfileScreen() {
 
   if (!member) {
     return (
-      <LinearGradient colors={isDesktopWeb ? theme.gradients.background : theme.gradients.mobileDashboard} locations={isDesktopWeb ? undefined : [0, 0.1, 0.24, 1]} style={styles.background}>
+      <LinearGradient colors={isDesktopWeb ? theme.gradients.background : soft.background} locations={isDesktopWeb ? undefined : [0, 0.1, 0.24, 1]} style={styles.background}>
         <SafeAreaView style={[styles.safeArea, !isDesktopWeb && { backgroundColor: 'transparent' }]}>
           <ScreenHeader
             title="Medlem"
@@ -534,7 +536,7 @@ export default function MemberProfileScreen() {
     ) : null;
 
   return (
-    <LinearGradient colors={isDesktopWeb ? theme.gradients.background : theme.gradients.mobileDashboard} locations={isDesktopWeb ? undefined : [0, 0.1, 0.24, 1]} style={styles.background}>
+    <LinearGradient colors={isDesktopWeb ? theme.gradients.background : soft.background} locations={isDesktopWeb ? undefined : [0, 0.1, 0.24, 1]} style={styles.background}>
       <SafeAreaView style={[styles.safeArea, !isDesktopWeb && { backgroundColor: 'transparent' }]}>
         <>
             <ScreenHeader
@@ -592,6 +594,7 @@ export default function MemberProfileScreen() {
 }
 
 function DetailRow({ icon, value }: { icon: keyof typeof Feather.glyphMap; value: string }) {
+  const { styles, palette } = useSoftScreen(baseStyles);
   return (
     <View style={styles.detailRow}>
       <Feather name={icon} size={14} color={palette.icon} />
@@ -609,7 +612,7 @@ function formatRange(start: string, end: string) {
   return `${startDate.getDate()}–${endDate.getDate()}/${startDate.getMonth() + 1}`;
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   unavailableAction: { opacity: 0.5 },
   background: { flex: 1 },
   safeArea: { flex: 1, backgroundColor: palette.background },

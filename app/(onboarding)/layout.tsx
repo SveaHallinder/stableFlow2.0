@@ -1,9 +1,10 @@
+import { useSoftScreen } from '@/design/softUI';
 import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { OnboardingShell } from '@/components/OnboardingShell';
-import { Card, mobileUI } from '@/components/Primitives';
+import { Card, mobileUI as baseMobileUI } from '@/components/Primitives';
 import { theme } from '@/components/theme';
 import { radius } from '@/design/tokens';
 import { useAppData } from '@/context/AppDataContext';
@@ -13,6 +14,8 @@ import { getOnboardingLayoutRoute } from '@/lib/onboarding-flow';
 const palette = theme.colors;
 
 export default function OnboardingLayoutChoice() {
+  const { styles } = useSoftScreen(baseStyles);
+  const { styles: mobileUI } = useSoftScreen(baseMobileUI);
   const mobile = !useIsDesktopWeb();
   const router = useRouter();
   const returnTo = '/(onboarding)/setup';
@@ -60,7 +63,7 @@ export default function OnboardingLayoutChoice() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   card: { padding: 16, gap: 12, borderRadius: radius.lg },
   sectionTitle: { fontSize: 16, fontWeight: '500', color: palette.primaryText },
   stack: { gap: 12 },

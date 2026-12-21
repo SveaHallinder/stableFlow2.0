@@ -1,3 +1,4 @@
+import { useSoftScreen } from '@/design/softUI';
 import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
 import { DataSyncStatus } from '@/components/DataSyncStatus';
 import React from 'react';
@@ -5,7 +6,7 @@ import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-nativ
 import { Feather } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { OnboardingShell } from '@/components/OnboardingShell';
-import { mobileUI, Card } from '@/components/Primitives';
+import { mobileUI as baseMobileUI, Card } from '@/components/Primitives';
 import { theme } from '@/components/theme';
 import { radius } from '@/design/tokens';
 import { useAppData, type RideType } from '@/context/AppDataContext';
@@ -15,6 +16,8 @@ import { generateId } from '@/lib/ids';
 const palette = theme.colors;
 
 export default function OnboardingRideTypes() {
+  const { styles, palette } = useSoftScreen(baseStyles);
+  const { styles: mobileUI } = useSoftScreen(baseMobileUI);
   const mobile = !useIsDesktopWeb();
   const router = useRouter();
   const toast = useToast();
@@ -226,7 +229,7 @@ export default function OnboardingRideTypes() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   card: { padding: 16, gap: 12, borderRadius: radius.lg },
   sectionTitle: { fontSize: 16, fontWeight: '500', color: palette.primaryText },
   input: {

@@ -1,3 +1,4 @@
+import { useSoftScreen } from '@/design/softUI';
 import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
 import React from 'react';
 import {
@@ -15,7 +16,7 @@ import {
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
-import { mobileUI, Card } from '@/components/Primitives';
+import { mobileUI as baseMobileUI, Card } from '@/components/Primitives';
 import { theme } from '@/components/theme';
 import { clearRecoveryCodeSession, getRecoveryCodeState, hasPasswordRecoverySession, hasRecoveryCodeSession, requestRecoveryCode, subscribePasswordRecovery, supabase, supabaseConfig, updateRecoveryPassword, verifyRecoveryCode, verifyRecoverySession } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
@@ -41,6 +42,8 @@ function parseParamsFromUrl(url: string) {
 }
 
 export default function ResetPasswordScreen() {
+  const { styles, palette, soft } = useSoftScreen(baseStyles);
+  const { styles: mobileUI } = useSoftScreen(baseMobileUI);
   const mobile = !useIsDesktopWeb();
   const router = useRouter();
   const toast = useToast();
@@ -421,7 +424,7 @@ export default function ResetPasswordScreen() {
   }, [codeRenderAttempt, confirmPassword, displayedCodeVersion, password, router, sessionReady, settingSession, submitting, toast]);
 
   return (
-    <LinearGradient colors={theme.gradients.background} style={styles.background}>
+    <LinearGradient colors={soft.dark ? soft.background : theme.gradients.background} style={styles.background}>
       <SafeAreaView style={[styles.safeArea, mobile && mobileUI.canvas]}>
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -565,7 +568,7 @@ export default function ResetPasswordScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   background: {
     flex: 1,
   },

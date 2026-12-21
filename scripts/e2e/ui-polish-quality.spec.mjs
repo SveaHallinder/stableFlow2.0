@@ -135,7 +135,7 @@ for (const width of [320, 390]) {
     await expect(label).toHaveCSS('color', 'rgb(255, 255, 255)');
     const other = page.getByRole('button', { name: 'Morgon, Tis', exact: true });
     await expect(other).toHaveAttribute('aria-pressed', 'false');
-    await expect(other.getByText('Tis', { exact: true })).toHaveCSS('color', 'rgb(102, 102, 102)');
+    await expect(other.getByText('Tis', { exact: true })).toHaveCSS('color', 'rgb(90, 103, 122)');
     await day.scrollIntoViewIfNeeded();
     const bounds = await day.boundingBox();
     expect(bounds.height).toBeGreaterThanOrEqual(44);
@@ -144,6 +144,35 @@ for (const width of [320, 390]) {
 }
 
 for (const width of [320, 393]) {
+  test(`mobile login links have separate touch targets at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: width === 320 ? 640 : 852 });
+    await page.goto('/login');
+    for (const name of ['Glömt lösenord', 'integritetspolicy', 'Support']) {
+      const link = page.getByRole('link', { name, exact: true });
+      await expect(link).toBeVisible();
+      const bounds = await link.boundingBox();
+      expect(bounds.height).toBeGreaterThanOrEqual(44);
+      expect(bounds.width).toBeGreaterThanOrEqual(44);
+    }
+    await expect(page.getByRole('button', { name: 'Logga in', exact: true }).last()).toHaveCSS('box-shadow', 'none');
+  });
+
+  test(`dark mode reaches account settings from the mobile menu at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: width === 320 ? 640 : 852 });
+    await page.goto('/messages?qaDemo=1');
+    await page.getByRole('button', { name: 'Öppna mer', exact: true }).click();
+    const mode = page.getByRole('switch', { name: 'Mörkt läge' });
+    await mode.click();
+    await expect(mode).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByTestId('active-tab-capsule')).toHaveCSS('background-color', 'rgba(33, 150, 243, 0.18)');
+    const account = page.getByRole('button', { name: /Kontoinställningar/ });
+    if (width === 320) await account.scrollIntoViewIfNeeded();
+    await expect(account).toBeInViewport({ ratio: 1 });
+    await page.route('**/rest/v1/rpc/own_account_deletion_status', route => route.abort('failed'));
+    await account.click();
+    await expect(page.getByRole('heading', { name: 'Konto', exact: true })).toHaveCSS('color', 'rgb(241, 245, 249)');
+  });
+
   test(`mobile headers and the five navigation slots stay aligned at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await page.route('https://opendata-download-metfcst.smhi.se/api/category/snow1g/version/1/geotype/point/**',
@@ -158,21 +187,29 @@ for (const width of [320, 393]) {
       if (name !== 'Idag') await tab(name).click();
       await expect(heading(name)).toBeVisible();
       await expect(tab(name).locator('svg').first()).toBeVisible();
-      const circle = tab(name).getByTestId('active-tab-circle');
-      await expect(circle).toBeVisible();
-      const mark = await circle.boundingBox();
+      const capsule = page.getByTestId('active-tab-capsule');
+      const bar = await page.getByTestId('mobile-tab-bar').boundingBox();
       const slot = await tab(name).boundingBox();
-      expect(mark.width).toBe(mark.height);
-      expect(mark.x + mark.width / 2).toBeCloseTo(slot.x + slot.width / 2, 0);
-      expect(mark.y + mark.height / 2).toBeCloseTo(slot.y + slot.height / 2, 0);
-      await expect(circle).toHaveCSS('border-radius', mark.width / 2 + 'px');
+      expect(bar.height).toBe(60);
+      expect(slot.height).toBeGreaterThanOrEqual(44);
+      expect(slot.width).toBeGreaterThanOrEqual(44);
+      await expect(capsule).toHaveCSS('border-radius', '26px');
+      await expect(capsule).toHaveCSS('height', '52px');
+      await expect(capsule).toHaveCSS('background-color', 'rgba(33, 150, 243, 0.12)');
+      await expect.poll(async () => {
+        const mark = await capsule.boundingBox();
+        return Math.abs(mark.x + mark.width / 2 - slot.x - slot.width / 2);
+      }).toBeLessThan(0.5);
+      const mark = await capsule.boundingBox();
+      expect(mark.width).toBeCloseTo((bar.width - 8) / 5, 1);
+      expect(mark.y).toBeCloseTo(bar.y + 4, 1);
       await expect.poll(async () => Math.abs((await heading(name).boundingBox()).y - top)).toBeLessThan(2);
     }
     const last = await tab('Chatt').boundingBox();
     await page.getByRole('button', { name: 'Öppna mer', exact: true }).click();
     await page.getByRole('button', { name: 'Min profil', exact: true }).click();
     await expect(heading('Min profil')).toBeVisible();
-    await expect(page.getByTestId('active-tab-circle')).toHaveCount(0);
+    await expect(page.getByTestId('active-tab-capsule')).toHaveCount(0);
     await expect.poll(async () => (await tab('Chatt').boundingBox()).x).toBeCloseTo(last.x, 0);
     await tab('Idag').click();
     await expect(heading('Idag')).toBeVisible();

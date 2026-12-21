@@ -1,3 +1,4 @@
+import { useSoftScreen } from '@/design/softUI';
 import React from 'react';
 import {
   ActivityIndicator,
@@ -64,6 +65,7 @@ const assignmentStatusStyles: Record<AssignmentStatus, { label: string; backgrou
 };
 
 export default function ProfileScreen() {
+  const { styles, palette, soft } = useSoftScreen(baseStyles);
   const router = useRouter();
   const handleBack = React.useCallback(() => {
     if (router.canGoBack()) { router.back(); return; }
@@ -201,7 +203,7 @@ export default function ProfileScreen() {
 
   if (!currentUser) {
     return (
-      <LinearGradient colors={isDesktopWeb ? theme.gradients.dashboard : theme.gradients.mobileProfile} locations={isDesktopWeb ? [0, 0.18, 1] : [0, 0.18, 0.38, 1]} style={styles.background}>
+      <LinearGradient colors={isDesktopWeb ? theme.gradients.dashboard : soft.profile} locations={isDesktopWeb ? [0, 0.18, 1] : [0, 0.18, 0.38, 1]} style={styles.background}>
         <SafeAreaView style={styles.safeArea}>
           <ScreenHeader
             style={[styles.pageHeader, isDesktopWeb && styles.pageHeaderDesktop]}
@@ -480,7 +482,7 @@ export default function ProfileScreen() {
   ) : null;
 
   return (
-    <LinearGradient colors={isDesktopWeb ? theme.gradients.dashboard : theme.gradients.mobileProfile} locations={isDesktopWeb ? [0, 0.18, 1] : [0, 0.18, 0.38, 1]} style={styles.background}>
+    <LinearGradient colors={isDesktopWeb ? theme.gradients.dashboard : soft.profile} locations={isDesktopWeb ? [0, 0.18, 1] : [0, 0.18, 0.38, 1]} style={styles.background}>
       <SafeAreaView edges={['top', 'left', 'right']} style={[styles.safeArea, styles.heroHeader]}>
         <ScreenHeader
           style={[styles.pageHeader, isDesktopWeb && styles.pageHeaderDesktop]}
@@ -546,13 +548,15 @@ export default function ProfileScreen() {
 }
 
 const DetailRow = React.memo(function DetailRow({ icon, text }: { icon: keyof typeof Feather.glyphMap; text?: string }) {
+  const { styles, palette, soft } = useSoftScreen(baseStyles);
   if (!text || text.trim().length === 0) {
     return null;
   }
   return (
     <View style={styles.detailRow}>
       <View style={styles.detailIcon}>
-        {icon === 'heart' ? <HorseIcon /> : icon === 'map-pin' ? <LocationIcon /> : icon === 'phone' ? (
+        {soft.dark && icon !== 'heart' ? <Feather name={icon} size={16} color={soft.muted} />
+          : icon === 'heart' ? <HorseIcon color={soft.dark ? soft.muted : undefined} /> : icon === 'map-pin' ? <LocationIcon /> : icon === 'phone' ? (
           <View style={styles.phoneIcon}><PhoneIcon /></View>
         ) : <Feather name={icon} size={15} color={palette.primaryText} />}
       </View>
@@ -579,6 +583,7 @@ const AssignmentCard = React.memo(function AssignmentCard({
   onTakeAssignment: (assignmentId: string) => void | Promise<void>;
 }) {
   const router = useRouter();
+  const { styles, soft } = useSoftScreen(baseStyles);
   const status = assignmentStatusStyles[assignment.status];
 
   return (
@@ -597,8 +602,8 @@ const AssignmentCard = React.memo(function AssignmentCard({
             {formatDateLabel(assignment.date)} · {timeLabel}
           </Text>
         </View>
-        <View style={[styles.assignmentStatus, { backgroundColor: status.background }]}>
-          <Text style={[styles.assignmentStatusText, { color: status.text }]}>{status.label}</Text>
+        <View style={[styles.assignmentStatus, { backgroundColor: soft.dark ? soft.control : status.background }]}>
+          <Text style={[styles.assignmentStatusText, { color: soft.dark ? soft.text : status.text }]}>{status.label}</Text>
         </View>
         <Feather name="chevron-right" size={16} color={palette.secondaryText} />
       </TouchableOpacity>
@@ -643,7 +648,7 @@ function formatRange(start: string, end: string) {
   return `${startDate.getDate()}–${endDate.getDate()}/${startDate.getMonth() + 1}`;
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   mobileHero: { backgroundColor: 'transparent', shadowOpacity: 0, elevation: 0, paddingHorizontal: 0, gap: 14 },
   mobileName: { fontSize: 19, lineHeight: 24, fontFamily: theme.fonts.medium, color: palette.primaryText },
   mobileTool: { borderWidth: 0, backgroundColor: '#EDF4FB', borderRadius: radius.full, paddingHorizontal: 10, minHeight: 44 },

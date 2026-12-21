@@ -1,3 +1,4 @@
+import { useSoftScreen } from '@/design/softUI';
 import { DataSyncStatus } from '@/components/DataSyncStatus';
 import { InviteReceipt } from '@/components/InviteReceipt';
 import { PrivateImage } from '@/components/PrivateImage';
@@ -25,7 +26,7 @@ import * as Clipboard from 'expo-clipboard';
 import { theme } from '@/components/theme';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { DesktopNav } from '@/components/DesktopNav';
-import { mobileUI, Card, headerStyles } from '@/components/Primitives';
+import { mobileUI as baseMobileUI, Card, headerStyles } from '@/components/Primitives';
 import { color, radius } from '@/design/tokens';
 import { useAppData, resolveStableSettings } from '@/context/AppDataContext';
 import { useToast } from '@/components/ToastProvider';
@@ -59,6 +60,8 @@ const eventVisibilityOptions = [
 ] as const;
 
 export default function StablesScreen() {
+  const { styles, palette, soft } = useSoftScreen(baseStyles);
+  const { styles: mobileUI } = useSoftScreen(baseMobileUI);
   const router = useRouter();
   const { q, section } = useLocalSearchParams<{ q?: string | string[]; section?: string }>();
   const horsesOnly = section === 'horses';
@@ -1038,7 +1041,7 @@ export default function StablesScreen() {
           title={horsesOnly ? 'Hantera hästar' : 'Stall och hästar'}
           style={[styles.pageHeader, isDesktopWeb && styles.pageHeaderDesktop]}
           left={
-            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Tillbaka" style={isDesktopWeb ? styles.backButton : headerStyles.iconButton} onPress={handleBack}>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Tillbaka" style={isDesktopWeb ? styles.backButton : [headerStyles.iconButton, soft.dark && { backgroundColor: soft.control }]} onPress={handleBack}>
               {isDesktopWeb ? <Text style={styles.backIcon}>‹</Text> : <Feather name="arrow-left" size={18} color={palette.primaryText} />}
             </TouchableOpacity>
           }
@@ -1057,7 +1060,7 @@ export default function StablesScreen() {
     );
 
     return (
-      <LinearGradient colors={isDesktopWeb ? theme.gradients.background : theme.gradients.mobileDashboard} locations={isDesktopWeb ? undefined : [0, 0.1, 0.24, 1]} style={styles.background}>
+      <LinearGradient colors={isDesktopWeb ? theme.gradients.background : soft.background} locations={isDesktopWeb ? undefined : [0, 0.1, 0.24, 1]} style={styles.background}>
         <SafeAreaView style={[styles.safeArea, !isDesktopWeb && { backgroundColor: 'transparent' }]}>
           {wrapDesktop(restrictedContent)}
         </SafeAreaView>
@@ -1066,7 +1069,7 @@ export default function StablesScreen() {
   }
 
   return (
-    <LinearGradient colors={isDesktopWeb ? theme.gradients.background : theme.gradients.mobileDashboard} locations={isDesktopWeb ? undefined : [0, 0.1, 0.24, 1]} style={styles.background}>
+    <LinearGradient colors={isDesktopWeb ? theme.gradients.background : soft.background} locations={isDesktopWeb ? undefined : [0, 0.1, 0.24, 1]} style={styles.background}>
       <SafeAreaView style={[styles.safeArea, !isDesktopWeb && { backgroundColor: 'transparent' }]}>
         {wrapDesktop(
           <>
@@ -1074,7 +1077,7 @@ export default function StablesScreen() {
               title={horsesOnly ? 'Hantera hästar' : 'Stall och hästar'}
               style={[styles.pageHeader, isDesktopWeb && styles.pageHeaderDesktop]}
               left={
-                <TouchableOpacity accessibilityRole="button" accessibilityLabel="Tillbaka" style={isDesktopWeb ? styles.backButton : headerStyles.iconButton} onPress={handleBack}>
+                <TouchableOpacity accessibilityRole="button" accessibilityLabel="Tillbaka" style={isDesktopWeb ? styles.backButton : [headerStyles.iconButton, soft.dark && { backgroundColor: soft.control }]} onPress={handleBack}>
                   {isDesktopWeb ? <Text style={styles.backIcon}>‹</Text> : <Feather name="arrow-left" size={18} color={palette.primaryText} />}
                 </TouchableOpacity>
               }
@@ -2362,7 +2365,7 @@ export default function StablesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   background: { flex: 1 },
   safeArea: { flex: 1, backgroundColor: color.bg },
   pageHeader: { marginBottom: 8 },

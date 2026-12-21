@@ -1,3 +1,4 @@
+import { useSoftScreen } from '@/design/softUI';
 import React from 'react';
 import {
   AppState,
@@ -37,6 +38,7 @@ import { confirmAction } from '@/lib/confirm';
 const palette = theme.colors;
 
 export default function ChatScreen() {
+  const { styles, palette, soft } = useSoftScreen(baseStyles);
   const router = useRouter();
   const { state, actions, hydrating, chatDrafts } = useAppData();
   const { user } = useAuth();
@@ -391,7 +393,7 @@ export default function ChatScreen() {
 
   if (!conversationId || !customAccess || isBlockedPrivateConversation || (!hydrating && !conversationPreview)) {
     return (
-      <LinearGradient colors={isDesktopWeb ? theme.gradients.background : theme.gradients.mobileDashboard} locations={isDesktopWeb ? undefined : [0, 0.1, 0.24, 1]} style={styles.background}>
+      <LinearGradient colors={isDesktopWeb ? theme.gradients.background : soft.background} locations={isDesktopWeb ? undefined : [0, 0.1, 0.24, 1]} style={styles.background}>
         <SafeAreaView style={[styles.safeArea, !isDesktopWeb && { backgroundColor: 'transparent' }]}>
           <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }}>
             <Text style={{ fontSize: 16, fontWeight: '500', color: palette.primaryText, marginBottom: 8 }}>
@@ -400,7 +402,7 @@ export default function ChatScreen() {
             <Text style={styles.emptyText}>{isBlockedPrivateConversation
               ? 'Häv blockeringen via medlemmens profil för att chatta.'
               : 'Du kan ha lämnat eller tagits bort från gruppen. Öppna chattlistan för aktuella konversationer.'}</Text>
-            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Till chattar" onPress={() => router.replace('/messages')} style={{ paddingVertical: 10, paddingHorizontal: 20, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.border, borderRadius: 999 }}>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Till chattar" onPress={() => router.replace('/messages')} style={{ paddingVertical: isDesktopWeb ? 10 : 12, paddingHorizontal: 20, minHeight: 44, backgroundColor: palette.surface, borderWidth: isDesktopWeb ? 1 : 0, borderColor: palette.border, borderRadius: 999 }}>
               <Text style={{ color: palette.primaryText, fontWeight: '500', fontSize: 14 }}>Till chattar</Text>
             </TouchableOpacity>
           </View>
@@ -410,7 +412,7 @@ export default function ChatScreen() {
   }
 
   return (
-    <LinearGradient colors={isDesktopWeb ? theme.gradients.background : theme.gradients.mobileDashboard} locations={isDesktopWeb ? undefined : [0, 0.1, 0.24, 1]} style={styles.background}>
+    <LinearGradient colors={isDesktopWeb ? theme.gradients.background : soft.background} locations={isDesktopWeb ? undefined : [0, 0.1, 0.24, 1]} style={styles.background}>
       <SafeAreaView style={[styles.safeArea, !isDesktopWeb && { backgroundColor: 'transparent' }]}>
         <KeyboardAvoidingView
           style={styles.keyboardAvoiding}
@@ -622,7 +624,7 @@ export default function ChatScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   mobileOutgoing: { backgroundColor: '#E4F2FF', borderBottomRightRadius: 6 },
   headerSubtitle: { color: palette.secondaryText, fontFamily: theme.fonts.regular, fontSize: 12, lineHeight: 18 },
   emptyText: { color: palette.mutedText, fontFamily: theme.fonts.regular, fontSize: 13, lineHeight: 19, paddingHorizontal: 20, paddingVertical: 12 },

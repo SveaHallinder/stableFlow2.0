@@ -1,13 +1,12 @@
-import { stackLayout } from '@/components/StackTransition';
+import { stackLayout, useStackOptions } from '@/components/StackTransition';
 import React from 'react';
-import { useReducedMotion } from '@/components/Motion';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { OnboardingProvider } from '@/context/OnboardingContext';
 import { useAppData } from '@/context/AppDataContext';
 import { useAuth } from '@/context/AuthContext';
 
 export default function OnboardingLayout() {
-  const reduced = useReducedMotion();
+  const options = useStackOptions();
   const router = useRouter();
   const segments = useSegments();
   const isJoinRoute = segments[1] === 'join';
@@ -26,7 +25,7 @@ export default function OnboardingLayout() {
 
   return (
     <OnboardingProvider>
-      <Stack screenLayout={stackLayout} screenOptions={{ headerShown: false, animation: reduced ? 'none' : 'slide_from_right', animationDuration: 220 }} />
+      <Stack screenLayout={stackLayout} screenOptions={options} />
     </OnboardingProvider>
   );
 }

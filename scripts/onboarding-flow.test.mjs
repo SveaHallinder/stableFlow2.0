@@ -89,9 +89,10 @@ test('actual owner workspace renders its management UI on native and keeps the r
     const context = {
       exports: {},
       React: { createElement: (type, props, ...children) => ({ type: typeof type === 'function' ? type.name : type, props, children }), useMemo: fn => fn(), useState: initial => [stateIndex++ === 0 ? selectedAction : typeof initial === 'function' ? initial() : initial, () => {}], useRef: value => ({ current: value }), useCallback: fn => fn, useEffect() {} },
-      Platform: { OS: 'ios' }, StyleSheet: { create: value => value, hairlineWidth: 1 },
+      Platform: { OS: 'ios' }, useSoftScreen: styles => ({ styles, palette: {}, soft: {} }),
+      StyleSheet: { create: value => value, hairlineWidth: 1 },
       theme: { colors: {}, gradients: { background: ['#fff', '#fff'] } }, radius: {},
-      useRouter: () => ({ replace() {}, push() {} }), useToast: () => ({ showToast() {} }), mobileUI: {}, useIsDesktopWeb: () => false,
+      useRouter: () => ({ replace() {}, push() {} }), useToast: () => ({ showToast() {} }), baseMobileUI: {}, mobileUI: {}, useIsDesktopWeb: () => false,
       useAppData: () => ({ state: { currentUserId: 'owner', currentStableId: 's', stables: [{ id: 's', name: 'Stallet' }], farms: [], horses: [], users: { owner: { name: 'Ägare', membership: [{ stableId: 's', role: owner ? 'admin' : 'rider', access: owner ? 'owner' : 'view' }] } }, paddockLinksReady: true }, actions: {}, derived: { canManageOnboardingAny: owner } }),
       canOpenOwnerWorkspace: flow.canOpenOwnerWorkspace,
     };
@@ -133,8 +134,9 @@ test('actual onboarding footer exposes next, back, skip and later as named butto
   const { outputText } = ts.transpileModule(implementation, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React } });
   const context = {
     exports: {}, React: { createElement: (type, props, ...children) => ({ type, props, children }), useCallback: fn => fn },
+    useSoftScreen: styles => ({ styles, palette: {}, soft: {} }),
     StyleSheet: { create: value => value, hairlineWidth: 1 }, theme: { colors: {} }, radius: {},
-    mobileUI: {}, useIsDesktopWeb: () => false, useRouter: () => ({}), useAppData: () => ({ actions: {} }),
+    baseMobileUI: {}, mobileUI: {}, useIsDesktopWeb: () => false, useRouter: () => ({}), useAppData: () => ({ actions: {} }),
     MotionButton: 'TouchableOpacity',
     ONBOARDING_FINISH_ROUTE: flow.ONBOARDING_FINISH_ROUTE, OWNER_ONBOARDING_STEPS: ['Upplägg', 'Ditt stall', 'Hästar', 'Första passet'],
   };
@@ -164,7 +166,8 @@ test('actual onboarding layout choices expose their names as buttons', async () 
   const { outputText } = ts.transpileModule(implementation, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React } });
   const context = {
     exports: {}, React: { createElement: (type, props, ...children) => ({ type, props, children }), useCallback: fn => fn },
-    mobileUI: {}, useIsDesktopWeb: () => false,
+    baseMobileUI: {}, mobileUI: {}, useIsDesktopWeb: () => false,
+    useSoftScreen: styles => ({ styles, palette: {}, soft: {} }),
     StyleSheet: { create: value => value, hairlineWidth: 1 }, theme: { colors: {} }, radius: {},
     useRouter: () => ({}), useAppData: () => ({ state: { stables: [], currentStableId: '' } }),
     useOnboarding: () => ({ setHasFarm() {}, setMode() {} }), getOnboardingLayoutRoute: flow.getOnboardingLayoutRoute,
@@ -190,7 +193,8 @@ test('actual resource questions expose named selected buttons and stable choices
   const { outputText } = ts.transpileModule(implementation, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React } });
   const context = {
     exports: {}, React: { createElement: (type, props, ...children) => ({ type, props, children }), useCallback: fn => fn, useMemo: fn => fn(), useEffect() {}, useRef: value => ({ current: value }), useState: initial => [typeof initial === 'function' ? initial() : initial, () => {}] },
-    mobileUI: {}, useIsDesktopWeb: () => false,
+    baseMobileUI: {}, mobileUI: {}, useIsDesktopWeb: () => false,
+    useSoftScreen: styles => ({ styles, palette: {}, soft: {} }),
     StyleSheet: { create: value => value, hairlineWidth: 1 }, theme: { colors: {} }, radius: {},
     useRouter: () => ({}), useToast: () => ({}), useLocalSearchParams: () => ({}),
     useAppData: () => ({ state: { currentUserId: 'owner', users: { owner: { membership: [{ role: 'admin', access: 'owner', stableId: 's' }] } }, stables: [{ id: 's', name: 'Mitt stall' }, { id: 'other', name: 'Annat stall' }], currentStableId: 's', farms: [] }, actions: {} }),

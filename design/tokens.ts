@@ -41,7 +41,7 @@ export const typeScale = {
 };
 
 export const layout = {
-  tabBarHeight: 52,
+  tabBarHeight: 60,
   screenMargin: space.screenMargin,
   cardPadding: space.cardPadding,
   touchTarget: space.touchTarget,
