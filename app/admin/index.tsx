@@ -437,9 +437,9 @@ export default function AdminDashboard() {
                   accessibilityRole="button"
                   accessibilityLabel="Till överblick"
                   onPress={handleExitAdmin}
-                  style={styles.headerIconButton}
+                  style={isDesktopWeb && styles.headerIconButton}
                 >
-                  <Text style={styles.headerIcon}>‹</Text>
+                  {isDesktopWeb ? <Text style={styles.headerIcon}>‹</Text> : <Feather name="arrow-left" size={18} color={palette.primaryText} />}
                 </HeaderIconButton>
               }
               showSearch={false}
@@ -520,7 +520,7 @@ export default function AdminDashboard() {
                       onChangeText={(text) =>
                         setQuickStableDraft((prev) => ({ ...prev, name: text }))
                       }
-                      style={styles.input}
+                      style={[styles.input, !isDesktopWeb && mobileUI.field]}
                     />
                     <Text style={styles.fieldLabel}>Plats (valfritt)</Text>
                     <TextInput
@@ -532,7 +532,7 @@ export default function AdminDashboard() {
                       onChangeText={(text) =>
                         setQuickStableDraft((prev) => ({ ...prev, location: text }))
                       }
-                      style={styles.input}
+                      style={[styles.input, !isDesktopWeb && mobileUI.field]}
                     />
                     {state.farms.length > 0 ? (
                       <>
@@ -610,7 +610,7 @@ export default function AdminDashboard() {
                       onChangeText={(text) =>
                         setQuickMemberDraft((prev) => ({ ...prev, name: text }))
                       }
-                      style={styles.input}
+                      style={[styles.input, !isDesktopWeb && mobileUI.field]}
                     />
                     <Text style={styles.fieldLabel}>E-postadress</Text>
                     <TextInput
@@ -622,7 +622,7 @@ export default function AdminDashboard() {
                       onChangeText={(text) =>
                         setQuickMemberDraft((prev) => ({ ...prev, email: text }))
                       }
-                      style={styles.input}
+                      style={[styles.input, !isDesktopWeb && mobileUI.field]}
                       keyboardType="email-address"
                       autoCapitalize="none"
                     />
@@ -654,7 +654,7 @@ export default function AdminDashboard() {
                       value={quickHorseDraft.name}
                       editable={!savingHorse}
                       onChangeText={(text) => setQuickHorseDraft({ name: text })}
-                      style={styles.input}
+                      style={[styles.input, !isDesktopWeb && mobileUI.field]}
                     />
                     <TouchableOpacity
                       style={[
@@ -690,7 +690,7 @@ export default function AdminDashboard() {
                       onChangeText={(text) =>
                         setQuickPaddockDraft((prev) => ({ ...prev, name: text }))
                       }
-                      style={styles.input}
+                      style={[styles.input, !isDesktopWeb && mobileUI.field]}
                     />
                     <Text style={styles.sectionHint}>Välj hästar (valfritt)</Text>
                     <View style={styles.chipRow}>

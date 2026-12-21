@@ -395,7 +395,7 @@ export default function AuthScreen() {
   const heroPanel = !isDesktop ? (
     <View style={styles.masthead}>
       <StatusBar barStyle={soft.dark ? "light-content" : "dark-content"} />
-      <View style={[soft.pill, styles.brandTile]}><Logo width={22} height={25} /></View>
+      <View style={[soft.selected, styles.brandTile]}><Logo width={22} height={25} /></View>
       <View style={{ flex: 1 }}>
         <Text style={styles.brandName}>StableFlow</Text>
         <Text style={styles.brandMeta}>Allt kring stallet</Text>
@@ -435,6 +435,7 @@ export default function AuthScreen() {
     </View>
   );
 
+  const inactive = !canSubmit || submitting;
   const formCard = (
     <Card elevated style={[styles.card, isDesktop ? styles.cardDesktop : [soft.card, styles.mobileCard, smallPhone && { paddingHorizontal: 16, paddingVertical: 16, gap: 12 }]]}>
       <SegmentTrack index={mode === 'login' ? 0 : 1} count={2} style={styles.modeRow}>
@@ -463,7 +464,7 @@ export default function AuthScreen() {
         })}
       </SegmentTrack>
 
-      <Reveal key={mode} offset={mode === 'signup' ? 32 : -32} style={[styles.formBody, !isDesktop && { gap: smallPhone ? 10 : 16 }]}>
+      <Reveal key={mode} offset={mode === 'signup' ? 32 : -32} style={[styles.formBody, !isDesktop && { gap: 14 }]}>
         {!isDesktop && mode === 'login' && (
           <View style={styles.welcome}>
             <View style={[soft.sunken, styles.well, smallPhone && styles.smallWell]}>
@@ -472,8 +473,8 @@ export default function AuthScreen() {
                 <Circle cx={56} cy={56} r={48} stroke="#2196F3" strokeWidth={5} strokeLinecap="round"
                   strokeDasharray={[email && password ? 301 : email ? 225 : 158, 302]} transform="rotate(-90 56 56)" fill="none" />
               </Svg>
-              <View style={[soft.pill, styles.medallion]}>
-                <Logo width={smallPhone ? 26 : 38} height={smallPhone ? 30 : 42} />
+              <View style={[soft.selected, styles.medallion, smallPhone && { width: 48 }]}>
+                <Logo width={smallPhone ? 22 : 26} height={smallPhone ? 25 : 29} />
               </View>
             </View>
             <Text accessibilityRole="header" style={styles.welcomeTitle}>Välkommen tillbaka</Text>
@@ -520,7 +521,7 @@ export default function AuthScreen() {
         ) : null}
 
         {mode === 'signup' ? (
-          <View style={styles.field}>
+          <View style={[styles.field, !isDesktop && { gap: 6 }]}>
             <Text style={styles.label}>Namn</Text>
             <Animated.View style={[styles.inputRow, !isDesktop && [soft.sunken, styles.mobileInput]]}>
               <Feather name="user" size={18} color={palette.secondaryText} />
@@ -530,14 +531,14 @@ export default function AuthScreen() {
                 onChangeText={setName}
                 placeholder="För- och efternamn"
                 placeholderTextColor={palette.secondaryText}
-                style={styles.input}
+                style={[styles.input, !isDesktop && { minHeight: 48 }]}
               />
             </Animated.View>
           </View>
         ) : null}
 
         {mode === 'signup' ? (
-          <View style={styles.field}>
+          <View style={[styles.field, !isDesktop && { gap: 6 }]}>
             <View style={styles.roleHint}>
               <Text style={styles.roleHintTitle}>Så funkar det</Text>
               {roleHintLines.map((line) => (
@@ -551,7 +552,7 @@ export default function AuthScreen() {
         ) : null}
 
         {mode === 'signup' && signupIntent === 'create' ? (
-          <View style={styles.field}>
+          <View style={[styles.field, !isDesktop && { gap: 6 }]}>
             <Text style={styles.label}>Stallets namn</Text>
             <Animated.View style={[styles.inputRow, !isDesktop && [soft.sunken, styles.mobileInput]]}>
               <Feather name="home" size={18} color={palette.secondaryText} />
@@ -561,14 +562,14 @@ export default function AuthScreen() {
                 onChangeText={setStableName}
                 placeholder="T.ex. Soltorps Ridklubb"
                 placeholderTextColor={palette.secondaryText}
-                style={styles.input}
+                style={[styles.input, !isDesktop && { minHeight: 48 }]}
               />
             </Animated.View>
           </View>
         ) : null}
 
         {mode === 'signup' && signupIntent === 'join' ? (
-          <View style={styles.field}>
+          <View style={[styles.field, !isDesktop && { gap: 6 }]}>
             <Text style={styles.label}>Inbjudningskod (valfri vid mejlinbjudan)</Text>
             <Animated.View style={[styles.inputRow, !isDesktop && [soft.sunken, styles.mobileInput]]}>
               <Feather name="key" size={18} color={palette.secondaryText} />
@@ -578,14 +579,14 @@ export default function AuthScreen() {
                 onChangeText={setInviteCode}
                 placeholder="Kod från admin"
                 placeholderTextColor={palette.secondaryText}
-                style={styles.input}
+                style={[styles.input, !isDesktop && { minHeight: 48 }]}
                 autoCapitalize="characters"
               />
             </Animated.View>
           </View>
         ) : null}
 
-        <View style={styles.field}>
+        <View style={[styles.field, !isDesktop && { gap: 6 }]}>
           <Text style={[styles.label, !isDesktop && styles.fieldTitle]}>E-post</Text>
           <Animated.View style={[styles.inputRow, !isDesktop && [soft.sunken, styles.mobileInput], emailMotion]}>
             <Feather name="mail" size={18} color={palette.secondaryText} />
@@ -595,14 +596,14 @@ export default function AuthScreen() {
               onChangeText={setEmail}
               placeholder="namn@exempel.se"
               placeholderTextColor={palette.secondaryText}
-              style={styles.input}
+              style={[styles.input, !isDesktop && { minHeight: 48 }]}
               autoCapitalize="none"
               keyboardType="email-address"
             />
           </Animated.View>
         </View>
 
-        <View style={styles.field}>
+        <View style={[styles.field, !isDesktop && { gap: 6 }]}>
           <Text style={[styles.label, !isDesktop && styles.fieldTitle]}>Lösenord</Text>
           <Animated.View style={[styles.inputRow, !isDesktop && [soft.sunken, styles.mobileInput], passwordMotion]}>
             <Feather name="lock" size={18} color={palette.secondaryText} />
@@ -612,7 +613,7 @@ export default function AuthScreen() {
               onChangeText={setPassword}
               placeholder="Minst 8 tecken"
               placeholderTextColor={palette.secondaryText}
-              style={styles.input}
+              style={[styles.input, !isDesktop && { minHeight: 48 }]}
               secureTextEntry
             />
           </Animated.View>
@@ -631,8 +632,7 @@ export default function AuthScreen() {
 
         <MotionButton
           style={[
-            styles.primaryButton, !isDesktop && [soft.blue, styles.mobileSubmit],
-            (!canSubmit || submitting) && styles.primaryButtonDisabled,
+            styles.primaryButton, isDesktop ? inactive && styles.primaryButtonDisabled : [inactive ? soft.disabled : soft.blue, styles.mobileSubmit],
           ]}
           onPress={handleSubmit}
           activeOpacity={0.9}
@@ -641,12 +641,12 @@ export default function AuthScreen() {
           accessibilityLabel={mode === 'login' ? 'Logga in' : 'Skapa konto'}
           accessibilityState={{ disabled: !canSubmit || submitting }}
         >
-          {!isDesktop && <BlueFill />}
+          {!isDesktop && !inactive && <BlueFill radius={22} />}
           {submitting && <ActivityIndicator size="small" color={palette.inverseText} />}
-          <Text numberOfLines={1} style={styles.primaryButtonText}>
+          <Text numberOfLines={1} style={[styles.primaryButtonText, !isDesktop && inactive && { color: soft.muted }]}>
             {submitting ? 'Jobbar...' : modeLabel}
           </Text>
-          {!isDesktop && !submitting && <Feather name="arrow-right" size={18} color="#fff" />}
+          {!isDesktop && !submitting && <Feather name="arrow-right" size={18} color={inactive ? soft.muted : "#fff"} />}
         </MotionButton>
 
         {(isDesktop || mode === 'signup') && <Text style={[styles.footerText, !isDesktop && { textAlign: 'center', color: soft.muted }]}>
@@ -676,7 +676,7 @@ export default function AuthScreen() {
       <Animated.View style={[styles.inputRow, !isDesktop && [soft.sunken, styles.mobileInput]]}>
         <Feather name="hash" size={18} color={palette.secondaryText} />
         <TextInput
-          style={styles.input}
+          style={[styles.input, !isDesktop && { minHeight: 48 }]}
           value={confirmationCode}
           onChangeText={value => setConfirmationCode(value.replace(/\D/g, ''))}
           placeholder="Sexsiffrig bekräftelsekod"
@@ -779,14 +779,14 @@ const baseStyles = StyleSheet.create({
   brandName: { fontFamily: theme.fonts.medium, fontSize: 17, color: palette.primaryText, letterSpacing: -0.5 },
   brandMeta: { fontFamily: theme.fonts.regular, fontSize: 13, lineHeight: 19, color: palette.secondaryText },
   welcome: { alignItems: 'center', gap: 5 },
-  well: { width: 112, height: 112, alignItems: 'center', justifyContent: 'center', borderRadius: 56, marginBottom: 10 },
-  smallWell: { width: 78, height: 78, marginBottom: 4 },
-  medallion: { width: '65%', aspectRatio: 1, borderRadius: 40, alignItems: 'center', justifyContent: 'center' },
-  welcomeTitle: { fontFamily: theme.fonts.medium, fontSize: 22, letterSpacing: -0.5, color: palette.primaryText },
-  fieldTitle: { paddingLeft: 16, fontSize: 12 },
-  mobileCard: { paddingHorizontal: 22, paddingVertical: 26, borderRadius: 36, gap: 22 },
-  mobileInput: { borderRadius: 30, paddingHorizontal: 20 },
-  mobileSubmit: { minHeight: 52, borderRadius: radius.full },
+  well: { width: 76, height: 76, alignItems: 'center', justifyContent: 'center', borderRadius: 56, marginBottom: 10 },
+  smallWell: { width: 64, height: 64, marginBottom: 4 },
+  medallion: { width: 56, aspectRatio: 1, borderRadius: 40, alignItems: 'center', justifyContent: 'center' },
+  welcomeTitle: { fontFamily: theme.fonts.medium, fontSize: 20, lineHeight: 24, letterSpacing: -0.4, color: palette.primaryText },
+  fieldTitle: { paddingLeft: 6, fontSize: 12, lineHeight: 16 },
+  mobileCard: { paddingHorizontal: 20, paddingVertical: 22, borderRadius: 28, gap: 20 },
+  mobileInput: { borderRadius: 16, paddingHorizontal: 16 },
+  mobileSubmit: { minHeight: 48, borderRadius: 22 },
   heroCardDesktop: {
     flex: 1, maxWidth: 600, backgroundColor: palette.surfaceTint,
     paddingHorizontal: 48, paddingVertical: 48, paddingRight: 88,

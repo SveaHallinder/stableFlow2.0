@@ -117,9 +117,9 @@ export default function ConfirmEmailScreen() {
 
   return (
     <LinearGradient colors={theme.gradients.background} style={styles.background}>
-      <SafeAreaView style={styles.safeArea}>
+      <SafeAreaView style={[styles.safeArea, mobile && mobileUI.canvas]}>
         <View style={styles.content}>
-          <Card elevated style={styles.card}>
+          <Card elevated style={[styles.card, mobile && mobileUI.panel]}>
             {verifying ? (
               <View style={styles.inlineRow}>
                 <ActivityIndicator color={palette.primary} />

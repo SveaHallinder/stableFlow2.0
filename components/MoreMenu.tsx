@@ -16,6 +16,8 @@ import { usePathname, useRouter, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppIcon } from '@/components/AppIcon';
 import { Avatar } from '@/components/Avatar';
+import ProfileIcon from '@/assets/images/figma/tab-profile.svg';
+import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
 import { useFeedbackOptional } from '@/components/FeedbackModal';
 import { theme } from '@/components/theme';
 import { useAppData } from '@/context/AppDataContext';
@@ -81,6 +83,7 @@ export function useMoreMenuOptional() {
 
 function MoreSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const { styles, palette } = useSoftScreen(baseStyles);
+  const isDesktopWeb = useIsDesktopWeb();
   const router = useRouter();
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
@@ -161,7 +164,13 @@ function MoreSheet({ visible, onClose }: { visible: boolean; onClose: () => void
               style={styles.profile}
               activeOpacity={0.8}
             >
-              <Avatar source={user?.avatar} style={styles.avatar} />
+              {user?.avatar || isDesktopWeb ? (
+                <Avatar source={user?.avatar} style={styles.avatar} />
+              ) : (
+                <View style={[styles.avatar, { alignItems: 'center', justifyContent: 'center' }]}>
+                  <ProfileIcon width={22} height={22} color={palette.primaryText} preserveAspectRatio="xMidYMid meet" />
+                </View>
+              )}
               <View style={styles.rowText}>
                 <Text style={styles.rowTitle}>Min profil</Text>
                 <Text style={styles.description}>{user?.name || 'Ditt konto'}</Text>

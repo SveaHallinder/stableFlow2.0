@@ -258,12 +258,12 @@ export default function OnboardingMembers() {
       nextLabel={fromMembers ? 'Tillbaka till medlemmar' : 'Tillbaka till introduktionen'}
       showProgress={false}
     >
-      <Card tone="muted" style={styles.card}>
+      <Card tone="muted" style={[styles.card, mobile && mobileUI.panel]}>
         <Text style={styles.sectionTitle}>Välj stall</Text>
         <View style={styles.chipRow}>
           {stables.length > 1 ? (
             <TouchableOpacity disabled={savingInvite}
-              style={[styles.chip, allSelected && styles.chipActive]}
+              style={[styles.chip, mobile && mobileUI.choice, allSelected && (mobile ? mobileUI.choiceSelected : styles.chipActive)]}
               onPress={handleToggleAll}
               activeOpacity={0.85}
             >
@@ -275,7 +275,7 @@ export default function OnboardingMembers() {
             return (
               <TouchableOpacity disabled={savingInvite}
                 key={stable.id}
-                style={[styles.chip, active && styles.chipActive]}
+                style={[styles.chip, mobile && mobileUI.choice, active && (mobile ? mobileUI.choiceSelected : styles.chipActive)]}
                 onPress={() => handleToggleStable(stable.id)}
                 activeOpacity={0.85}
               >
@@ -287,7 +287,7 @@ export default function OnboardingMembers() {
         <Text style={styles.sectionHint}>Medlemmar i valda stall: {memberCount}</Text>
       </Card>
 
-      <Card tone="muted" style={styles.card}>
+      <Card tone="muted" style={[styles.card, mobile && mobileUI.panel]}>
         <Text style={styles.sectionTitle}>Roll</Text>
         <View style={styles.roleList}>
           {roleOptions.map((option) => {
@@ -295,7 +295,7 @@ export default function OnboardingMembers() {
             return (
               <TouchableOpacity disabled={savingInvite}
                 key={option.id}
-                style={[styles.roleCard, active && styles.roleCardActive]}
+                style={[styles.roleCard, mobile && mobileUI.choice, active && (mobile ? mobileUI.choiceSelected : styles.roleCardActive)]}
                 onPress={() => setRoleId(option.id)}
                 activeOpacity={0.85}
               >
@@ -307,21 +307,21 @@ export default function OnboardingMembers() {
         </View>
       </Card>
 
-      <Card tone="muted" style={styles.card}>
+      <Card tone="muted" style={[styles.card, mobile && mobileUI.panel]}>
         <Text style={styles.sectionTitle}>Bjud in</Text>
         <TextInput editable={!savingInvite}
           placeholder="Namn"
           placeholderTextColor={palette.mutedText}
           value={draft.name}
           onChangeText={(text) => setDraft((prev) => ({ ...prev, name: text }))}
-          style={styles.input}
+          style={[styles.input, mobile && mobileUI.field]}
         />
         <TextInput editable={!savingInvite}
           placeholder="Epost"
           placeholderTextColor={palette.mutedText}
           value={draft.email}
           onChangeText={(text) => setDraft((prev) => ({ ...prev, email: text }))}
-          style={styles.input}
+          style={[styles.input, mobile && mobileUI.field]}
           keyboardType="email-address"
           autoCapitalize="none"
         />
@@ -330,7 +330,7 @@ export default function OnboardingMembers() {
           placeholderTextColor={palette.mutedText}
           value={draft.phone}
           onChangeText={(text) => setDraft((prev) => ({ ...prev, phone: text }))}
-          style={styles.input}
+          style={[styles.input, mobile && mobileUI.field]}
           keyboardType="phone-pad"
         />
         <InviteReceipt confirmation={inviteReceipt} />

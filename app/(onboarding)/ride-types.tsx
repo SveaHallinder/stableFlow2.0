@@ -145,7 +145,7 @@ export default function OnboardingRideTypes() {
       <DataSyncStatus />
       {saveError && <Text accessibilityRole="alert" style={{ color: palette.error }}>{saveError}</Text>}
       {stables.length > 1 ? (
-        <Card tone="muted" style={styles.card}>
+        <Card tone="muted" style={[styles.card, mobile && mobileUI.panel]}>
           <Text style={styles.sectionTitle}>Välj stall</Text>
           <View style={styles.chipRow}>
             {stables.map((stable) => {
@@ -153,7 +153,7 @@ export default function OnboardingRideTypes() {
               return (
                 <TouchableOpacity disabled={saving}
                   key={stable.id}
-                  style={[styles.chip, active && styles.chipActive]}
+                  style={[styles.chip, mobile && mobileUI.choice, active && (mobile ? mobileUI.choiceSelected : styles.chipActive)]}
                   onPress={() => handleSelectStable(stable.id)}
                   activeOpacity={0.85}
                 >
@@ -165,22 +165,22 @@ export default function OnboardingRideTypes() {
         </Card>
       ) : null}
 
-      <Card tone="muted" style={styles.card}>
+      <Card tone="muted" style={[styles.card, mobile && mobileUI.panel]}>
         <Text style={styles.sectionTitle}>Ny ridpass-typ</Text>
-        <View style={styles.inputRow}>
+        <View style={[styles.inputRow, mobile && { flexDirection: 'column' }]}>
           <TextInput editable={!saving}
             placeholder="Kod (K, M...)"
             placeholderTextColor={palette.mutedText}
             value={draft.code}
             onChangeText={(text) => setDraft((prev) => ({ ...prev, code: text }))}
-            style={[styles.input, styles.inputShort]}
+            style={[styles.input, mobile ? mobileUI.field : styles.inputShort]}
           />
           <TextInput editable={!saving}
             placeholder="Namn"
             placeholderTextColor={palette.mutedText}
             value={draft.label}
             onChangeText={(text) => setDraft((prev) => ({ ...prev, label: text }))}
-            style={[styles.input, styles.inputLong]}
+            style={[styles.input, mobile ? mobileUI.field : styles.inputLong]}
           />
         </View>
         <TextInput editable={!saving}
@@ -188,14 +188,14 @@ export default function OnboardingRideTypes() {
           placeholderTextColor={palette.mutedText}
           value={draft.description}
           onChangeText={(text) => setDraft((prev) => ({ ...prev, description: text }))}
-          style={styles.input}
+          style={[styles.input, mobile && mobileUI.field]}
         />
         <TouchableOpacity disabled={saving} style={[styles.primaryButton, mobile && mobileUI.primary]} onPress={handleAddRideType} activeOpacity={0.9}>
           <Text style={[styles.primaryLabel, mobile && mobileUI.primaryLabel]}>Lägg till</Text>
         </TouchableOpacity>
       </Card>
 
-      <Card tone="muted" style={styles.card}>
+      <Card tone="muted" style={[styles.card, mobile && mobileUI.panel]}>
         <Text style={styles.sectionTitle}>Befintliga typer</Text>
         <View style={styles.list}>
           {rideTypes.map((type) => (

@@ -1,8 +1,9 @@
+import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { OnboardingShell } from '@/components/OnboardingShell';
-import { Card } from '@/components/Primitives';
+import { Card, mobileUI } from '@/components/Primitives';
 import { theme } from '@/components/theme';
 import { radius } from '@/design/tokens';
 import { resolveStableSettings, useAppData } from '@/context/AppDataContext';
@@ -16,6 +17,7 @@ type ResourceDraft = {
 };
 
 export default function OnboardingResources() {
+  const mobile = !useIsDesktopWeb();
   const router = useRouter();
   const toast = useToast();
   const params = useLocalSearchParams();
@@ -209,7 +211,7 @@ export default function OnboardingResources() {
       disableNext={saving}
       showProgress
     >
-      {activeStable ? <Card style={styles.card}>
+      {activeStable ? <Card style={[styles.card, mobile && mobileUI.panel]}>
         <Text style={styles.sectionTitle}>{activeStable.name}</Text>
         <Text style={styles.sectionHint}>{activeStable.location || 'Ingen plats angiven ännu'}</Text>
         <TouchableOpacity accessibilityRole="button" style={styles.editDetails} disabled={saving} onPress={() => router.push('/(onboarding)/stable-details')}>
@@ -219,7 +221,7 @@ export default function OnboardingResources() {
       {saveError ? <Text accessibilityRole="alert" style={{ color: palette.error }}>{saveError}</Text> : null}
       {useFarmResources ? (
         farms.length > 1 ? (
-          <Card tone="muted" style={styles.card}>
+          <Card tone="muted" style={[styles.card, mobile && mobileUI.panel]}>
             <Text style={styles.sectionTitle}>Välj gård</Text>
             <View style={styles.chipRow}>
               {farms.map((farm) => {
@@ -230,7 +232,7 @@ export default function OnboardingResources() {
                     accessibilityRole="button"
                     accessibilityLabel={`Välj gård ${farm.name}`}
                     accessibilityState={{ selected: active, disabled: saving }}
-                    style={[styles.chip, active && styles.chipActive]}
+                    style={[styles.chip, mobile && mobileUI.choice, active && (mobile ? mobileUI.choiceSelected : styles.chipActive)]}
                     disabled={saving}
                     onPress={() => handleSelectFarm(farm.id)}
                     activeOpacity={0.85}
@@ -242,13 +244,13 @@ export default function OnboardingResources() {
             </View>
           </Card>
         ) : (
-          <Card tone="muted" style={styles.card}>
+          <Card tone="muted" style={[styles.card, mobile && mobileUI.panel]}>
             <Text style={styles.sectionTitle}>Gård</Text>
             <Text style={styles.sectionHint}>{activeFarm?.name ?? 'Gård'}</Text>
           </Card>
         )
       ) : stables.length > 1 ? (
-        <Card tone="muted" style={styles.card}>
+        <Card tone="muted" style={[styles.card, mobile && mobileUI.panel]}>
           <Text style={styles.sectionTitle}>Välj stall</Text>
           <View style={styles.chipRow}>
             {stables.map((stable) => {
@@ -259,7 +261,7 @@ export default function OnboardingResources() {
                   accessibilityRole="button"
                   accessibilityLabel={`Välj stall ${stable.name}`}
                   accessibilityState={{ selected: active, disabled: saving }}
-                  style={[styles.chip, active && styles.chipActive]}
+                  style={[styles.chip, mobile && mobileUI.choice, active && (mobile ? mobileUI.choiceSelected : styles.chipActive)]}
                   disabled={saving}
                   onPress={() => handleSelectStable(stable.id)}
                   activeOpacity={0.85}
@@ -272,7 +274,7 @@ export default function OnboardingResources() {
         </Card>
       ) : null}
 
-      <Card tone="muted" style={styles.card}>
+      <Card tone="muted" style={[styles.card, mobile && mobileUI.panel]}>
         <Text style={styles.sectionTitle}>Har {scopeLabel} ridhus</Text>
         <View style={styles.toggleRow}>
           {[
@@ -284,7 +286,7 @@ export default function OnboardingResources() {
               accessibilityRole="button"
               accessibilityLabel={`Ridhus: ${option.label}`}
               accessibilityState={{ selected: draft.hasArena === option.value, disabled: saving }}
-              style={[styles.toggleChip, draft.hasArena === option.value && styles.toggleChipActive]}
+              style={[styles.toggleChip, mobile && mobileUI.choice, draft.hasArena === option.value && (mobile ? mobileUI.choiceSelected : styles.toggleChipActive)]}
               disabled={saving}
               onPress={() => { dirtyResourceRef.current.add('hasArena'); setDraft((prev) => ({ ...prev, hasArena: option.value })); }}
               activeOpacity={0.85}
@@ -297,7 +299,7 @@ export default function OnboardingResources() {
         </View>
       </Card>
 
-      <Card tone="muted" style={styles.card}>
+      <Card tone="muted" style={[styles.card, mobile && mobileUI.panel]}>
         <Text style={styles.sectionTitle}>Har {scopeLabel} volt</Text>
         <View style={styles.toggleRow}>
           {[
@@ -309,7 +311,7 @@ export default function OnboardingResources() {
               accessibilityRole="button"
               accessibilityLabel={`Volt: ${option.label}`}
               accessibilityState={{ selected: draft.hasRoundPen === option.value, disabled: saving }}
-              style={[styles.toggleChip, draft.hasRoundPen === option.value && styles.toggleChipActive]}
+              style={[styles.toggleChip, mobile && mobileUI.choice, draft.hasRoundPen === option.value && (mobile ? mobileUI.choiceSelected : styles.toggleChipActive)]}
               disabled={saving}
               onPress={() => { dirtyResourceRef.current.add('hasRoundPen'); setDraft((prev) => ({ ...prev, hasRoundPen: option.value })); }}
               activeOpacity={0.85}
@@ -322,7 +324,7 @@ export default function OnboardingResources() {
         </View>
       </Card>
 
-      <Card tone="muted" style={styles.card}>
+      <Card tone="muted" style={[styles.card, mobile && mobileUI.panel]}>
         <Text style={styles.sectionTitle}>Sammanfattning</Text>
         <Text style={styles.summaryText}>
           Ridhus {draft.hasArena ? 'Ja' : 'Nej'}

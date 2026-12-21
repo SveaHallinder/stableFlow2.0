@@ -52,7 +52,7 @@ function AccountShortcut() {
         }
         router.push('/menu');
       }}
-      style={[styles.accountButton, soft.pill]}
+      style={[styles.accountButton, { borderRadius: 22 }]}
       activeOpacity={0.8}
     >
       {user?.avatar ? <Avatar source={user.avatar} style={styles.avatar} /> : (
@@ -78,12 +78,13 @@ export const ScreenHeader = ({
   const compact = compactProp ?? !isDesktopWeb;
   const { width } = useWindowDimensions();
   const isNarrow = width < 360;
+  const mobileTab = !isDesktopWeb && primaryPaths.has(pathname);
   const fromOnboarding = Array.isArray(params.fromOnboarding) ? params.fromOnboarding[0] : params.fromOnboarding;
   // Mer is mobile-only; desktop already exposes secondary destinations in DesktopNav.
-  const showAccount = !isDesktopWeb && primaryPaths.has(pathname) && fromOnboarding !== '1';
+  const showAccount = mobileTab && fromOnboarding !== '1';
   const Mark = inverse ? WhiteLogo : Logo;
   const resolvedLeft = left !== undefined ? left : showLogo && !isDesktopWeb ? (
-    <View style={[styles.logo, soft.pill, { borderRadius: 14 }]}><Mark width={24} height={27} /></View>
+    <View style={[styles.logo, soft.selected, { borderRadius: 14 }, mobileTab && isNarrow && { width: 36, height: 36 }]}><Mark width={24} height={27} /></View>
   ) : null;
   const resolvedRight = right !== undefined ? right : primaryAction ?? (primaryActionLabel ? (
     <HeaderActionButton compact={compact} label={primaryActionLabel} style={isNarrow && styles.narrowAction} onPress={onPressPrimaryAction} disabled={primaryActionDisabled} />
@@ -100,18 +101,18 @@ export const ScreenHeader = ({
   ) : null);
 
   return (
-    <View style={[styles.header, isDesktopWeb && styles.desktopHeader, style, isNarrow && styles.headerNarrow, compact && styles.compactHeader, compact && isNarrow && { paddingHorizontal: 16 }]}>
-      <View style={[styles.leading, isNarrow && styles.leadingNarrow]}>
+    <View style={[styles.header, isDesktopWeb && styles.desktopHeader, style, isNarrow && styles.headerNarrow, compact && styles.compactHeader, compact && isNarrow && { minHeight: 44, paddingHorizontal: 16, paddingVertical: 0 }, !isDesktopWeb && { minHeight: 48, paddingVertical: 0, marginTop: isNarrow ? 12 : 16 }]}>
+      <View style={[styles.leading, isNarrow && styles.leadingNarrow, mobileTab && { gap: isNarrow ? 10 : 12 }]}>
         {resolvedLeft}
-        <View style={styles.titleStack}>
+        <View style={[styles.titleStack, mobileTab && { gap: isNarrow ? 3 : 4 }]}>
           {children ?? <>
-            <Text accessibilityRole="header" numberOfLines={1} style={[styles.title, isDesktopWeb && styles.titleDesktop, isNarrow && styles.titleNarrow, compact && styles.compactTitle, compact && isNarrow && styles.titleNarrow, inverse && styles.inverseTitle]}>{title}</Text>
+            <Text accessibilityRole="header" numberOfLines={1} style={[styles.title, isDesktopWeb && styles.titleDesktop, isNarrow && styles.titleNarrow, compact && styles.compactTitle, inverse && styles.inverseTitle]}>{title}</Text>
             {subtitle ? <Text style={[styles.subtitle, inverse && styles.inverseSubtitle]}>{subtitle}</Text> : null}
             {typeof meta === 'string' ? <Text style={[styles.subtitle, inverse && styles.inverseSubtitle]}>{meta}</Text> : meta}
           </>}
         </View>
       </View>
-      <View style={styles.actions}>{resolvedRight}{showAccount ? <AccountShortcut /> : null}</View>
+      <View style={[styles.actions, mobileTab && isNarrow && { gap: 4 }]}>{resolvedRight}{showAccount ? <AccountShortcut /> : null}</View>
     </View>
   );
 };
@@ -148,8 +149,8 @@ const baseStyles = StyleSheet.create({
   },
   desktopHeader: { minHeight: 80, paddingVertical: 16, paddingHorizontal: space.micro },
   titleDesktop: { fontSize: 30, lineHeight: 38, letterSpacing: -0.9 },
-  compactHeader: { minHeight: 60, paddingHorizontal: 20, paddingVertical: 8 },
-  compactTitle: { fontSize: 20, lineHeight: 25, letterSpacing: -0.45 },
+  compactHeader: { minHeight: 48, paddingHorizontal: 20, paddingVertical: 2 },
+  compactTitle: { fontSize: 20, lineHeight: 24, letterSpacing: -0.4 },
   headerNarrow: { paddingHorizontal: 14, gap: space.micro },
   narrowAction: { paddingHorizontal: space.tight },
   leadingNarrow: { gap: 8 },

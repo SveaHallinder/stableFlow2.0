@@ -1,9 +1,10 @@
+import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
 import { DataSyncStatus } from '@/components/DataSyncStatus';
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { OnboardingShell } from '@/components/OnboardingShell';
-import { Card } from '@/components/Primitives';
+import { Card, mobileUI } from '@/components/Primitives';
 import { theme } from '@/components/theme';
 import { radius } from '@/design/tokens';
 import { resolveStableSettings, type StableEventVisibility } from '@/context/AppDataContext';
@@ -22,6 +23,7 @@ const eventVisibilityOptions: { id: keyof StableEventVisibility; label: string }
 ];
 
 export default function OnboardingEvents() {
+  const mobile = !useIsDesktopWeb();
   const router = useRouter();
   const toast = useToast();
   const { state, actions, hydrating } = useAppData();
@@ -137,7 +139,7 @@ export default function OnboardingEvents() {
       <DataSyncStatus />
       {saveError && <Text accessibilityRole="alert" style={{ color: palette.error }}>{saveError}</Text>}
       {stables.length > 1 ? (
-        <Card tone="muted" style={styles.card}>
+        <Card tone="muted" style={[styles.card, mobile && mobileUI.panel]}>
           <Text style={styles.sectionTitle}>Välj stall</Text>
           <View style={styles.chipRow}>
             {stables.map((stable) => {
@@ -145,7 +147,7 @@ export default function OnboardingEvents() {
               return (
                 <TouchableOpacity disabled={saving}
                   key={stable.id}
-                  style={[styles.chip, active && styles.chipActive]}
+                  style={[styles.chip, mobile && mobileUI.choice, active && (mobile ? mobileUI.choiceSelected : styles.chipActive)]}
                   onPress={() => handleSelectStable(stable.id)}
                   activeOpacity={0.85}
                 >
@@ -157,7 +159,7 @@ export default function OnboardingEvents() {
         </Card>
       ) : null}
 
-      <Card tone="muted" style={styles.card}>
+      <Card tone="muted" style={[styles.card, mobile && mobileUI.panel]}>
         <Text style={styles.sectionTitle}>Synliga händelser</Text>
         <View style={styles.chipRow}>
           {eventVisibilityOptions.map((option) => {
@@ -165,7 +167,7 @@ export default function OnboardingEvents() {
             return (
               <TouchableOpacity disabled={saving}
                 key={option.id}
-                style={[styles.chip, active && styles.chipActive]}
+                style={[styles.chip, mobile && mobileUI.choice, active && (mobile ? mobileUI.choiceSelected : styles.chipActive)]}
                 onPress={() => handleToggle(option.id)}
                 activeOpacity={0.85}
               >

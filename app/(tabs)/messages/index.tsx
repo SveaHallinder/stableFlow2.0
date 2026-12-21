@@ -55,6 +55,10 @@ const MessageItem = React.memo(function MessageItem({
           <View style={[styles.groupAvatar, !desktop && styles.mobileAvatar, !desktop && styles.mobileGroup]}>
             <Ionicons name="people-outline" size={24} color={palette.primaryText} />
           </View>
+        ) : !desktop && soft.dark && !item.avatar ? (
+          <View style={[styles.groupAvatar, styles.mobileAvatar, { backgroundColor: soft.control }]}>
+            <Ionicons name="person-outline" size={20} color={soft.muted} />
+          </View>
         ) : (
           <Avatar
             source={item.avatar}
@@ -68,9 +72,9 @@ const MessageItem = React.memo(function MessageItem({
           <View style={styles.itemTitleRow}>
             <Text numberOfLines={1} style={[styles.itemTitle, !desktop && styles.mobileName, item.unreadCount ? styles.itemTitleUnread : undefined]}>{item.title}</Text>
             {item.unreadCount ? (
-              <View style={styles.unreadBadge}>
-                <View style={styles.unreadDot} />
-                <Text style={styles.unreadCount}>{item.unreadCount}</Text>
+              <View style={[styles.unreadBadge, !desktop && styles.mobileBadge]}>
+                {desktop && <View style={styles.unreadDot} />}
+                <Text style={[styles.unreadCount, !desktop && { color: '#FFFFFF', fontFamily: theme.fonts.medium }]}>{item.unreadCount}</Text>
               </View>
             ) : null}
           </View>
@@ -407,6 +411,7 @@ const baseStyles = StyleSheet.create({
   mobileBody: { gap: 4, justifyContent: 'center' },
   mobilePreview: { fontSize: 15, lineHeight: 21 },
   mobileGroup: { backgroundColor: '#E8F4FF' },
+  mobileBadge: { backgroundColor: '#0066B8', minWidth: 20, minHeight: 20, borderRadius: 12, paddingHorizontal: 6, justifyContent: 'center' },
   mobileUnread: { color: palette.primaryText },
   mobileFilter: { backgroundColor: 'transparent' },
   hiddenChooser: { display: 'none' },

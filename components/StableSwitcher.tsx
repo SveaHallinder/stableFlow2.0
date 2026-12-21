@@ -1,7 +1,7 @@
 import { useSoftScreen } from '@/design/softUI';
 import React from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import { theme } from '@/components/theme';
 import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
 import { Chip } from '@/components/Primitives';
@@ -34,6 +34,7 @@ export function StableSwitcher({
 }: StableSwitcherProps) {
   const { styles } = useSoftScreen(baseStyles);
   const desktop = useIsDesktopWeb();
+  const { width, fontScale } = useWindowDimensions();
   const { state, actions } = useAppData();
   const { stables, currentStableId, users, currentUserId } = state;
   const currentUser = users[currentUserId];
@@ -41,8 +42,10 @@ export function StableSwitcher({
   const visibleStables = stables.filter((stable) => memberStableIds.includes(stable.id));
   const stablesToShow = visibleStables.length ? visibleStables : stables;
   if (variant === 'caption') {
+    const home = !desktop && Boolean(date);
+    const caption = [styles.caption, !desktop && styles.mobileCaption, !desktop && width >= 360 && styles.tabCaption];
     const onlyStable = stablesToShow.length === 1 ? stablesToShow[0] : null;
-    if (!onlyStable) return date ? <Text style={styles.caption}>{date}</Text> : null;
+    if (!onlyStable) return date ? <Text style={caption}>{date}</Text> : null;
     const selected = onlyStable.id === currentStableId;
     return (
       <TouchableOpacity
@@ -54,7 +57,7 @@ export function StableSwitcher({
         aria-pressed={selected}
         onPress={() => actions.setCurrentStable(onlyStable.id)}
       >
-        <Text style={styles.caption}>{date ? `${date} · ` : null}<Text>{onlyStable.name}</Text></Text>
+        <Text style={caption} numberOfLines={home && fontScale <= 1.15 ? 1 : undefined}>{date ? `${date} · ` : null}<Text>{onlyStable.name}</Text></Text>
       </TouchableOpacity>
     );
   }
@@ -135,6 +138,8 @@ const baseStyles = StyleSheet.create({
   // The title and subtitle share one 44 pt hit area, without a second toolbar.
   captionButton: { marginTop: -26, paddingTop: 26, minHeight: 44, alignSelf: 'flex-start', maxWidth: '100%' },
   caption: { fontFamily: theme.fonts.regular, fontSize: 13, lineHeight: 18, color: '#526175' },
+  tabCaption: { fontSize: 12.5, lineHeight: 17 },
+  mobileCaption: { fontSize: 12, lineHeight: 16 },
   inverseText: { color: palette.inverseText },
   inverseActive: { color: palette.inverseText, fontFamily: theme.fonts.medium },
   inverseAccess: { backgroundColor: 'rgba(255,255,255,0.12)', borderWidth: 0 },

@@ -142,3 +142,61 @@ for (const width of [320, 390]) {
     await page.screenshot({ path: testInfo.outputPath(`member-weekday-${width}.png`) });
   });
 }
+
+for (const width of [320, 393]) {
+  test(`mobile headers and the five navigation slots stay aligned at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.route('https://opendata-download-metfcst.smhi.se/api/category/snow1g/version/1/geotype/point/**',
+      route => route.fulfill({ status: 503, headers: { 'access-control-allow-origin': '*' }, json: {} }));
+    await page.goto('/?qaDemo=1');
+    const heading = name => page.getByRole('heading', { name, exact: true });
+    const tab = name => page.getByRole('tab', { name, exact: true });
+    await expect(heading('Idag')).toBeVisible();
+    const top = (await heading('Idag').boundingBox()).y;
+    expect(top).toBeGreaterThanOrEqual(12);
+    for (const name of ['Idag', 'Hästar', 'Schema', 'Flöde', 'Chatt']) {
+      if (name !== 'Idag') await tab(name).click();
+      await expect(heading(name)).toBeVisible();
+      await expect(tab(name).locator('svg').first()).toBeVisible();
+      const circle = tab(name).getByTestId('active-tab-circle');
+      await expect(circle).toBeVisible();
+      const mark = await circle.boundingBox();
+      const slot = await tab(name).boundingBox();
+      expect(mark.width).toBe(mark.height);
+      expect(mark.x + mark.width / 2).toBeCloseTo(slot.x + slot.width / 2, 0);
+      expect(mark.y + mark.height / 2).toBeCloseTo(slot.y + slot.height / 2, 0);
+      await expect(circle).toHaveCSS('border-radius', mark.width / 2 + 'px');
+      await expect.poll(async () => Math.abs((await heading(name).boundingBox()).y - top)).toBeLessThan(2);
+    }
+    const last = await tab('Chatt').boundingBox();
+    await page.getByRole('button', { name: 'Öppna mer', exact: true }).click();
+    await page.getByRole('button', { name: 'Min profil', exact: true }).click();
+    await expect(heading('Min profil')).toBeVisible();
+    await expect(page.getByTestId('active-tab-circle')).toHaveCount(0);
+    await expect.poll(async () => (await tab('Chatt').boundingBox()).x).toBeCloseTo(last.x, 0);
+    await tab('Idag').click();
+    await expect(heading('Idag')).toBeVisible();
+  });
+
+  test(`ride type fields fit the mobile panel at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto('/ride-types?qaDemo=1');
+    const name = page.getByPlaceholder('Namn', { exact: true });
+    await expect(name).toBeVisible();
+    const field = await name.boundingBox();
+    const description = await page.getByPlaceholder('Beskrivning (valfritt)').boundingBox();
+    expect(field.x + field.width).toBeLessThan(width);
+    expect(field.width).toBeCloseTo(description.width, 0);
+    expect(field.y + field.height).toBeLessThan(description.y);
+  });
+}
+
+test('paddock actions stay above the mobile navigation on a small phone', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto('/paddocks?qaDemo=1');
+  await page.getByRole('button', { name: 'Lägg till hage' }).click();
+  await page.getByPlaceholder(/Ex. Hage 3/).fill('Testhage');
+  await page.getByText('Spara', { exact: true }).click({ trial: true });
+  await page.getByText('Avbryt', { exact: true }).click();
+  await expect(page.getByText('Ny hage', { exact: true })).toBeHidden();
+});

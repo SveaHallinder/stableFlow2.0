@@ -75,7 +75,7 @@ export function OnboardingShell({
 
   return (
     <View style={styles.background}>
-      <SafeAreaView style={styles.safeArea}>
+      <SafeAreaView style={[styles.safeArea, mobile && mobileUI.canvas]}>
         <ScreenHeader
           title={headerBack ? title : mobile ? 'Kom igång' : 'Onboarding'}
           left={headerBack ? (
@@ -98,10 +98,10 @@ export function OnboardingShell({
             ) : null
           }
         />
-        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={[styles.content, mobile && { paddingHorizontal: 20, paddingTop: 20 }]} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
           <View style={styles.stack}>
             <View style={styles.main}>
-              <View style={styles.header}>
+              <View style={[styles.header, mobile && { gap: 10 }]}>
                 {showProgress ? (
                   <Text style={[styles.stepLabel, mobile && styles.mobileStep]}>Steg {step} av {total}{total === 4 ? ` · ${OWNER_ONBOARDING_STEPS[step - 1]}` : ''}</Text>
                 ) : null}

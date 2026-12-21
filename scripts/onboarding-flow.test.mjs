@@ -164,6 +164,7 @@ test('actual onboarding layout choices expose their names as buttons', async () 
   const { outputText } = ts.transpileModule(implementation, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React } });
   const context = {
     exports: {}, React: { createElement: (type, props, ...children) => ({ type, props, children }), useCallback: fn => fn },
+    mobileUI: {}, useIsDesktopWeb: () => false,
     StyleSheet: { create: value => value, hairlineWidth: 1 }, theme: { colors: {} }, radius: {},
     useRouter: () => ({}), useAppData: () => ({ state: { stables: [], currentStableId: '' } }),
     useOnboarding: () => ({ setHasFarm() {}, setMode() {} }), getOnboardingLayoutRoute: flow.getOnboardingLayoutRoute,
@@ -189,6 +190,7 @@ test('actual resource questions expose named selected buttons and stable choices
   const { outputText } = ts.transpileModule(implementation, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React } });
   const context = {
     exports: {}, React: { createElement: (type, props, ...children) => ({ type, props, children }), useCallback: fn => fn, useMemo: fn => fn(), useEffect() {}, useRef: value => ({ current: value }), useState: initial => [typeof initial === 'function' ? initial() : initial, () => {}] },
+    mobileUI: {}, useIsDesktopWeb: () => false,
     StyleSheet: { create: value => value, hairlineWidth: 1 }, theme: { colors: {} }, radius: {},
     useRouter: () => ({}), useToast: () => ({}), useLocalSearchParams: () => ({}),
     useAppData: () => ({ state: { currentUserId: 'owner', users: { owner: { membership: [{ role: 'admin', access: 'owner', stableId: 's' }] } }, stables: [{ id: 's', name: 'Mitt stall' }, { id: 'other', name: 'Annat stall' }], currentStableId: 's', farms: [] }, actions: {} }),

@@ -1,9 +1,10 @@
+import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useRouter, type Href } from 'expo-router';
 import { OnboardingShell } from '@/components/OnboardingShell';
-import { Card } from '@/components/Primitives';
+import { Card, mobileUI } from '@/components/Primitives';
 import { theme } from '@/components/theme';
 import { radius } from '@/design/tokens';
 import { resolveStableSettings, useAppData } from '@/context/AppDataContext';
@@ -13,6 +14,7 @@ import { getOwnerOnboardingStep, ONBOARDING_FINISH_ROUTE, OWNER_ONBOARDING_STEPS
 const palette = theme.colors;
 
 export default function OnboardingSetup() {
+  const mobile = !useIsDesktopWeb();
   const router = useRouter();
   const { state, actions, hydrating } = useAppData();
   const { mode, hasFarm } = useOnboarding();
@@ -74,7 +76,7 @@ export default function OnboardingSetup() {
           <Text style={styles.label}>Du gör klart</Text>
           <View style={styles.chipRow}>
             {stables.map(stable => (
-              <TouchableOpacity key={stable.id} accessibilityRole="button" accessibilityState={{ selected: stable.id === activeStable?.id }} onPress={() => actions.setCurrentStable(stable.id)} style={[styles.chip, stable.id === activeStable?.id && styles.chipActive]}>
+              <TouchableOpacity key={stable.id} accessibilityRole="button" accessibilityState={{ selected: stable.id === activeStable?.id }} onPress={() => actions.setCurrentStable(stable.id)} style={[styles.chip, mobile && mobileUI.choice, stable.id === activeStable?.id && (mobile ? mobileUI.choiceSelected : styles.chipActive)]}>
                 <Text style={styles.chipText}>{stable.name}</Text>
               </TouchableOpacity>
             ))}
@@ -82,7 +84,7 @@ export default function OnboardingSetup() {
         </View>
       ) : null}
       {currentStep < 4 ? (
-        <Card style={styles.nextCard}>
+        <Card style={[styles.nextCard, mobile && mobileUI.panel]}>
           <Text style={styles.eyebrow}>Ditt nästa steg</Text>
           <Text style={styles.nextTitle}>{OWNER_ONBOARDING_STEPS[currentStep]}</Text>
           <Text style={styles.description}>{nextDescriptions[currentStep]}</Text>

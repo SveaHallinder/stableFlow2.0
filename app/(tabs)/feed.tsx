@@ -23,10 +23,10 @@ import * as ImagePicker from 'expo-image-picker';
 import { PostCard, PostData } from '@/components/Post';
 import { theme } from '@/components/theme';
 import { ScreenHeader } from '@/components/ScreenHeader';
-import { Card, Pill, Button } from '@/components/Primitives';
+import { Card, Pill, Button, mobileUI } from '@/components/Primitives';
 import { Avatar } from '@/components/Avatar';
 import { StableSwitcher } from '@/components/StableSwitcher';
-import { space } from '@/design/tokens';
+import { radius, space } from '@/design/tokens';
 import { useIsDesktopWeb, webStickyStyle } from '@/hooks/useIsDesktopWeb';
 import { useBottomInset } from '@/hooks/useBottomInset';
 import { useAppData } from '@/context/AppDataContext';
@@ -879,7 +879,8 @@ export default function FeedScreen() {
           disabled={!canPublish}
           onPress={handlePublish}
           accessibilityLabel="Publicera inlägg"
-          style={styles.publishButton}
+          style={[styles.publishButton, !isDesktopWeb && mobileUI.primary, !isDesktopWeb && !canPublish && [soft.disabled, { opacity: 1 }]]}
+          textStyle={!isDesktopWeb && [mobileUI.primaryLabel, !canPublish && { color: soft.muted }]}
         />
       </View>
     </Card>
@@ -888,7 +889,7 @@ export default function FeedScreen() {
 
 
   const composerClosedCard = !canPublishPost || isComposerOpen ? null : !isDesktopWeb ? (
-      <TouchableOpacity style={[styles.mobileComposer, soft.card, { paddingHorizontal: 16 }]} accessibilityRole="button" accessibilityLabel="Skriv nytt inlägg"
+      <TouchableOpacity style={[styles.mobileComposer, soft.sunken, { paddingHorizontal: 16, borderRadius: radius.full }]} accessibilityRole="button" accessibilityLabel="Skriv nytt inlägg"
         onPress={handleOpenComposer} activeOpacity={0.85}>
         <Avatar source={currentUser?.avatar} style={[styles.composerAvatar, styles.mobileAvatar]} />
         <Text style={styles.mobilePrompt}>Skriv en uppdatering…</Text>
@@ -928,7 +929,9 @@ export default function FeedScreen() {
   ) : null;
 
   const importantAlertsStrip = importantAlerts.length ? (
-    <Card tone="muted" padded={false} style={[styles.importantAlertsCard, !isDesktopWeb && styles.mobileImportant, !isDesktopWeb && importantAlerts.some(alert => alert.severity === 'urgent') && styles.mobileUrgent, !isDesktopWeb && soft.card]}>
+    <Card tone="muted" padded={false} style={[styles.importantAlertsCard, !isDesktopWeb && styles.mobileImportant,
+      !isDesktopWeb && { backgroundColor: soft.dark ? '#30291F' : '#FFF6E7' },
+      !isDesktopWeb && importantAlerts.some(alert => alert.severity === 'urgent') && { backgroundColor: soft.dark ? '#3A2229' : '#FFECE9' }]}>
       <View style={styles.importantAlertsHeader}>
         <Text style={styles.importantAlertsTitle}>Viktigt i stallet</Text>
         <Text style={styles.importantAlertsMeta}>{`${importantAlerts.length} ${importantAlerts.length === 1 ? 'aktivt' : 'aktiva'}`}</Text>
@@ -1049,6 +1052,7 @@ export default function FeedScreen() {
               !isDesktopWeb && styles.mobileFilterChip,
               variant === 'panel' ? styles.filterChipPanel : styles.filterChipInline,
               narrow && styles.narrowFilterChip,
+              narrow && width >= 376 && !activeGroup && { paddingHorizontal: 7 },
               compact && styles.compactFilterChip,
               groupFilter === option.id && styles.filterSelected,
             ]}
@@ -1313,12 +1317,11 @@ function PostSpacing() {
 }
 
 const baseStyles = StyleSheet.create({
-  mobileImportant: { backgroundColor: '#FFF8EB', borderLeftWidth: 0, borderRadius: 16 },
-  mobileUrgent: { backgroundColor: '#FFECE9' },
+  mobileImportant: { borderLeftWidth: 0, borderRadius: 18, paddingHorizontal: 16, paddingVertical: 14 },
   mobileContent: { gap: 0, paddingHorizontal: 20, paddingTop: 12 },
   mobileAvatar: { width: 40, height: 40, borderRadius: 20 },
   mobileFilterChip: { minHeight: 32 },
-  mobileComposer: { minHeight: 68, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },
+  mobileComposer: { minHeight: 62, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },
   mobilePrompt: { flex: 1, fontSize: 15, fontFamily: theme.fonts.regular, color: palette.secondaryText },
   hiddenPanel: { display: 'none' },
   groupDisclosure: { minHeight: 44, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
@@ -1369,8 +1372,8 @@ const baseStyles = StyleSheet.create({
     gap: 16,
   },
   flatListHeader: {
-    gap: 16,
-    marginBottom: 18,
+    gap: 18,
+    marginBottom: 22,
   },
   flatListEmpty: {
     marginBottom: space.xl,

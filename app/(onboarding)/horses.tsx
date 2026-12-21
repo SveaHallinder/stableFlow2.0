@@ -222,7 +222,7 @@ export default function OnboardingHorses() {
       showProgress
     >
       {stables.length > 1 ? (
-        <Card tone="muted" style={styles.card}>
+        <Card tone="muted" style={[styles.card, mobile && mobileUI.panel]}>
           <Text style={styles.sectionTitle}>Välj stall</Text>
           <View style={styles.chipRow}>
             {stables.map((stable) => {
@@ -230,7 +230,7 @@ export default function OnboardingHorses() {
               return (
                 <TouchableOpacity disabled={savingHorse}
                   key={stable.id}
-                  style={[styles.chip, active && styles.chipActive]}
+                  style={[styles.chip, mobile && mobileUI.choice, active && (mobile ? mobileUI.choiceSelected : styles.chipActive)]}
                   onPress={() => handleSelectStable(stable.id)}
                   activeOpacity={0.85}
                 >
@@ -242,7 +242,7 @@ export default function OnboardingHorses() {
         </Card>
       ) : null}
 
-      <Card tone="muted" style={styles.card}>
+      <Card tone="muted" style={[styles.card, mobile && mobileUI.panel]}>
         <Text style={styles.sectionTitle}>Ny häst</Text>
         <Text style={styles.sectionLabel}>Hästens namn</Text>
         <TextInput editable={!savingHorse}
@@ -251,7 +251,7 @@ export default function OnboardingHorses() {
           placeholderTextColor={palette.mutedText}
           value={draft.name}
           onChangeText={(text) => setDraft((prev) => ({ ...prev, name: text }))}
-          style={styles.input}
+          style={[styles.input, mobile && mobileUI.field]}
         />
         <View style={styles.chipRow}>
           {genderOptions.map((option) => {
@@ -259,7 +259,7 @@ export default function OnboardingHorses() {
             return (
               <TouchableOpacity disabled={savingHorse}
                 key={option.id}
-                style={[styles.chip, active && styles.chipActive]}
+                style={[styles.chip, mobile && mobileUI.choice, active && (mobile ? mobileUI.choiceSelected : styles.chipActive)]}
                 onPress={() => setDraft((prev) => ({ ...prev, gender: option.id }))}
                 activeOpacity={0.85}
               >
@@ -278,7 +278,7 @@ export default function OnboardingHorses() {
             setDraft((prev) => ({ ...prev, birthYear: text }));
             setHorseSaveError(null);
           }}
-          style={styles.input}
+          style={[styles.input, mobile && mobileUI.field]}
           keyboardType="number-pad"
         />
         <Text style={styles.listMeta}>
@@ -291,14 +291,14 @@ export default function OnboardingHorses() {
           placeholderTextColor={palette.mutedText}
           value={draft.note}
           onChangeText={(text) => setDraft((prev) => ({ ...prev, note: text }))}
-          style={[styles.input, styles.multilineInput]}
+          style={[styles.input, mobile && mobileUI.field, styles.multilineInput]}
           multiline
         />
         <View style={styles.ownerSection}>
           <Text style={styles.sectionLabel}>Ägare</Text>
           <View style={styles.toggleRow}>
             <TouchableOpacity disabled={savingHorse}
-              style={[styles.toggleChip, ownerMode === 'self' && styles.toggleChipActive]}
+              style={[styles.toggleChip, mobile && mobileUI.choice, ownerMode === 'self' && (mobile ? mobileUI.choiceSelected : styles.toggleChipActive)]}
               onPress={() => setOwnerMode('self')}
               activeOpacity={0.85}
             >
@@ -307,7 +307,7 @@ export default function OnboardingHorses() {
               </Text>
             </TouchableOpacity>
             <TouchableOpacity disabled={savingHorse}
-              style={[styles.toggleChip, ownerMode === 'invite' && styles.toggleChipActive]}
+              style={[styles.toggleChip, mobile && mobileUI.choice, ownerMode === 'invite' && (mobile ? mobileUI.choiceSelected : styles.toggleChipActive)]}
               onPress={() => setOwnerMode('invite')}
               activeOpacity={0.85}
             >
@@ -324,7 +324,7 @@ export default function OnboardingHorses() {
                 placeholderTextColor={palette.mutedText}
                 value={ownerDraft.name}
                 onChangeText={(text) => setOwnerDraft((prev) => ({ ...prev, name: text }))}
-                style={styles.input}
+                style={[styles.input, mobile && mobileUI.field]}
               />
               <TextInput editable={!savingHorse}
                 accessibilityLabel="Epost till ägare"
@@ -332,7 +332,7 @@ export default function OnboardingHorses() {
                 placeholderTextColor={palette.mutedText}
                 value={ownerDraft.email}
                 onChangeText={(text) => setOwnerDraft((prev) => ({ ...prev, email: text }))}
-                style={styles.input}
+                style={[styles.input, mobile && mobileUI.field]}
                 autoCapitalize="none"
                 keyboardType="email-address"
               />
@@ -347,7 +347,7 @@ export default function OnboardingHorses() {
         </TouchableOpacity>
       </Card>
 
-      <Card tone="muted" style={styles.card}>
+      <Card tone="muted" style={[styles.card, mobile && mobileUI.panel]}>
         <Text style={styles.sectionTitle}>Dina hästar</Text>
         <View style={styles.list}>
           {stableHorses.map((horse) => (

@@ -52,8 +52,8 @@ export const theme = {
   },
   gradients: {
     background: systemGradients.background,
-    mobileProfile: ['#DCEEFF', '#FFFFFF', '#F7F9FB', '#F7F9FB'] as const,
-    mobileDashboard: ['#DCEEFF', '#F6F6FE', '#FFFFFF', '#FFFFFF'] as const,
+    mobileProfile: ['#E2EEF9', '#EBF2F8', '#F2F4F7', '#F2F4F7'] as const,
+    mobileDashboard: ['#F2F4F7', '#F2F4F7', '#F2F4F7', '#F2F4F7'] as const,
     dashboard: ['#E6F3FF', '#F6F8FB', '#F6F8FB'] as const,
     weather: systemGradients.weather,
     action: systemGradients.action,

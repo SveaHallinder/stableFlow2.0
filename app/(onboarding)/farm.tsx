@@ -1,8 +1,9 @@
+import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
 import React from 'react';
 import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { OnboardingShell } from '@/components/OnboardingShell';
-import { Card } from '@/components/Primitives';
+import { Card, mobileUI } from '@/components/Primitives';
 import { theme } from '@/components/theme';
 import { radius } from '@/design/tokens';
 import { useAppData } from '@/context/AppDataContext';
@@ -22,6 +23,7 @@ type StableDraft = {
 };
 
 export default function OnboardingFarm() {
+  const mobile = !useIsDesktopWeb();
   const router = useRouter();
   const toast = useToast();
   const params = useLocalSearchParams();
@@ -213,7 +215,7 @@ export default function OnboardingFarm() {
       showProgress
     >
       {saveError ? <Text accessibilityRole="alert" style={{ color: palette.error }}>{saveError}</Text> : null}
-      <Card tone="muted" style={styles.card}>
+      <Card tone="muted" style={[styles.card, mobile && mobileUI.panel]}>
         <Text style={styles.sectionTitle}>Gårdnamn</Text>
         <TextInput
           placeholder="Namn på gården"
@@ -221,11 +223,11 @@ export default function OnboardingFarm() {
           editable={!saving}
           value={farmName}
           onChangeText={setFarmName}
-          style={styles.input}
+          style={[styles.input, mobile && mobileUI.field]}
         />
       </Card>
 
-      <Card tone="muted" style={styles.card}>
+      <Card tone="muted" style={[styles.card, mobile && mobileUI.panel]}>
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>Stall</Text>
           <TouchableOpacity disabled={saving} onPress={handleAddStable} activeOpacity={0.85}>
@@ -249,13 +251,13 @@ export default function OnboardingFarm() {
                 editable={!saving}
                 value={item.name}
                 onChangeText={(text) => handleUpdateStable(item.id, { name: text })}
-                style={styles.input}
+                style={[styles.input, mobile && mobileUI.field]}
               />
               <View style={styles.toggleRow}>
                 <TouchableOpacity
                   disabled={saving}
                   onPress={() => handleUpdateStable(item.id, { adminType: 'self' })}
-                  style={[styles.toggleChip, item.adminType === 'self' && styles.toggleChipActive]}
+                  style={[styles.toggleChip, mobile && mobileUI.choice, item.adminType === 'self' && (mobile ? mobileUI.choiceSelected : styles.toggleChipActive)]}
                   activeOpacity={0.85}
                 >
                   <Text style={[styles.toggleText, item.adminType === 'self' && styles.toggleTextActive]}>
@@ -265,7 +267,7 @@ export default function OnboardingFarm() {
                 <TouchableOpacity
                   disabled={saving}
                   onPress={() => handleUpdateStable(item.id, { adminType: 'invite' })}
-                  style={[styles.toggleChip, item.adminType === 'invite' && styles.toggleChipActive]}
+                  style={[styles.toggleChip, mobile && mobileUI.choice, item.adminType === 'invite' && (mobile ? mobileUI.choiceSelected : styles.toggleChipActive)]}
                   activeOpacity={0.85}
                 >
                   <Text style={[styles.toggleText, item.adminType === 'invite' && styles.toggleTextActive]}>
@@ -280,7 +282,7 @@ export default function OnboardingFarm() {
                   editable={!saving}
                   value={item.adminEmail}
                   onChangeText={(text) => handleUpdateStable(item.id, { adminEmail: text })}
-                  style={styles.input}
+                  style={[styles.input, mobile && mobileUI.field]}
                   autoCapitalize="none"
                   keyboardType="email-address"
                 />

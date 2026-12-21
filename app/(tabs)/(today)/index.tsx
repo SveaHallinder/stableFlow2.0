@@ -1,4 +1,5 @@
 import { useSoftScreen } from '@/design/softUI';
+import { WeatherSky } from '@/components/WeatherSky';
 import { BlueFill } from '@/components/SoftControls';
 import { MotionButton } from '@/components/Motion';
 import { MotionModal as Modal } from '@/components/Motion';
@@ -50,7 +51,7 @@ import { formatShortDate, formatTimeAgo } from '@/lib/time';
 import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
 import { useBottomInset } from '@/hooks/useBottomInset';
 import { useAssignmentActions } from '@/hooks/useAssignmentActions';
-import { useWeather } from '@/hooks/useWeather';
+import { useWeather, type WeatherData } from '@/hooks/useWeather';
 
 const palette = theme.colors;
 const radii = theme.radii;
@@ -241,7 +242,7 @@ export default function OverviewScreen() {
   const todayIso = stockholmScheduleNow().slice(0, 10);
   const todayDateLabel = new Date().toLocaleDateString('sv-SE', {
     timeZone: 'Europe/Stockholm',
-    weekday: 'short',
+    weekday: width < 360 ? undefined : 'short',
     day: 'numeric',
     month: 'short',
   });
@@ -1338,12 +1339,12 @@ export default function OverviewScreen() {
   const agendaSection = (
     <View style={isDesktopWeb ? styles.workspaceSection : undefined}>
       <View style={styles.workspaceSectionHeader}>
-        <Text accessibilityRole="header" style={[styles.workspaceSectionTitle, { flexShrink: 1 }, !isDesktopWeb && styles.mobileHeading]}>Dagen i stallet</Text>
+        <Text accessibilityRole="header" style={[styles.workspaceSectionTitle, { flexShrink: 1 }, !isDesktopWeb && styles.dayHeading]}>Dagen i stallet</Text>
         {nextInAgenda ? myScheduleLink : (
           <TouchableOpacity accessibilityRole="button" onPress={handleOpenCalendar} style={styles.workspaceTextAction}><Text style={styles.workspaceLink}>Hela schemat</Text></TouchableOpacity>
         )}
       </View>
-      <Card padded={isDesktopWeb} style={[styles.workspaceAgenda, !isDesktopWeb && styles.mobileAgenda]}>
+      <Card padded={isDesktopWeb} style={[styles.workspaceAgenda, !isDesktopWeb && styles.mobileAgenda, width < 360 && { gap: 12 }]}>
         {todayAgendaAssignments.map((assignment, index) => {
           const isMine = assignment.assigneeId === currentUserId && assignment.status === 'assigned';
           const isOpen = assignment.status === 'open';
@@ -1352,7 +1353,7 @@ export default function OverviewScreen() {
           const isSaving = assignmentActions.isSaving(assignment.id);
           const isClaiming = assignmentActions.isClaiming(assignment.id);
           return (
-            <View key={assignment.id} style={[styles.workspaceAgendaRow, !isDesktopWeb && [styles.dayRow, soft.card], isNext && !compact && styles.nextRow]}>
+            <View key={assignment.id} style={[styles.workspaceAgendaRow, !isDesktopWeb && [styles.dayRow, soft.card]]}>
               {isDesktopWeb && index > 0 && <View pointerEvents="none" style={[styles.timeline, { top: 0, bottom: '50%' }]} />}
               {isDesktopWeb && index < todayAgendaAssignments.length - 1 && <View pointerEvents="none" style={[styles.timeline, { top: '50%', bottom: 0 }]} />}
               <TouchableOpacity
@@ -1360,7 +1361,7 @@ export default function OverviewScreen() {
                 accessibilityLabel={isNext ? 'Öppna mitt pass' : `Öppna ${assignment.label} ${assignment.time}`}
                 accessibilityHint={isNext ? `${assignment.label} ${myNextAssignmentTimeLabel}` : undefined}
                 onPress={() => handleOpenAssignment(assignment.id)}
-                style={[styles.workspaceAgendaMain, isNext && !compact && { flex: 0 }]}
+                style={styles.workspaceAgendaMain}
                 activeOpacity={0.8}
               >
                 {isDesktopWeb ? <>
@@ -1376,7 +1377,7 @@ export default function OverviewScreen() {
                     <Text style={styles.dayMeta}>
                       {isNext ? `${myNextAssignmentTimeLabel} · Ditt pass` : `${assignment.time} · ${isOpen ? 'Ledigt' : state.users[assignment.assigneeId ?? '']?.name ?? 'Tilldelad medlem'}`}
                     </Text>
-                    <Text style={[styles.dayLabel, compact && { fontSize: 15 }]}>{assignment.label}</Text>
+                    <Text style={styles.dayLabel}>{assignment.label}</Text>
                     {note ? <Text style={styles.dayMeta}>{note}</Text> : null}
                     {assignment.status === 'completed' && <Text style={[styles.dayMeta, { color: palette.success }]}>Klart</Text>}
                   </View>
@@ -1395,7 +1396,7 @@ export default function OverviewScreen() {
                       confirmLabel: 'Pass klart',
                     })) handleCompleteAssignment(assignment.id);
                   }}
-                  style={[styles.workspaceInlineAction, !isDesktopWeb && styles.dayAction, isNext && !compact && { minWidth: 136, alignSelf: 'flex-start' }, compact && { paddingHorizontal: 7 }]}
+                  style={[styles.workspaceInlineAction, !isDesktopWeb && styles.dayAction, isNext && { minWidth: 112 }, compact && { paddingHorizontal: 7 }]}
                   activeOpacity={0.85}
                 >
                   {!isDesktopWeb && <View testID="action-surface" pointerEvents="none" style={[styles.mobileSurface, isNext ? soft.blue : soft.pill]}>{isNext && <BlueFill />}</View>}
@@ -1422,7 +1423,7 @@ export default function OverviewScreen() {
             </View>
           );
         })}
-        {nextInAgenda && <TouchableOpacity accessibilityRole="button" onPress={handleOpenCalendar} style={[styles.mineLink, { alignSelf: 'flex-end' }]}>
+        {nextInAgenda && <TouchableOpacity accessibilityRole="button" onPress={handleOpenCalendar} style={[styles.mineLink, { alignSelf: 'flex-end', marginTop: -8 }]}>
           <Text style={styles.mobileLink}>Hela schemat</Text>
           <Feather name="chevron-right" size={15} color={palette.primary} />
         </TouchableOpacity>}
@@ -1454,9 +1455,9 @@ export default function OverviewScreen() {
             </HeaderIconButton>
           }
         >
-          <View style={styles.workspaceGreeting}>
+          <View style={[styles.workspaceGreeting, !isDesktopWeb && { gap: width < 360 ? 3 : 4 }]}>
             <Text accessibilityRole="header" accessibilityLabel="Idag" style={[styles.workspaceTitle, !isDesktopWeb && styles.mobileTitle]}>{isDesktopWeb ? greeting : 'Idag'}</Text>
-            <StableSwitcher variant="caption" date={todayDateLabel} />
+            <StableSwitcher variant="caption" date={isDesktopWeb ? todayDateLabel : todayDateLabel.replace(/\.$/, '')} />
           </View>
         </ScreenHeader>
         {!isDesktopWeb ? <StableSwitcher multipleOnly showLocation={false} /> : null}
@@ -1639,6 +1640,96 @@ export default function OverviewScreen() {
   );
 }
 
+function MobileForecast({ weather, icon, onOpenSource }: {
+  weather: WeatherData | null;
+  icon: React.ComponentProps<typeof Feather>['name'];
+  onOpenSource: () => void;
+}) {
+  const { styles, soft } = useSoftScreen(baseStyles);
+  const [visible, setVisible] = React.useState(false);
+  const { fontScale, width } = useWindowDimensions();
+  const compact = width < 365;
+  const showArt = fontScale <= 1.4;
+  const hour = Number(new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'Europe/Stockholm', hour: '2-digit', hourCycle: 'h23',
+  }).format(new Date()));
+  const night = hour < 6 || hour >= 19;
+  const skyProps: React.ComponentProps<typeof LinearGradient> = {
+    colors: night || soft.dark
+      ? ['#142E67', '#364D9C', showArt ? '#9087DA' : '#435CAA']
+      : ['#0864B6', '#0872C6', showArt ? '#6EC9FF' : '#0872C6'],
+    locations: [0, 0.56, 1],
+    start: { x: 0, y: 1 },
+    end: { x: 1, y: 0.4 },
+    style: [styles.forecastSky, compact && { paddingLeft: 16, minHeight: 104 }],
+  };
+  if (!weather) {
+    return (
+      <View style={[soft.blue, styles.forecastCard]} accessible accessibilityState={{ busy: true }}>
+        <LinearGradient {...skyProps}>
+          <View style={styles.forecastNow}>
+            <ActivityIndicator size="small" color="white" />
+            <Text style={[styles.forecastLocation, styles.forecastInk]}>Hämtar väder</Text>
+          </View>
+        </LinearGradient>
+      </View>
+    );
+  }
+  const close = () => setVisible(false);
+  return (
+    <>
+      <TouchableOpacity
+        accessibilityRole="button"
+        accessibilityLabel={`Prognos för ${weather.location}, cirka ${weather.temperature} grader, ${weather.summary}. Kommande 24 timmar högst ${weather.high} och lägst ${weather.low} grader.`}
+        accessibilityHint="Visar väderdetaljer, källa och uppdateringstid"
+        onPress={() => setVisible(true)}
+        activeOpacity={0.85}
+        style={[soft.blue, styles.forecastCard]}
+      >
+        <LinearGradient {...skyProps}>
+          <View style={styles.forecastCopy}>
+            <View style={styles.forecastPlace}>
+              <Feather name="map-pin" size={14} color="white" />
+              <Text style={[styles.forecastLocation, styles.forecastInk]} numberOfLines={1}>{weather.location}</Text>
+              <Feather name="chevron-right" size={15} color="white" />
+            </View>
+            <View style={styles.forecastNow}>
+              <Text style={[styles.forecastTemp, styles.forecastInk, compact && { fontSize: 36, lineHeight: 44 }]}>{weather.temperature}°</Text>
+              <View style={styles.forecastConditions}>
+                <Text style={[styles.forecastSummary, styles.forecastInk]}>{weather.summary}</Text>
+                <Text style={[styles.forecastRange, styles.forecastInk]}>H {weather.high}° · L {weather.low}°</Text>
+              </View>
+            </View>
+          </View>
+          {showArt && (
+            <View pointerEvents="none" aria-hidden style={[styles.forecastArt, compact && { width: '31%' }]}>
+              <WeatherSky symbol={weather.symbol} night={night} />
+            </View>
+          )}
+        </LinearGradient>
+      </TouchableOpacity>
+      <QuickActionSheet visible={visible} title={`Väder i ${weather.location}`} onClose={close}>
+        <View style={styles.forecastDetails}>
+          <Feather name={icon} size={22} color={soft.link} />
+          <Text style={[styles.forecastValue, { flexShrink: 1 }]}>≈{weather.temperature}° · {weather.summary}</Text>
+        </View>
+        <Text style={styles.sheetDescription}>Kommande 24 timmar · Högst {weather.high}° · Lägst {weather.low}°</Text>
+        <Text style={styles.sheetDescription}>Vind {weather.wind} m/s</Text>
+        <Text style={styles.sheetDescription}>SMHI · Uppdaterad {weather.updatedAt}</Text>
+        <View style={styles.sheetActions}>
+          <TouchableOpacity style={styles.forecastAction} accessibilityRole="link" onPress={onOpenSource}>
+            <Text style={styles.sheetSecondaryLabel}>Öppna SMHI</Text>
+            <Feather name="external-link" size={15} color={soft.link} />
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.forecastAction} accessibilityRole="button" onPress={close}>
+            <Text style={styles.sheetSecondaryLabel}>Stäng</Text>
+          </TouchableOpacity>
+        </View>
+      </QuickActionSheet>
+    </>
+  );
+}
+
 function WeatherPanel({ stableLocation, onEditLocation, compact, mobile }: { mobile?: boolean; compact: boolean; stableLocation?: string; onEditLocation?: () => void }) {
   const { styles, soft, palette } = useSoftScreen(baseStyles);
   const { data: weather, status, error, retry } = useWeather(stableLocation);
@@ -1651,6 +1742,12 @@ function WeatherPanel({ stableLocation, onEditLocation, compact, mobile }: { mob
         : symbol === 11 || symbol === 21 ? 'cloud-lightning'
           : symbol && ((symbol >= 12 && symbol <= 17) || symbol >= 22) ? 'cloud-snow'
             : symbol && symbol >= 8 ? 'cloud-rain' : 'cloud';
+  const openSource = () => {
+    void Linking.openURL('https://www.smhi.se/vader').catch(() => console.warn('[weather] Could not open SMHI.'));
+  };
+  if (mobile && (weather || status === 'loading')) {
+    return <MobileForecast key={weather?.location} weather={weather} icon={icon} onOpenSource={openSource} />;
+  }
   return (
     <TouchableOpacity
       style={styles.weatherWrap}
@@ -1661,7 +1758,7 @@ function WeatherPanel({ stableLocation, onEditLocation, compact, mobile }: { mob
       activeOpacity={0.85}
       onPress={() => {
         if (weather) {
-          void Linking.openURL('https://www.smhi.se/vader').catch(() => console.warn('[weather] Could not open SMHI.'));
+          openSource();
         } else if (locationError) {
           onEditLocation?.();
         } else {
@@ -1786,7 +1883,8 @@ function QuickActionSheet({
   secondaryLabel,
   onSecondary,
 }: QuickActionSheetProps) {
-  const { styles } = useSoftScreen(baseStyles);
+  const { styles, soft } = useSoftScreen(baseStyles);
+  const mobile = !useIsDesktopWeb();
   const hasActions = Boolean(primaryLabel || secondaryLabel);
 
   return (
@@ -1827,6 +1925,7 @@ function QuickActionSheet({
                   accessibilityLabel={primaryLabel}
                   style={[
                     styles.sheetPrimaryButton,
+                    mobile && !primaryDisabled && soft.blue,
                     primaryDisabled && styles.sheetPrimaryButtonDisabled,
                   ]}
                   onPress={() => {
@@ -1840,6 +1939,7 @@ function QuickActionSheet({
                   <Text
                     style={[
                       styles.sheetPrimaryLabel,
+                      mobile && !primaryDisabled && { color: '#FFFFFF' },
                       primaryDisabled && styles.sheetPrimaryLabelDisabled,
                     ]}
                   >
@@ -1952,21 +2052,21 @@ const baseStyles = StyleSheet.create({
   mealHorses: { flexDirection: 'row', alignItems: 'center', paddingLeft: 7 },
   mealAvatar: { marginLeft: -7, backgroundColor: '#E4F2FF', borderRadius: 16, borderWidth: 2, borderColor: palette.surface, alignItems: 'center', justifyContent: 'center', width: 32, height: 32 },
   mealPortrait: { width: 28, height: 28, borderRadius: 14 },
-  mobileHeading: { fontSize: 18, lineHeight: 24, letterSpacing: -0.35 },
+  dayHeading: { fontSize: 14, lineHeight: 18 },
+  mobileHeading: { fontSize: 16, lineHeight: 21, letterSpacing: -0.35 },
   mobileLink: { fontFamily: theme.fonts.medium, fontSize: 13, color: palette.primary },
-  dayRow: { paddingVertical: 12, paddingHorizontal: 16 },
-  nextRow: { flexDirection: 'column', alignItems: 'stretch', padding: 18, gap: 12 },
+  dayRow: { paddingVertical: 14, paddingHorizontal: 16 },
   dayDot: { width: 8, height: 8, borderRadius: 4, marginRight: 3 },
-  dayMeta: { fontFamily: theme.fonts.regular, fontSize: 13, lineHeight: 18, color: palette.secondaryText },
+  dayMeta: { fontFamily: theme.fonts.regular, fontSize: 12, lineHeight: 16, color: palette.secondaryText },
   dayLabel: { fontFamily: theme.fonts.medium, fontSize: 16, lineHeight: 21, color: palette.primaryText },
   dayAction: { paddingHorizontal: 11, gap: 4, justifyContent: 'center', backgroundColor: 'transparent' },
-  dayButtonText: { fontSize: 13 },
+  dayButtonText: { fontSize: 13.5, lineHeight: 17 },
   horsePlaceholder: { alignItems: 'center', justifyContent: 'center', backgroundColor: palette.surfaceTint },
   activityToggle: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
   mobileSearch: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
-  mobileStack: { gap: 18 },
-  mobileContent: { paddingTop: 6, paddingHorizontal: 20, gap: 18 },
-  mobileTitle: { fontSize: 20, lineHeight: 25, letterSpacing: -0.45 },
+  mobileStack: { gap: 14 },
+  mobileContent: { paddingTop: 12, paddingHorizontal: 20, gap: 14 },
+  mobileTitle: { fontSize: 20, lineHeight: 24, letterSpacing: -0.45 },
   mobileActions: { justifyContent: 'space-between', marginTop: 8 },
   mobileComplete: { flexGrow: 0, minWidth: 140, backgroundColor: 'transparent' },
   mobileSurface: { position: 'absolute', top: 2, bottom: 2, left: 0, right: 0, borderRadius: 20 },
@@ -1978,7 +2078,7 @@ const baseStyles = StyleSheet.create({
   mobilePassTitle: { fontSize: 19, letterSpacing: -0.35, lineHeight: 24 },
   mobilePassLink: { backgroundColor: 'transparent' },
   mobileStaffing: { paddingHorizontal: 0, paddingVertical: 0, minHeight: 44 },
-  mobileAlert: { paddingVertical: 16, paddingHorizontal: 16 },
+  mobileAlert: { paddingVertical: 14, paddingHorizontal: 16 },
   alertStripe: { position: 'absolute', top: 0, bottom: 0, left: 0, width: 4, borderRadius: 2 },
   alertFooter: { flexDirection: 'row', gap: 8, alignItems: 'center' },
   mobileAlertRow: { gap: 10, paddingLeft: 15 },
@@ -1991,7 +2091,22 @@ const baseStyles = StyleSheet.create({
   mobileFeedLabel: { fontSize: 16 },
   mobileFeedPhoto: { width: 44, height: 44, borderRadius: 22 },
   feedNote: { fontSize: 13, marginLeft: 56, lineHeight: 19 },
-  mobileAgenda: { backgroundColor: 'transparent', marginTop: 6, gap: 16, paddingHorizontal: 0, borderRadius: 0, paddingVertical: 0 },
+  mobileAgenda: { backgroundColor: 'transparent', marginTop: 0, gap: 14, paddingHorizontal: 0, borderRadius: 0, paddingVertical: 0 },
+  forecastInk: { color: '#FFFFFF' },
+  forecastCard: { backgroundColor: 'transparent', borderRadius: 28, marginBottom: 4 },
+  forecastSky: { borderRadius: 28, flexDirection: 'row', minHeight: 120, paddingLeft: 21, paddingRight: 8, alignItems: 'center', overflow: 'hidden' },
+  forecastArt: { width: '40%', maxWidth: 160, alignSelf: 'stretch' },
+  forecastCopy: { flex: 1, minWidth: 0, gap: 7, paddingVertical: 15 },
+  forecastPlace: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  forecastLocation: { flexShrink: 1, fontSize: 14, lineHeight: 20, fontFamily: theme.fonts.medium },
+  forecastNow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 16, rowGap: 4 },
+  forecastTemp: { fontSize: 48, lineHeight: 54, letterSpacing: -1.6, fontFamily: theme.fonts.regular },
+  forecastConditions: { flexGrow: 1, flexBasis: 86, gap: 4 },
+  forecastValue: { fontSize: 14, lineHeight: 18, fontFamily: theme.fonts.medium, fontVariant: ['tabular-nums'], color: palette.primaryText },
+  forecastSummary: { fontSize: 16, lineHeight: 20, fontFamily: theme.fonts.medium },
+  forecastRange: { fontSize: 13, lineHeight: 17, fontVariant: ['tabular-nums'], fontFamily: theme.fonts.regular },
+  forecastDetails: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 },
+  forecastAction: { minHeight: 44, minWidth: 44, flexDirection: 'row', alignItems: 'center', gap: 6 },
   weatherWrap: { borderRadius: 19, overflow: 'hidden' },
   pasture: { position: 'absolute', bottom: 0, right: 0, width: '100%', height: 58 },
   pastureSmall: { height: 36 },
@@ -2022,7 +2137,7 @@ const baseStyles = StyleSheet.create({
   workspacePassNote: { fontFamily: theme.fonts.regular, fontSize: 14, lineHeight: 23, color: palette.secondaryText },
   workspaceButton: { alignSelf: 'flex-start', minHeight: 48, paddingHorizontal: 16, paddingVertical: 8, borderRadius: radius.full, backgroundColor: palette.surface, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   workspaceButtonText: { fontFamily: theme.fonts.medium, fontSize: 14, color: palette.primaryText },
-  compactContent: { paddingHorizontal: 16, paddingTop: 12, gap: 20 },
+  compactContent: { paddingHorizontal: 16, paddingTop: 10, gap: 12 },
   compactStaffing: { gap: 8, minHeight: 52 },
 
   passDetails: { minHeight: 48, justifyContent: 'center', gap: 3 },

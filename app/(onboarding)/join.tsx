@@ -215,7 +215,7 @@ export default function JoinStableScreen() {
       total={1}
       showProgress={false}
     >
-      <Card tone="muted" style={styles.card}>
+      <Card tone="muted" style={[styles.card, mobile && mobileUI.panel]}>
         <Text style={styles.label}>Inbjudningskod</Text>
         <TextInput
           value={code}
@@ -225,7 +225,7 @@ export default function JoinStableScreen() {
           autoCapitalize="characters"
           autoCorrect={false}
           maxLength={24}
-          style={styles.input}
+          style={[styles.input, mobile && mobileUI.field]}
         />
         {error ? <Text accessibilityRole="alert" style={styles.errorText}>{error}</Text> : null}
         <TouchableOpacity
@@ -238,7 +238,7 @@ export default function JoinStableScreen() {
         </TouchableOpacity>
       </Card>
 
-      <Card tone="muted" style={styles.card}>
+      <Card tone="muted" style={[styles.card, mobile && mobileUI.panel]}>
         <View style={styles.sectionHeader}>
           <Text style={styles.label}>Väntande inbjudningar</Text>
           <TouchableOpacity

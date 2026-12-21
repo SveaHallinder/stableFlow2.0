@@ -336,6 +336,28 @@ test('compact navigation leaves room for the first shift and all three horse che
   }
 });
 
+test('the mobile week stays reachable while scrolling shifts and returning to today', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await boot(page);
+  await navigateTab(page, 'Schema');
+  await button(page, 'Visa hela veckan').click();
+  const date = button(page, 'Visa 2026-10-07');
+  await expect(button(page, 'Gå till idag')).toBeVisible();
+  const before = await date.boundingBox();
+  expect(before.y + before.height).toBeLessThanOrEqual(196);
+  const filters = button(page, 'Planera');
+  await expect(filters).toBeInViewport();
+  await page.mouse.move(160, 400);
+  await page.mouse.wheel(0, 500);
+  await expect(filters).not.toBeInViewport();
+  await expect(date).toBeInViewport({ ratio: 1 });
+  expect((await date.boundingBox()).y).toBe(before.y);
+  await button(page, 'Nästa vecka').click();
+  await button(page, 'Gå till idag').click();
+  await expect(date).toHaveAttribute('aria-pressed', 'true');
+  await expect(button(page, 'Markera Morgonfodring klart')).toBeInViewport({ ratio: 1 });
+});
+
 test('open shifts fit above the bottom bar on a small phone', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await boot(page);
@@ -370,7 +392,7 @@ test('the only planned meal is visible before expanding the full stable', async 
     expect(bounds.y + bounds.height).toBeLessThanOrEqual(tabBarTop);
   }
   await expect(visibleText(page, 'Avprickat · 0/1 planerat mål')).toBeVisible();
-  await checkMobileAction(button(page, 'Fodrat'), 'rgb(247, 249, 251)');
+  await checkMobileAction(button(page, 'Fodrat'), 'rgb(238, 242, 246)');
   await button(page, 'Öppna hästprofil för Saga').click();
   await expect(visibleText(page, 'Dagens status')).toBeVisible();
   await expect(page.getByRole('tab', { name: 'Hästar', selected: true })).toBeVisible();
@@ -418,7 +440,7 @@ test('Idag → claim and complete the same assignment → updated Today counts',
   await visibleText(page, 'Mina').click();
   await expect(button(page, 'Markera Lunchfodring klart')).toContainText('Pass klart');
   await checkMobileAction(button(page, 'Markera Morgonfodring klart'), 'rgb(33, 150, 243)');
-  await checkMobileAction(button(page, 'Markera Lunchfodring klart'), 'rgb(247, 249, 251)');
+  await checkMobileAction(button(page, 'Markera Lunchfodring klart'), 'rgb(238, 242, 246)');
   await expect(button(page, 'Släpp Lunchfodring')).not.toHaveCSS('background-color', 'rgb(33, 150, 243)');
   await button(page, 'Markera Lunchfodring klart').click();
   await expect(button(page, 'Markera Lunchfodring klart')).toHaveCount(0);
@@ -777,10 +799,10 @@ test('horse status shows the selected position without changing the night settin
   const outside = button(page, 'Dag: Ute');
   const inside = button(page, 'Dag: Inne');
   await expect(outside).toHaveAttribute('aria-pressed', 'true');
-  await expect(outside.getByTestId('selected-surface')).toHaveCSS('background-color', 'rgb(247, 249, 251)');
+  await expect(outside.getByTestId('selected-surface')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
   await inside.click();
   await expect(inside).toHaveAttribute('aria-pressed', 'true');
-  await expect(inside.getByTestId('selected-surface')).toHaveCSS('background-color', 'rgb(247, 249, 251)');
+  await expect(inside.getByTestId('selected-surface')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
   await expect(outside.getByTestId('selected-surface')).toHaveCount(0);
   await expect(outside).toHaveAttribute('aria-pressed', 'false');
   await expect(button(page, 'Natt: Inne')).toHaveAttribute('aria-pressed', 'true');

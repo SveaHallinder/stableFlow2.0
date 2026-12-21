@@ -422,7 +422,7 @@ export default function ResetPasswordScreen() {
 
   return (
     <LinearGradient colors={theme.gradients.background} style={styles.background}>
-      <SafeAreaView style={styles.safeArea}>
+      <SafeAreaView style={[styles.safeArea, mobile && mobileUI.canvas]}>
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           style={styles.container}
@@ -432,7 +432,7 @@ export default function ResetPasswordScreen() {
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
-            <Card elevated style={styles.card}>
+            <Card elevated style={[styles.card, mobile && mobileUI.panel]}>
               <View style={styles.header}>
                 <Text style={[styles.title, mobile && mobileUI.heading]}>{sessionReady ? 'Sätt nytt lösenord' : 'Återställ lösenord'}</Text>
                 <Text style={styles.subtitle}>

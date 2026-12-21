@@ -6,7 +6,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import { Card, HeaderIconButton, ItemActions } from '@/components/Primitives';
+import { Card, HeaderIconButton, ItemActions, mobileUI } from '@/components/Primitives';
 import { PrivateImage } from '@/components/PrivateImage';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { DataSyncStatus } from '@/components/DataSyncStatus';
@@ -74,7 +74,7 @@ export default function HorseProfileScreen() {
   );
   const sectionProps = (id: typeof section) => ({
     testID: `horse-section-${id}`,
-    style: section === id ? styles.profilePanel : styles.hiddenPanel,
+    style: section === id ? [styles.profilePanel, !isDesktopWeb && { gap: 14 }] : styles.hiddenPanel,
     accessibilityElementsHidden: section !== id,
     importantForAccessibility: section === id ? 'auto' as const : 'no-hide-descendants' as const,
   });
@@ -227,7 +227,7 @@ export default function HorseProfileScreen() {
           <DataSyncStatus />
           <Card style={styles.heroCard}>
             <View style={styles.heroTop}>
-              <View style={isDesktopWeb ? styles.heroIcon : [styles.mobilePhoto, soft.sunken, { borderRadius: 51 }]}>
+              <View style={isDesktopWeb ? styles.heroIcon : [styles.mobilePhoto, soft.sunken, { borderRadius: 45 }]}>
                 {horse.image ? (
                   <PrivateImage compact source={horse.image} style={isDesktopWeb ? styles.heroIcon : styles.mobileImage} resizeMode="cover" accessibilityLabel={`Foto av ${horse.name}`} />
                 ) : <HorseIcon />}
@@ -296,10 +296,12 @@ export default function HorseProfileScreen() {
             {!isDesktopWeb && <View style={styles.overviewGrid}>
               {overview.map(item => (
                 <TouchableOpacity key={item.label} accessibilityRole="button" onPress={() => item.target === 'paddocks' ? router.push('/paddocks') : openSection(item.target)}
-                  accessibilityLabel={`${item.label}, ${item.value}`} style={[styles.overviewTile, soft.card]} activeOpacity={0.75}>
-                  <View style={styles.overviewIcon}><Ionicons name={item.icon} color={palette.primary} size={17} /></View>
-                  <Text style={styles.overviewValue}>{item.value}</Text>
-                  <Text style={styles.overviewLabel}>{item.label}</Text>
+                  accessibilityLabel={`${item.label}, ${item.value}`} style={styles.overviewTile} activeOpacity={0.75}>
+                  <View style={styles.overviewIcon}><Ionicons name={item.icon} color={palette.primary} size={18} /></View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.overviewValue}>{item.value}</Text>
+                    <Text style={styles.overviewLabel}>{item.label}</Text>
+                  </View>
                 </TouchableOpacity>
               ))}
             </View>}
@@ -528,7 +530,7 @@ function SectionCard({
         <View style={[styles.sectionIcon, !isDesktopWeb && styles.mobileSectionIcon]}>
           <Ionicons name={icon} size={16} color={palette.primary} />
         </View>
-        <Text style={[styles.sectionTitle, !isDesktopWeb && { fontSize: 17 }]}>{title}</Text>
+        <Text style={[styles.sectionTitle, !isDesktopWeb && { fontSize: 16, lineHeight: 21 }]}>{title}</Text>
       </View>
       <View style={styles.sectionBody}>{children}</View>
     </Card>
@@ -597,7 +599,7 @@ function DailyStatusEditor({ status, canEdit, onUpdate, mobile }: DailyStatusEdi
                 !canEdit && styles.statusEditorButtonDisabled,
               ]}
             >
-              {mobile && active && <View testID="selected-surface" pointerEvents="none" style={[styles.mobileChoice, soft.pill]} />}
+              {mobile && active && <View testID="selected-surface" pointerEvents="none" style={[styles.mobileChoice, soft.selected]} />}
               <Text
                 style={[
                   styles.statusEditorButtonText,
@@ -654,7 +656,7 @@ function DailyStatusEditor({ status, canEdit, onUpdate, mobile }: DailyStatusEdi
     <View style={{ gap: 6 }}>
       {renderInOutToggle('Dag', status?.dayStatus, 'dayStatus')}
       {renderInOutToggle('Natt', status?.nightStatus, 'nightStatus')}
-      <View style={styles.statusChecks}>
+      <View style={[styles.statusChecks, mobile && { gap: 12, paddingTop: 2 }]}>
         {renderToggle('Hö', status?.hay, 'hay')}
         {renderToggle('Vatten', status?.water, 'water')}
         {renderToggle('Kollad', status?.checked, 'checked')}
@@ -1325,8 +1327,9 @@ function PlannedRidesEditor({
 
       {canEdit ? (
         creating ? (
-          <View style={styles.feedFormBlock}>
-            <Text style={styles.feedFormLabel}>Nytt ridpass</Text>
+          <View style={[styles.feedFormBlock, mobile && styles.mobileForm]}>
+            <Text style={mobile ? styles.mobileFormTitle : styles.feedFormLabel}>Nytt ridpass</Text>
+            {mobile && <Text style={styles.mobileFieldLabel}>Datum</Text>}
             <DateTimeField
               mode="date"
               label="Planerat ridpass: datum"
@@ -1338,6 +1341,7 @@ function PlannedRidesEditor({
               placeholderTextColor={palette.secondaryText}
               style={styles.feedFormInput}
             />
+            {mobile && <Text style={styles.mobileFieldLabel}>Tid (valfritt)</Text>}
             <DateTimeField
               mode="time"
               label="Planerat ridpass: tid"
@@ -1350,12 +1354,15 @@ function PlannedRidesEditor({
               placeholderTextColor={palette.secondaryText}
               style={styles.feedFormInput}
             />
+            {mobile && rideTypes.length > 0 && <Text style={styles.mobileFieldLabel}>Ridtyp</Text>}
             {rideTypes.length ? (
               <View style={styles.rideTypeRow}>
                 {rideTypes.map((type) => {
                   const active = draft.rideTypeId === type.id;
                   return (
                     <TouchableOpacity
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
                       key={type.id}
                       disabled={isBusy}
                       onPress={() =>
@@ -1367,6 +1374,7 @@ function PlannedRidesEditor({
                       style={[
                         styles.feedActionButton,
                         active ? styles.feedActionButtonPrimary : styles.feedActionButtonSecondary,
+                        mobile && (active ? styles.mobileFormChoiceActive : styles.mobileFormChoice),
                       ]}
                       activeOpacity={0.85}
                     >
@@ -1382,7 +1390,9 @@ function PlannedRidesEditor({
                 })}
               </View>
             ) : null}
+            {mobile && <Text style={styles.mobileFieldLabel}>Notering (valfritt)</Text>}
             <TextInput
+              accessibilityLabel="Notering (valfritt)"
               value={draft.note}
               editable={!isBusy}
               onChangeText={(text) => setDraft((prev) => ({ ...prev, note: text }))}
@@ -1393,7 +1403,7 @@ function PlannedRidesEditor({
             {rideError && !rideError.id ? (
               <Text accessibilityRole="alert" style={{ color: palette.error, fontSize: 14 }}>{rideError.reason}</Text>
             ) : null}
-            <View style={styles.feedFormActions}>
+            <View style={[styles.feedFormActions, mobile && { flexWrap: 'wrap' }]}>
               <TouchableOpacity
                 style={[styles.feedActionButton, styles.feedActionButtonSecondary]}
                 disabled={isBusy}
@@ -1407,7 +1417,7 @@ function PlannedRidesEditor({
                 <Text style={styles.feedActionButtonTextSecondary}>Avbryt</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={[styles.feedActionButton, styles.feedActionButtonPrimary]}
+                style={[styles.feedActionButton, styles.feedActionButtonPrimary, mobile && mobileUI.primary]}
                 disabled={isBusy}
                 accessibilityRole="button"
                 onPress={async () => {
@@ -1427,7 +1437,7 @@ function PlannedRidesEditor({
                 }}
                 activeOpacity={0.85}
               >
-                <Text style={styles.feedActionButtonText}>{rideSaving && !rideSaving.id ? 'Sparar ridpass…' : 'Lägg till'}</Text>
+                <Text style={[styles.feedActionButtonText, mobile && mobileUI.primaryLabel]}>{rideSaving && !rideSaving.id ? 'Sparar ridpass…' : 'Lägg till'}</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -1712,8 +1722,8 @@ function CareEventsEditor({
 
       {canEdit ? (
         creating ? (
-          <View style={styles.feedFormBlock}>
-            <Text style={styles.feedFormLabel}>Ny vårdhändelse</Text>
+          <View style={[styles.feedFormBlock, mobile && styles.mobileForm]}>
+            <Text style={mobile ? styles.mobileFormTitle : styles.feedFormLabel}>Ny vårdhändelse</Text>
             <View style={styles.rideTypeRow}>
               {careEventTypeOrder.map((type) => {
                 const active = draft.type === type;
@@ -1721,11 +1731,13 @@ function CareEventsEditor({
                   <TouchableOpacity
                     disabled={saving !== null}
                     accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
                     key={type}
                     onPress={() => setDraft((prev) => ({ ...prev, type }))}
                     style={[
                       styles.feedActionButton,
                       active ? styles.feedActionButtonPrimary : styles.feedActionButtonSecondary,
+                      mobile && (active ? styles.mobileFormChoiceActive : styles.mobileFormChoice),
                     ]}
                     activeOpacity={0.85}
                   >
@@ -1740,7 +1752,9 @@ function CareEventsEditor({
                 );
               })}
             </View>
+            {mobile && <Text style={styles.mobileFieldLabel}>Titel</Text>}
             <TextInput
+              accessibilityLabel="Titel"
               editable={saving === null}
               value={draft.title}
               onChangeText={(text) => setDraft((prev) => ({ ...prev, title: text }))}
@@ -1748,6 +1762,7 @@ function CareEventsEditor({
               placeholderTextColor={palette.secondaryText}
               style={styles.feedFormInput}
             />
+            {mobile && <Text style={styles.mobileFieldLabel}>Datum</Text>}
             <DateTimeField
               mode="date"
               label="Vårdhändelse: datum"
@@ -1759,6 +1774,7 @@ function CareEventsEditor({
               placeholderTextColor={palette.secondaryText}
               style={styles.feedFormInput}
             />
+            {mobile && <Text style={styles.mobileFieldLabel}>Tid (valfritt)</Text>}
             <DateTimeField
               mode="time"
               label="Vårdhändelse: tid"
@@ -1771,17 +1787,18 @@ function CareEventsEditor({
               placeholderTextColor={palette.secondaryText}
               style={styles.feedFormInput}
             />
+            {mobile && contacts.length > 0 && <Text style={styles.mobileFieldLabel}>Kontakt</Text>}
             {contacts.length ? (
               <View style={styles.rideTypeRow}>
                 <TouchableOpacity
                   disabled={saving !== null}
                   accessibilityRole="button"
+                  accessibilityState={{ selected: !draft.contactId }}
                   onPress={() => setDraft((prev) => ({ ...prev, contactId: '' }))}
                   style={[
                     styles.feedActionButton,
-                    !draft.contactId
-                      ? styles.feedActionButtonPrimary
-                      : styles.feedActionButtonSecondary,
+                    !draft.contactId ? styles.feedActionButtonPrimary : styles.feedActionButtonSecondary,
+                    mobile && (!draft.contactId ? styles.mobileFormChoiceActive : styles.mobileFormChoice),
                   ]}
                   activeOpacity={0.85}
                 >
@@ -1801,6 +1818,7 @@ function CareEventsEditor({
                     <TouchableOpacity
                       disabled={saving !== null}
                       accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
                       key={contact.id}
                       onPress={() =>
                         setDraft((prev) => ({
@@ -1811,6 +1829,7 @@ function CareEventsEditor({
                       style={[
                         styles.feedActionButton,
                         active ? styles.feedActionButtonPrimary : styles.feedActionButtonSecondary,
+                        mobile && (active ? styles.mobileFormChoiceActive : styles.mobileFormChoice),
                       ]}
                       activeOpacity={0.85}
                     >
@@ -1826,7 +1845,9 @@ function CareEventsEditor({
                 })}
               </View>
             ) : null}
+            {mobile && <Text style={styles.mobileFieldLabel}>Notering (valfritt)</Text>}
             <TextInput
+              accessibilityLabel="Notering (valfritt)"
               editable={saving === null}
               value={draft.note}
               onChangeText={(text) => setDraft((prev) => ({ ...prev, note: text }))}
@@ -1837,7 +1858,7 @@ function CareEventsEditor({
             {saveError && !saveError.id ? (
               <Text accessibilityRole="alert" style={{ color: palette.error, fontSize: 14 }}>{saveError.reason}</Text>
             ) : null}
-            <View style={styles.feedFormActions}>
+            <View style={[styles.feedFormActions, mobile && { flexWrap: 'wrap' }]}>
               <TouchableOpacity
                 disabled={saving !== null}
                 accessibilityRole="button"
@@ -1853,7 +1874,7 @@ function CareEventsEditor({
               <TouchableOpacity
                 disabled={saving !== null}
                 accessibilityRole="button"
-                style={[styles.feedActionButton, styles.feedActionButtonPrimary]}
+                style={[styles.feedActionButton, styles.feedActionButtonPrimary, mobile && mobileUI.primary]}
                 onPress={async () => {
                   const ok = await handleWrite(() => onCreate({
                     requestId: newEventId.current,
@@ -1873,7 +1894,7 @@ function CareEventsEditor({
                 }}
                 activeOpacity={0.85}
               >
-                <Text style={styles.feedActionButtonText}>{saving && !saving.id ? 'Sparar vårdhändelse…' : 'Skapa vårdhändelse'}</Text>
+                <Text style={[styles.feedActionButtonText, mobile && mobileUI.primaryLabel]}>{saving && !saving.id ? 'Sparar vårdhändelse…' : 'Skapa vårdhändelse'}</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -1898,10 +1919,10 @@ const baseStyles = StyleSheet.create({
   mobileEvent: { backgroundColor: '#F6F8FB', padding: 14, gap: 12, borderRadius: 16 },
   mobileEventMeta: { fontSize: 14, lineHeight: 20 },
   overviewGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  overviewTile: { flexBasis: '45%', flexGrow: 1, backgroundColor: palette.surface, borderRadius: 18, padding: 14 },
-  overviewIcon: { width: 34, height: 34, borderRadius: 17, backgroundColor: '#E9F4FF', alignItems: 'center', justifyContent: 'center', marginBottom: 14 },
+  overviewTile: { flexBasis: '45%', flexGrow: 1, backgroundColor: palette.surface, borderRadius: 18, padding: 12, gap: 8, minHeight: 76, flexDirection: 'row', alignItems: 'center' },
+  overviewIcon: { width: 24, height: 24, borderRadius: 12, backgroundColor: '#E9F4FF', alignItems: 'center', justifyContent: 'center' },
   overviewValue: { fontFamily: theme.fonts.medium, fontSize: 16, lineHeight: 22, color: palette.primaryText },
-  overviewLabel: { fontFamily: theme.fonts.regular, fontSize: 13, lineHeight: 20, color: palette.secondaryText },
+  overviewLabel: { fontFamily: theme.fonts.regular, fontSize: 12, lineHeight: 16, color: palette.secondaryText },
   mealHeader: { flexWrap: 'wrap', justifyContent: 'flex-start', columnGap: 10, rowGap: 4 },
   manageFeed: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 4 },
   manageFeedLabel: { fontFamily: theme.fonts.medium, fontSize: 13, color: palette.primary },
@@ -1910,18 +1931,18 @@ const baseStyles = StyleSheet.create({
   mealTool: { minHeight: 44, paddingHorizontal: 6, backgroundColor: 'transparent', borderWidth: 0 },
   mealCheck: { minHeight: 44, backgroundColor: '#E8F4FF', borderWidth: 0 },
   stableName: { textAlign: 'center', fontFamily: theme.fonts.medium, fontSize: 14, color: palette.secondaryText },
-  mobileContent: { paddingHorizontal: '5%', gap: 18, paddingBottom: 40 },
-  mobilePhoto: { width: 102, height: 102, padding: 10, alignItems: 'center', justifyContent: 'center', borderRadius: 46, overflow: 'hidden', backgroundColor: palette.surfaceTint },
+  mobileContent: { paddingHorizontal: '5%', gap: 14, paddingBottom: 40 },
+  mobilePhoto: { width: 90, height: 90, padding: 7, alignItems: 'center', justifyContent: 'center', borderRadius: 46, overflow: 'hidden', backgroundColor: palette.surfaceTint },
   mobileImage: { width: '100%', height: '100%', borderRadius: 46 },
-  mobileName: { fontSize: 22, lineHeight: 27, letterSpacing: -0.35 },
+  mobileName: { fontSize: 20, lineHeight: 24, letterSpacing: -0.35 },
   clear: { backgroundColor: 'transparent', borderWidth: 0 },
   mobileTrack: { position: 'absolute', left: 0, right: 0, top: 5, bottom: 5, backgroundColor: '#F1F4F8', borderRadius: 20 },
   mobileChoice: { position: 'absolute', left: 2, right: 2, top: 8, bottom: 8, backgroundColor: palette.surface, borderRadius: 16 },
   mobileCheck: { minHeight: 44, backgroundColor: 'transparent', gap: 3 },
-  checkSurface: { position: 'absolute', left: 0, right: 0, top: 4, bottom: 4, backgroundColor: '#F5F7FA', borderRadius: 12 },
-  centerMeta: { textAlign: 'center', fontSize: 14 },
-  mobileTabs: { backgroundColor: '#ECF1F6', borderRadius: 24 },
-  mobileSection: { borderRadius: 18, padding: 16, gap: 12 },
+  checkSurface: { position: 'absolute', left: 0, right: 0, top: 4, bottom: 4, backgroundColor: '#F5F7FA', borderRadius: 18 },
+  centerMeta: { textAlign: 'center', fontSize: 12, lineHeight: 16 },
+  mobileTabs: { marginTop: 6, backgroundColor: '#ECF1F6', borderRadius: 24 },
+  mobileSection: { paddingVertical: 14, paddingHorizontal: 16, gap: 12 },
   mobileSectionIcon: { width: 28, height: 28, borderRadius: 14 },
   mobileActions: { flexDirection: 'column', flexWrap: 'nowrap', gap: 0, borderRadius: 18, overflow: 'hidden', paddingHorizontal: 14, backgroundColor: palette.surface },
   mobileAction: { paddingHorizontal: 2, minHeight: 52, borderRadius: 0, borderBottomWidth: 0, justifyContent: 'flex-start', gap: 12 },
@@ -2233,6 +2254,11 @@ const baseStyles = StyleSheet.create({
     borderRadius: radius.md,
     backgroundColor: palette.surfaceTint,
   },
+  mobileForm: { padding: 16, gap: 12, borderRadius: 20 },
+  mobileFormTitle: { fontSize: 17, fontFamily: theme.fonts.medium, color: palette.primaryText },
+  mobileFieldLabel: { fontSize: 13, fontFamily: theme.fonts.medium, color: palette.secondaryText, marginBottom: -6 },
+  mobileFormChoice: { backgroundColor: palette.surface },
+  mobileFormChoiceActive: { backgroundColor: '#E4F2FF', borderWidth: 1, borderColor: palette.accent },
   feedFormLabel: {
     fontSize: 12,
     fontFamily: theme.fonts.medium,

@@ -278,9 +278,9 @@ export default function MemberProfileScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="Tillbaka"
                 onPress={handleBack}
-                style={styles.backButton}
+                style={isDesktopWeb && styles.backButton}
               >
-                <Text style={styles.backIcon}>‹</Text>
+                {isDesktopWeb ? <Text style={styles.backIcon}>‹</Text> : <Feather name="arrow-left" size={18} color={palette.primaryText} />}
               </HeaderIconButton>
             }
           />
@@ -548,7 +548,7 @@ export default function MemberProfileScreen() {
                   accessibilityRole="button"
                   accessibilityLabel="Tillbaka"
                   onPress={handleBack}
-                  style={styles.backButton}
+                  style={isDesktopWeb && styles.backButton}
                 >
                   {isDesktopWeb ? <Text style={styles.backIcon}>‹</Text> : <Feather name="arrow-left" size={18} color={palette.primaryText} />}
                 </HeaderIconButton>

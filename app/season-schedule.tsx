@@ -253,7 +253,7 @@ export default function SeasonScheduleScreen() {
       <SafeAreaView style={[styles.safeArea, !isDesktopWeb && { backgroundColor: 'transparent' }]}>
         <ScreenHeader title="Fasta pass" showSearch={false} showLogo={false} style={styles.header}
           left={<HeaderIconButton accessibilityLabel={assignmentParam ? 'Tillbaka till schema' : 'Tillbaka'} disabled={blocked} onPress={() => router.canGoBack() ? router.back() : router.replace('/calendar')}>
-            <Feather name="chevron-left" size={24} color={palette.primaryText} />
+            <Feather name={isDesktopWeb ? 'chevron-left' : 'arrow-left'} size={isDesktopWeb ? 24 : 18} color={palette.primaryText} />
           </HeaderIconButton>} />
         <KeyboardAvoidingView style={styles.safeArea} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>

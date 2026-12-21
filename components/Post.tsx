@@ -1,3 +1,4 @@
+import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
 import { useSoftScreen } from '@/design/softUI';
 import React from 'react';
 import {
@@ -63,6 +64,7 @@ export const PostCard = React.memo(function PostCard({
   onReportComment,
 }: PostCardProps) {
   const { styles, soft, palette } = useSoftScreen(baseStyles);
+  const mobile = !useIsDesktopWeb();
   const [showComposer, setShowComposer] = React.useState(false);
   const [commentText, setCommentText] = React.useState('');
   const commentPendingRef = React.useRef(false);
@@ -79,6 +81,7 @@ export const PostCard = React.memo(function PostCard({
   }, [data.imageSignedUrl]);
 
   const isLiked = currentUserId ? data.likedByUserIds?.includes(currentUserId) : false;
+  const canSend = Boolean(commentText.trim()) && !commentPending;
   const comments = data.commentsData ?? [];
   const visibleComments = comments.slice(-2);
 
@@ -241,15 +244,16 @@ export const PostCard = React.memo(function PostCard({
           <TouchableOpacity
             style={[
               styles.commentSendButton,
-              (!commentText.trim() || commentPending) && styles.commentSendButtonDisabled,
+              mobile && (canSend ? { backgroundColor: color.accent, borderWidth: 0 } : soft.disabled),
+              !mobile && !canSend && styles.commentSendButtonDisabled,
             ]}
             onPress={handleSubmitComment}
-            disabled={!commentText.trim() || commentPending}
+            disabled={!canSend}
             activeOpacity={0.85}
             accessibilityRole="button"
             accessibilityLabel="Skicka kommentar"
           >
-            <Text style={styles.commentSendText}>{commentPending ? 'Skickar…' : 'Skicka'}</Text>
+            <Text style={[styles.commentSendText, mobile && { color: canSend ? '#FFFFFF' : soft.muted }]}>{commentPending ? 'Skickar…' : 'Skicka'}</Text>
           </TouchableOpacity>
         </View>
         </View>

@@ -101,7 +101,7 @@ export default function ForgotPasswordScreen() {
 
   return (
     <LinearGradient colors={theme.gradients.background} style={styles.background}>
-      <SafeAreaView style={styles.safeArea}>
+      <SafeAreaView style={[styles.safeArea, mobile && mobileUI.canvas]}>
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           style={styles.container}
@@ -111,7 +111,7 @@ export default function ForgotPasswordScreen() {
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
-            <Card elevated style={styles.card}>
+            <Card elevated style={[styles.card, mobile && mobileUI.panel]}>
               <View style={styles.header}>
                 <Text style={[styles.title, mobile && mobileUI.heading]}>Återställ lösenord</Text>
                 <Text style={styles.subtitle}>Ange din e-post så skickar vi en återställningskod.</Text>

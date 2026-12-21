@@ -7,7 +7,7 @@ import { color } from '@/design/tokens';
 
 export function BlueFill({ radius = 30 }: { radius?: number }) {
   return (
-    <LinearGradient pointerEvents="none" colors={['#5BB2F8', color.tint, '#147DD9']}
+    <LinearGradient pointerEvents="none" colors={['#38A3F6', color.tint]}
       start={{ x: 0.1, y: 0 }} end={{ x: 0.8, y: 1.35 }} style={[StyleSheet.absoluteFill, { borderRadius: radius }]} />
   );
 }
@@ -18,7 +18,7 @@ export function ModeSwitch() {
     <TouchableOpacity onPress={toggleSoftMode} accessibilityRole="switch" accessibilityLabel="Mörkt läge"
       accessibilityState={{ checked: soft.dark }} aria-checked={soft.dark} style={styles.target}>
       <View style={[soft.sunken, styles.track, soft.dark && { alignItems: 'flex-end' }]}>
-        <View style={[soft.dark ? soft.blue : soft.pill, styles.thumb]}>
+        <View style={[soft.dark ? soft.blue : soft.selected, styles.thumb]}>
           <Feather name={soft.dark ? 'moon' : 'sun'} color={soft.dark ? '#FFFFFF' : soft.link} size={15} />
         </View>
       </View>

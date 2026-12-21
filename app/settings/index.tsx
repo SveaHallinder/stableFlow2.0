@@ -119,7 +119,7 @@ export default function SettingsScreen() {
           showSearch={false}
           left={
             <HeaderIconButton accessibilityLabel="Tillbaka" onPress={handleBack}>
-              <Feather name="chevron-left" size={18} color={palette.primaryText} />
+              <Feather name={isDesktopWeb ? 'chevron-left' : 'arrow-left'} size={18} color={palette.primaryText} />
             </HeaderIconButton>
           }
         />

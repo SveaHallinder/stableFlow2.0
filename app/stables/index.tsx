@@ -25,7 +25,7 @@ import * as Clipboard from 'expo-clipboard';
 import { theme } from '@/components/theme';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { DesktopNav } from '@/components/DesktopNav';
-import { mobileUI, Card } from '@/components/Primitives';
+import { mobileUI, Card, headerStyles } from '@/components/Primitives';
 import { color, radius } from '@/design/tokens';
 import { useAppData, resolveStableSettings } from '@/context/AppDataContext';
 import { useToast } from '@/components/ToastProvider';
@@ -1038,8 +1038,8 @@ export default function StablesScreen() {
           title={horsesOnly ? 'Hantera hästar' : 'Stall och hästar'}
           style={[styles.pageHeader, isDesktopWeb && styles.pageHeaderDesktop]}
           left={
-            <TouchableOpacity style={styles.backButton} onPress={handleBack}>
-              <Text style={styles.backIcon}>‹</Text>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Tillbaka" style={isDesktopWeb ? styles.backButton : headerStyles.iconButton} onPress={handleBack}>
+              {isDesktopWeb ? <Text style={styles.backIcon}>‹</Text> : <Feather name="arrow-left" size={18} color={palette.primaryText} />}
             </TouchableOpacity>
           }
           showLogo={false}
@@ -1074,8 +1074,8 @@ export default function StablesScreen() {
               title={horsesOnly ? 'Hantera hästar' : 'Stall och hästar'}
               style={[styles.pageHeader, isDesktopWeb && styles.pageHeaderDesktop]}
               left={
-                <TouchableOpacity style={styles.backButton} onPress={handleBack}>
-                  <Text style={styles.backIcon}>‹</Text>
+                <TouchableOpacity accessibilityRole="button" accessibilityLabel="Tillbaka" style={isDesktopWeb ? styles.backButton : headerStyles.iconButton} onPress={handleBack}>
+                  {isDesktopWeb ? <Text style={styles.backIcon}>‹</Text> : <Feather name="arrow-left" size={18} color={palette.primaryText} />}
                 </TouchableOpacity>
               }
               showLogo={false}
@@ -1123,7 +1123,7 @@ export default function StablesScreen() {
                 <View style={[styles.stepBody, isDesktopWeb && styles.stepBodyDesktop]}>
           {!horsesOnly && <>
           {showFarmSection ? (
-            <Card tone="muted" style={[styles.card, isDesktopWeb && styles.cardDesktop, styles.stepCard, isDesktopWeb && styles.stepCardDesktop]}>
+            <Card tone="muted" style={[styles.card, isDesktopWeb && styles.cardDesktop, styles.stepCard, isDesktopWeb ? styles.stepCardDesktop : mobileUI.panel]}>
               <Text style={styles.sectionTitle}>Gårdar (valfritt)</Text>
               <View style={[styles.splitRow, isDesktopWeb && styles.splitRowDesktop]}>
                 <View style={[styles.splitColumn, isDesktopWeb && styles.splitColumnNarrow]}>
@@ -1154,7 +1154,7 @@ export default function StablesScreen() {
                       placeholderTextColor={palette.mutedText}
                       value={farmDraft.name}
                       onChangeText={(text) => setFarmDraft((prev) => ({ ...prev, name: text }))}
-                      style={styles.input}
+                      style={[styles.input, !isDesktopWeb && mobileUI.field]}
                       editable={isOwner && !savingFarm}
                     />
                     <TextInput
@@ -1162,7 +1162,7 @@ export default function StablesScreen() {
                       placeholderTextColor={palette.mutedText}
                       value={farmDraft.location}
                       onChangeText={(text) => setFarmDraft((prev) => ({ ...prev, location: text }))}
-                      style={styles.input}
+                      style={[styles.input, !isDesktopWeb && mobileUI.field]}
                       editable={isOwner && !savingFarm}
                     />
                     <Text style={styles.formLabel}>Ridhus</Text>
@@ -1175,7 +1175,7 @@ export default function StablesScreen() {
                         return (
                           <TouchableOpacity
                             key={`${option.id}`}
-                            style={[styles.accessChip, active && styles.accessChipActive]}
+                            style={[styles.accessChip, !isDesktopWeb && mobileUI.choice, active && (isDesktopWeb ? styles.accessChipActive : mobileUI.choiceSelected)]}
                             onPress={() => isOwner && setFarmDraft((prev) => ({ ...prev, hasIndoorArena: option.id }))}
                             activeOpacity={0.85}
                             disabled={!isOwner || savingFarm}
@@ -1190,7 +1190,7 @@ export default function StablesScreen() {
                       placeholderTextColor={palette.mutedText}
                       value={farmDraft.arenaNote}
                       onChangeText={(text) => setFarmDraft((prev) => ({ ...prev, arenaNote: text }))}
-                      style={styles.input}
+                      style={[styles.input, !isDesktopWeb && mobileUI.field]}
                       editable={isOwner && !savingFarm}
                     />
                     <TouchableOpacity
@@ -1207,7 +1207,7 @@ export default function StablesScreen() {
             </Card>
           ) : null}
 
-          <Card tone="muted" style={[styles.card, isDesktopWeb && styles.cardDesktop, styles.stepCard, isDesktopWeb && styles.stepCardDesktop]}>
+          <Card tone="muted" style={[styles.card, isDesktopWeb && styles.cardDesktop, styles.stepCard, isDesktopWeb ? styles.stepCardDesktop : mobileUI.panel]}>
             <Text style={styles.sectionTitle}>Dina stall</Text>
               <View style={[styles.splitRow, isDesktopWeb && styles.splitRowDesktop]}>
                 <View style={[styles.splitColumn, isDesktopWeb && styles.splitColumnNarrow]}>
@@ -1250,7 +1250,7 @@ export default function StablesScreen() {
                         placeholderTextColor={palette.mutedText}
                         value={stableDraft.name}
                         onChangeText={(text) => setStableDraft((prev) => ({ ...prev, name: text }))}
-                        style={styles.input}
+                        style={[styles.input, !isDesktopWeb && mobileUI.field]}
                         editable={isOwner && !creatingStable}
                       />
                       <TextInput
@@ -1258,7 +1258,7 @@ export default function StablesScreen() {
                         placeholderTextColor={palette.mutedText}
                         value={stableDraft.location}
                         onChangeText={(text) => setStableDraft((prev) => ({ ...prev, location: text }))}
-                        style={styles.input}
+                        style={[styles.input, !isDesktopWeb && mobileUI.field]}
                         editable={isOwner && !creatingStable}
                       />
                       {showFarmSection ? (
@@ -1308,7 +1308,7 @@ export default function StablesScreen() {
                         placeholderTextColor={palette.mutedText}
                         value={delegateDraft.name}
                         onChangeText={(text) => setDelegateDraft((prev) => ({ ...prev, name: text }))}
-                        style={styles.input}
+                        style={[styles.input, !isDesktopWeb && mobileUI.field]}
                         editable={canDelegate}
                       />
                       <TextInput
@@ -1316,7 +1316,7 @@ export default function StablesScreen() {
                         placeholderTextColor={palette.mutedText}
                         value={delegateDraft.email}
                         onChangeText={(text) => setDelegateDraft((prev) => ({ ...prev, email: text }))}
-                        style={styles.input}
+                        style={[styles.input, !isDesktopWeb && mobileUI.field]}
                         keyboardType="email-address"
                         autoCapitalize="none"
                         editable={canDelegate}
@@ -1326,7 +1326,7 @@ export default function StablesScreen() {
                         placeholderTextColor={palette.mutedText}
                         value={delegateDraft.phone}
                         onChangeText={(text) => setDelegateDraft((prev) => ({ ...prev, phone: text }))}
-                        style={styles.input}
+                        style={[styles.input, !isDesktopWeb && mobileUI.field]}
                         keyboardType="phone-pad"
                         editable={canDelegate}
                       />
@@ -1377,7 +1377,7 @@ export default function StablesScreen() {
               </View>
           </Card>
 
-          <Card tone="muted" style={[styles.card, isDesktopWeb && styles.cardDesktop, styles.stepCard, isDesktopWeb && styles.stepCardDesktop]}>
+          <Card tone="muted" style={[styles.card, isDesktopWeb && styles.cardDesktop, styles.stepCard, isDesktopWeb ? styles.stepCardDesktop : mobileUI.panel]}>
             <Text style={styles.sectionTitle}>Stallinställningar (valfritt)</Text>
             <DataSyncStatus />
             {settingsSaveError && <Text accessibilityRole="alert" style={{ color: palette.error }}>{settingsSaveError}</Text>}
@@ -1451,7 +1451,7 @@ export default function StablesScreen() {
               </TouchableOpacity>
           </Card>
 
-          <Card tone="muted" style={[styles.card, isDesktopWeb && styles.cardDesktop, styles.stepCard, isDesktopWeb && styles.stepCardDesktop]}>
+          <Card tone="muted" style={[styles.card, isDesktopWeb && styles.cardDesktop, styles.stepCard, isDesktopWeb ? styles.stepCardDesktop : mobileUI.panel]}>
             <Text style={styles.sectionTitle}>Ridpass-typer (valfritt)</Text>
               <Text style={styles.formHint}>
                 Ange de koder/benämningar som används i stallet (t.ex. K, K+, M, Dressyr).
@@ -1498,13 +1498,13 @@ export default function StablesScreen() {
                 <View style={[styles.splitColumn, isDesktopWeb && styles.splitColumnWide]}>
                   <View style={styles.stableForm}>
                     <Text style={styles.formLabel}>Ny ridpass-typ</Text>
-                    <View style={styles.rideTypeInputRow}>
+                    <View style={[styles.rideTypeInputRow, !isDesktopWeb && { flexDirection: 'column' }]}>
                       <TextInput
                         placeholder="Kod (K, K+, M...)"
                         placeholderTextColor={palette.mutedText}
                         value={rideTypeDraft.code}
                         onChangeText={(text) => setRideTypeDraft((prev) => ({ ...prev, code: text }))}
-                        style={[styles.input, styles.rideTypeInputShort]}
+                        style={[styles.input, isDesktopWeb ? styles.rideTypeInputShort : mobileUI.field]}
                         editable={isOwner && !savingSettings}
                       />
                       <TextInput
@@ -1512,7 +1512,7 @@ export default function StablesScreen() {
                         placeholderTextColor={palette.mutedText}
                         value={rideTypeDraft.label}
                         onChangeText={(text) => setRideTypeDraft((prev) => ({ ...prev, label: text }))}
-                        style={[styles.input, styles.rideTypeInputLong]}
+                        style={[styles.input, isDesktopWeb ? styles.rideTypeInputLong : mobileUI.field]}
                         editable={isOwner && !savingSettings}
                       />
                     </View>
@@ -1521,7 +1521,7 @@ export default function StablesScreen() {
                       placeholderTextColor={palette.mutedText}
                       value={rideTypeDraft.description}
                       onChangeText={(text) => setRideTypeDraft((prev) => ({ ...prev, description: text }))}
-                      style={styles.input}
+                      style={[styles.input, !isDesktopWeb && mobileUI.field]}
                       editable={isOwner && !savingSettings}
                     />
                     <View style={styles.rideTypeFooter}>
@@ -1550,7 +1550,7 @@ export default function StablesScreen() {
               </View>
           </Card>
 
-          <Card tone="muted" style={[styles.card, isDesktopWeb && styles.cardDesktop, styles.stepCard, isDesktopWeb && styles.stepCardDesktop]}>
+          <Card tone="muted" style={[styles.card, isDesktopWeb && styles.cardDesktop, styles.stepCard, isDesktopWeb ? styles.stepCardDesktop : mobileUI.panel]}>
             <View style={styles.rowBetween}>
               <Text style={styles.sectionTitle}>
                 Hagar i {currentStable?.name ?? 'valt stall'} (valfritt)
@@ -1624,7 +1624,7 @@ export default function StablesScreen() {
                     {!paddockDraft.linksReady ? (
                       <>
                         <Text style={styles.formHint}>Hästkopplingarna väntar på godkänd konvertering. Tidigare uppgifter är inte bekräftade.</Text>
-                        <TextInput value={paddockDraft.legacyHorseNames.join('\n')} editable={false} multiline style={styles.input} />
+                        <TextInput value={paddockDraft.legacyHorseNames.join('\n')} editable={false} multiline style={[styles.input, !isDesktopWeb && mobileUI.field]} />
                       </>
                     ) : null}
                     {paddockError ? <Text accessibilityRole="alert" style={{ color: palette.error }}>{paddockError}</Text> : null}
@@ -1634,7 +1634,7 @@ export default function StablesScreen() {
                       placeholderTextColor={palette.mutedText}
                       value={paddockDraft.name}
                       onChangeText={(text) => setPaddockDraft((prev) => ({ ...prev, name: text }))}
-                      style={styles.input}
+                      style={[styles.input, !isDesktopWeb && mobileUI.field]}
                       editable={canEditPaddockDraft}
                     />
                     <Text style={styles.formLabel}>Säsong</Text>
@@ -1648,7 +1648,7 @@ export default function StablesScreen() {
                         return (
                           <TouchableOpacity
                             key={option.id}
-                            style={[styles.accessChip, active && styles.accessChipActive]}
+                            style={[styles.accessChip, !isDesktopWeb && mobileUI.choice, active && (isDesktopWeb ? styles.accessChipActive : mobileUI.choiceSelected)]}
                             onPress={() =>
                               canEditPaddockDraft && setPaddockDraft((prev) => ({ ...prev, season: option.id }))
                             }
@@ -1736,7 +1736,7 @@ export default function StablesScreen() {
                           return (
                             <TouchableOpacity
                               key={horse.id}
-                              style={[styles.accessChip, active && styles.accessChipActive]}
+                              style={[styles.accessChip, !isDesktopWeb && mobileUI.choice, active && (isDesktopWeb ? styles.accessChipActive : mobileUI.choiceSelected)]}
                               onPress={() => canEditPaddockDraft && togglePaddockHorse(horse.id)}
                               accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: active }}
                               {...(Platform.OS === 'web' ? { 'aria-pressed': active } : {})}
@@ -1802,7 +1802,7 @@ export default function StablesScreen() {
           </>}
 
           <>
-            <Card tone="muted" style={[styles.card, isDesktopWeb && styles.cardDesktop, styles.stepCard, isDesktopWeb && styles.stepCardDesktop]}>
+            <Card tone="muted" style={[styles.card, isDesktopWeb && styles.cardDesktop, styles.stepCard, isDesktopWeb ? styles.stepCardDesktop : mobileUI.panel]}>
                 <View style={styles.rowBetween}>
                   <Text style={styles.sectionTitle}>Hästar i {currentStable?.name ?? 'valt stall'}</Text>
                   <Text style={styles.countText}>
@@ -1884,7 +1884,7 @@ export default function StablesScreen() {
                           return (
                             <TouchableOpacity
                               key={stable.id}
-                              style={[styles.accessChip, active && styles.accessChipActive]}
+                              style={[styles.accessChip, !isDesktopWeb && mobileUI.choice, active && (isDesktopWeb ? styles.accessChipActive : mobileUI.choiceSelected)]}
                               onPress={() => canEditHorses && setHorseDraft((prev) => ({ ...prev, stableId: stable.id }))}
                               activeOpacity={0.85}
                               disabled={!canEditHorses}
@@ -1900,7 +1900,7 @@ export default function StablesScreen() {
                       ) : (
                         <View style={styles.chipRow}>
                           <TouchableOpacity
-                            style={[styles.accessChip, !horseDraft.ownerUserId && styles.accessChipActive]}
+                            style={[styles.accessChip, !isDesktopWeb && mobileUI.choice, !horseDraft.ownerUserId && (isDesktopWeb ? styles.accessChipActive : mobileUI.choiceSelected)]}
                             onPress={() =>
                               canEditHorses && setHorseDraft((prev) => ({ ...prev, ownerUserId: undefined }))
                             }
@@ -1921,7 +1921,7 @@ export default function StablesScreen() {
                             return (
                               <TouchableOpacity
                                 key={member.id}
-                                style={[styles.accessChip, active && styles.accessChipActive]}
+                                style={[styles.accessChip, !isDesktopWeb && mobileUI.choice, active && (isDesktopWeb ? styles.accessChipActive : mobileUI.choiceSelected)]}
                                 onPress={() =>
                                   canEditHorses && setHorseDraft((prev) => ({ ...prev, ownerUserId: member.id }))
                                 }
@@ -1941,7 +1941,7 @@ export default function StablesScreen() {
                         placeholderTextColor={palette.mutedText}
                         value={horseDraft.name}
                         onChangeText={(text) => setHorseDraft((prev) => ({ ...prev, name: text }))}
-                        style={styles.input}
+                        style={[styles.input, !isDesktopWeb && mobileUI.field]}
                         editable={canEditHorses}
                       />
                       <Text style={styles.formLabel}>Kön</Text>
@@ -1951,7 +1951,7 @@ export default function StablesScreen() {
                           return (
                             <TouchableOpacity
                               key={gender}
-                              style={[styles.accessChip, active && styles.accessChipActive]}
+                              style={[styles.accessChip, !isDesktopWeb && mobileUI.choice, active && (isDesktopWeb ? styles.accessChipActive : mobileUI.choiceSelected)]}
                               onPress={() => canEditHorses && setHorseDraft((prev) => ({ ...prev, gender }))}
                               activeOpacity={0.85}
                               disabled={!canEditHorses}
@@ -1973,7 +1973,7 @@ export default function StablesScreen() {
                           setHorseDraft((prev) => ({ ...prev, birthYear: text }));
                           setHorseSaveError(null);
                         }}
-                        style={styles.input}
+                        style={[styles.input, !isDesktopWeb && mobileUI.field]}
                         editable={canEditHorses}
                         keyboardType="number-pad"
                       />
@@ -2037,7 +2037,7 @@ export default function StablesScreen() {
                 </View>
               </Card>
 
-            {!horsesOnly && <Card tone="muted" style={[styles.card, isDesktopWeb && styles.cardDesktop, styles.stepCard, isDesktopWeb && styles.stepCardDesktop]}>
+            {!horsesOnly && <Card tone="muted" style={[styles.card, isDesktopWeb && styles.cardDesktop, styles.stepCard, isDesktopWeb ? styles.stepCardDesktop : mobileUI.panel]}>
                 <View style={styles.rowBetween}>
                   <Text style={styles.sectionTitle}>Medlemmar i {currentStable?.name ?? 'valt stall'}</Text>
                   <Text style={styles.countText}>
@@ -2129,7 +2129,7 @@ export default function StablesScreen() {
                         placeholderTextColor={palette.mutedText}
                         value={inviteDraft.name}
                         onChangeText={(text) => setInviteDraft((prev) => ({ ...prev, name: text }))}
-                        style={styles.input}
+                        style={[styles.input, !isDesktopWeb && mobileUI.field]}
                         editable={canEditMembers}
                       />
                       <TextInput
@@ -2137,7 +2137,7 @@ export default function StablesScreen() {
                         placeholderTextColor={palette.mutedText}
                         value={inviteDraft.email}
                         onChangeText={(text) => setInviteDraft((prev) => ({ ...prev, email: text }))}
-                        style={styles.input}
+                        style={[styles.input, !isDesktopWeb && mobileUI.field]}
                         keyboardType="email-address"
                         autoCapitalize="none"
                         editable={canEditMembers}
@@ -2147,7 +2147,7 @@ export default function StablesScreen() {
                         placeholderTextColor={palette.mutedText}
                         value={inviteDraft.phone}
                         onChangeText={(text) => setInviteDraft((prev) => ({ ...prev, phone: text }))}
-                        style={styles.input}
+                        style={[styles.input, !isDesktopWeb && mobileUI.field]}
                         keyboardType="phone-pad"
                         editable={canEditMembers}
                       />
@@ -2158,7 +2158,7 @@ export default function StablesScreen() {
                           return (
                             <TouchableOpacity
                               key={stable.id}
-                              style={[styles.accessChip, active && styles.accessChipActive]}
+                              style={[styles.accessChip, !isDesktopWeb && mobileUI.choice, active && (isDesktopWeb ? styles.accessChipActive : mobileUI.choiceSelected)]}
                               onPress={() =>
                                 canEditMembers &&
                                 setInviteDraft((prev) => {
@@ -2215,7 +2215,7 @@ export default function StablesScreen() {
                         placeholderTextColor={palette.mutedText}
                         value={inviteDraft.customRole}
                         onChangeText={(text) => setInviteDraft((prev) => ({ ...prev, customRole: text }))}
-                        style={styles.input}
+                        style={[styles.input, !isDesktopWeb && mobileUI.field]}
                         editable={canEditMembers}
                       />
                       <Text style={styles.formLabel}>Åtkomst</Text>
@@ -2226,7 +2226,7 @@ export default function StablesScreen() {
                           return (
                             <TouchableOpacity
                               key={level}
-                              style={[styles.accessChip, active && styles.accessChipActive]}
+                              style={[styles.accessChip, !isDesktopWeb && mobileUI.choice, active && (isDesktopWeb ? styles.accessChipActive : mobileUI.choiceSelected)]}
                               onPress={() => canEditMembers && setInviteDraft((prev) => ({ ...prev, access: level }))}
                               activeOpacity={0.85}
                               disabled={!canEditMembers}
@@ -2274,7 +2274,7 @@ export default function StablesScreen() {
                             return (
                               <TouchableOpacity
                                 key={horse.id}
-                                style={[styles.accessChip, active && styles.accessChipActive]}
+                                style={[styles.accessChip, !isDesktopWeb && mobileUI.choice, active && (isDesktopWeb ? styles.accessChipActive : mobileUI.choiceSelected)]}
                                 onPress={() =>
                                   canEditMembers &&
                                   setInviteDraft((prev) => ({

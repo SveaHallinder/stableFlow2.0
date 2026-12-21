@@ -48,11 +48,15 @@ const itemStyles = StyleSheet.create({
 });
 
 export const mobileUI = StyleSheet.create({
-  primary: { backgroundColor: systemPalette.textPrimary, borderWidth: 0, borderRadius: radius.full, minHeight: 48, paddingVertical: 13, justifyContent: 'center' },
+  canvas: { backgroundColor: '#F2F4F7' },
+  primary: { backgroundColor: color.accent, alignItems: 'center', borderWidth: 0, borderRadius: radius.full, minHeight: 48, paddingVertical: 13, justifyContent: 'center' },
   primaryLabel: { color: '#FFFFFF', fontFamily: systemFonts.medium, fontSize: 15 },
-  field: { borderWidth: 0, borderRadius: 15, backgroundColor: '#F5F7FA', minHeight: 48, paddingHorizontal: 14, fontSize: 16 },
+  choice: { minHeight: 44, minWidth: 44, justifyContent: 'center', backgroundColor: '#EDF1F6', borderWidth: 0, borderRadius: 16 },
+  choiceSelected: { backgroundColor: '#DAEDFF', borderWidth: 1, borderColor: color.accent },
+  field: { minWidth: 0, borderWidth: 0, borderRadius: 15, backgroundColor: '#EAEFF4', boxShadow: 'inset 2px 3px 6px rgba(13,39,80,0.07)', minHeight: 48, paddingHorizontal: 14, fontSize: 16 },
   heading: { fontFamily: systemFonts.medium, fontSize: 23, lineHeight: 29, letterSpacing: -0.5 },
-  panel: { padding: 18, borderRadius: 20, gap: 14, borderWidth: 0, backgroundColor: '#F6F8FB' },
+  panel: { padding: 18, borderRadius: 22, gap: 16, borderWidth: 0, backgroundColor: '#F8FAFC',
+    boxShadow: '-5px -5px 12px rgba(255,255,255,0.9), 0px 7px 16px rgba(13,39,80,0.06)' },
 });
 
 type CardProps = PropsWithChildren<

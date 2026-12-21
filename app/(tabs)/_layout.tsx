@@ -2,13 +2,18 @@ import { space } from '@/design/tokens';
 import React from 'react';
 import { Tabs, useGlobalSearchParams, usePathname } from 'expo-router';
 import { BottomTabBar } from 'expo-router/js-tabs';
+import { PlatformPressable } from 'expo-router/react-navigation';
 import { Easing, StatusBar, Text, View, StyleSheet, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useReducedMotion } from '@/components/Motion';
 import { BrandSplash } from '@/components/Loading';
 import { theme } from '@/components/theme';
 import { DesktopNav } from '@/components/DesktopNav';
-import { AppIcon } from '@/components/AppIcon';
+import HomeIcon from '@/assets/images/figma/tab-feed.svg';
+import HorseIcon from '@/assets/images/figma/horse-filled.svg';
+import CalendarIcon from '@/assets/images/figma/tab-calendar.svg';
+import FeedIcon from '@/assets/images/figma/tab-posts.svg';
+import ChatIcon from '@/assets/images/figma/tab-chat.svg';
 import { useAppData } from '@/context/AppDataContext';
 import { unreadChatBadge } from '@/lib/chatReadReceipts';
 import { useAuth } from '@/context/AuthContext';
@@ -92,15 +97,9 @@ export default function TabLayout() {
         const { state } = props;
         const index = state.routes[state.index].name === '(today)' && origin
           ? state.routes.findIndex((route) => route.name === origin) : -1;
-        const active = state.routes[index < 0 ? state.index : index];
-        const selected = props.descriptors[active.key];
-        const descriptors = {
-          ...props.descriptors,
-          [active.key]: { ...selected, options: { ...selected.options, tabBarItemStyle: [styles.tabBarItem, soft.sunken] } },
-        };
         return (
           <View style={{ backgroundColor: soft.canvas }}>
-            <BottomTabBar {...props} descriptors={descriptors} state={index < 0 ? state : { ...state, index }} />
+            <BottomTabBar {...props} state={index < 0 ? state : { ...state, index }} />
           </View>
         );
       }}
@@ -123,13 +122,21 @@ export default function TabLayout() {
         tabBarStyle: hideTabs || isDesktopWeb
           ? styles.tabBarHidden
           : [styles.tabBar, soft.dock, {
-              height: small ? 56 : 66, marginBottom: Math.max(small ? 6 : 12, insets.bottom),
-              paddingVertical: small ? 4 : 6, paddingBottom: small ? 4 : 6,
+              height: 56, borderRadius: 28, marginBottom: Math.max(small ? 6 : 10, insets.bottom),
+              paddingTop: 3, paddingBottom: 3,
             }],
         tabBarActiveTintColor: soft.dark ? soft.link : palette.primary,
         tabBarInactiveTintColor: soft.muted,
         tabBarActiveBackgroundColor: 'transparent',
         tabBarItemStyle: styles.tabBarItem,
+        tabBarButton: ({ children, ...props }) => (
+          <PlatformPressable {...props}>
+            {props['aria-selected'] && (
+              <View pointerEvents="none" testID="active-tab-circle" style={[soft.sunken, styles.tabCircle]} />
+            )}
+            {children}
+          </PlatformPressable>
+        ),
         tabBarLabelPosition: 'below-icon',
         tabBarLabel: ({ focused, color, children }) => (
           <Text style={[styles.tabBarLabel, { color, fontFamily: focused ? theme.fonts.medium : theme.fonts.regular }]}>{children}</Text>
@@ -157,18 +164,18 @@ export default function TabLayout() {
           title: 'Idag',
           tabBarAccessibilityLabel: 'Idag',
           popToTopOnBlur: true,
-          tabBarIcon: ({ focused, color }) => <AppIcon size={19} name="home" focused={focused} color={color} />,
+          tabBarIcon: ({ color }) => <HomeIcon width={22} height={22} color={color} preserveAspectRatio="xMidYMid meet" />,
         }}
       />
-      <Tabs.Screen name="stable-horses" options={{ title: 'Hästar', tabBarAccessibilityLabel: 'Hästar', tabBarIcon: ({ focused, color }) => <AppIcon size={19} name="horse" focused={focused} color={color} /> }} />
-      <Tabs.Screen name="calendar" options={{ title: 'Schema', tabBarAccessibilityLabel: 'Schema', tabBarIcon: ({ focused, color }) => <AppIcon size={19} name="calendar" focused={focused} color={color} /> }} />
-      <Tabs.Screen name="feed" options={{ title: 'Flöde', tabBarAccessibilityLabel: 'Flöde', tabBarIcon: ({ focused, color }) => <AppIcon size={19} name="feed" focused={focused} color={color} /> }} />
+      <Tabs.Screen name="stable-horses" options={{ title: 'Hästar', tabBarAccessibilityLabel: 'Hästar', tabBarIcon: ({ color }) => <HorseIcon width={22} height={22} color={color} preserveAspectRatio="xMidYMid meet" /> }} />
+      <Tabs.Screen name="calendar" options={{ title: 'Schema', tabBarAccessibilityLabel: 'Schema', tabBarIcon: ({ color }) => <CalendarIcon width={22} height={22} color={color} preserveAspectRatio="xMidYMid meet" /> }} />
+      <Tabs.Screen name="feed" options={{ title: 'Flöde', tabBarAccessibilityLabel: 'Flöde', tabBarIcon: ({ color }) => <FeedIcon width={22} height={22} color={color} preserveAspectRatio="xMidYMid meet" /> }} />
       <Tabs.Screen name="messages" options={{
         title: 'Chatt',
         tabBarAccessibilityLabel: 'Chatt',
         tabBarBadge: unreadChatBadge(appState),
         tabBarBadgeStyle: styles.chatBadge,
-        tabBarIcon: ({ focused, color }) => <AppIcon size={19} name="chat" focused={focused} color={color} />,
+        tabBarIcon: ({ color }) => <ChatIcon width={22} height={22} color={color} preserveAspectRatio="xMidYMid meet" />,
       }} />
       <Tabs.Screen name="profile" options={{ title: 'Profil', href: null }} />
     </Tabs>
@@ -191,10 +198,12 @@ export default function TabLayout() {
 const styles = StyleSheet.create({
   loading: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: palette.background },
   tabBar: {
-    marginHorizontal: 14, marginTop: 6, borderTopWidth: 0, paddingHorizontal: 6, elevation: 0,
+    marginHorizontal: 12, marginTop: 0, borderTopWidth: 0, paddingHorizontal: 6, elevation: 0,
   },
-  tabBarItem: { minHeight: 48, minWidth: 48, paddingVertical: 0, justifyContent: 'center' },
-  chatBadge: { backgroundColor: palette.primary, color: palette.inverseText, fontSize: 12, top: 0, end: -8, minWidth: 16, height: 16, lineHeight: 16, borderRadius: 8, maxWidth: 29, paddingHorizontal: 2 },
+  // The highlight stays circular while each tab keeps its full pressable width.
+  tabCircle: { position: 'absolute', width: 52, height: 52, borderRadius: 26, top: '50%', left: '50%', marginTop: -26, marginLeft: -26 },
+  tabBarItem: { minHeight: 44, minWidth: 48, paddingVertical: 0, justifyContent: 'center' },
+  chatBadge: { backgroundColor: palette.primary, color: palette.inverseText, fontSize: 12, top: -2, end: -11, minWidth: 16, height: 16, lineHeight: 16, borderRadius: 8, maxWidth: 29, paddingHorizontal: 2 },
   tabBarLabel: { fontFamily: theme.fonts.regular, fontSize: 12, letterSpacing: -0.25, marginTop: 0 },
   tabBarHidden: { display: 'none' },
   desktopShell: { flex: 1, flexDirection: 'row', backgroundColor: palette.background },

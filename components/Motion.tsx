@@ -6,6 +6,7 @@ import {
   StyleSheet, TouchableOpacity, View, type ViewStyle, type StyleProp,
 } from 'react-native';
 import { theme } from './theme';
+import { radius } from '@/design/tokens';
 
 const ReducedMotion = React.createContext(true);
 const preference = Platform.OS === 'web' && typeof window !== 'undefined'
@@ -112,8 +113,8 @@ export function Reveal({ children, index = 0, offset = 0, vertical = 0, style }:
 }
 
 // Both edges follow the same selection, with a slight stretch while travelling.
-export function SegmentTrack({ index, count, children, style, accessibilityRole, underline }: React.PropsWithChildren<{
-  index: number; count: number; style: StyleProp<ViewStyle>; accessibilityRole?: 'tablist'; underline?: boolean;
+export function SegmentTrack({ index, count, children, style, accessibilityRole, underline, pill }: React.PropsWithChildren<{
+  index: number; count: number; style: StyleProp<ViewStyle>; accessibilityRole?: 'tablist'; underline?: boolean; pill?: boolean;
 }>) {
   const reduced = useReducedMotion();
   const soft = useSoftUI();
@@ -134,8 +135,8 @@ export function SegmentTrack({ index, count, children, style, accessibilityRole,
     return () => animation.stop();
   }, [position, stretch, reduced, index]);
   return (
-    <View accessibilityRole={accessibilityRole} style={[styles.track, style, mobile && !underline && soft.sunken]} onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}>
-      <Animated.View pointerEvents="none" style={[styles.thumb, underline && styles.underline, mobile && !underline && soft.pill, {
+    <View accessibilityRole={accessibilityRole} style={[styles.track, style, mobile && !underline && soft.sunken, pill && styles.pill]} onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}>
+      <Animated.View pointerEvents="none" style={[styles.thumb, underline && styles.underline, mobile && !underline && soft.selected, pill && styles.pill, {
         width: Math.max(0, width / count - 8),
         transform: [{ translateX: Animated.multiply(position, width / count) }, { scaleX: stretch }],
       }]} />
@@ -157,6 +158,7 @@ export function useFieldShake() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  pill: { borderRadius: radius.full },
   track: { flexDirection: 'row', overflow: 'hidden', borderRadius: 24 },
   underline: { top: 'auto', bottom: 0, height: 2, backgroundColor: theme.brand.tint },
   thumb: { position: 'absolute', top: 4, bottom: 4, left: 4, borderRadius: 20, backgroundColor: theme.colors.surface },

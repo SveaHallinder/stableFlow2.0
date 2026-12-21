@@ -525,7 +525,7 @@ export default function AccountSettingsScreen() {
           showSearch={false}
           left={
             <HeaderIconButton accessibilityLabel="Tillbaka" onPress={handleBack}>
-              <Feather name="chevron-left" size={18} color={palette.primaryText} />
+              <Feather name={isDesktopWeb ? 'chevron-left' : 'arrow-left'} size={18} color={palette.primaryText} />
             </HeaderIconButton>
           }
         />
@@ -547,7 +547,7 @@ export default function AccountSettingsScreen() {
                 value={draft.name}
                 editable={!savingProfile}
                 onChangeText={(text) => { dirtyProfileRef.current.add('name'); setDraft((prev) => ({ ...prev, name: text })); }}
-                style={[styles.input, !isDesktopWeb && { minHeight: 48, fontSize: 16, borderRadius: 15 }]}
+                style={[styles.input, !isDesktopWeb && mobileUI.field]}
               />
             </View>
             <View style={styles.field}>
@@ -562,7 +562,7 @@ export default function AccountSettingsScreen() {
                 value={draft.phone}
                 editable={!savingProfile}
                 onChangeText={(text) => { dirtyProfileRef.current.add('phone'); setDraft((prev) => ({ ...prev, phone: text })); }}
-                style={[styles.input, !isDesktopWeb && { minHeight: 48, fontSize: 16, borderRadius: 15 }]}
+                style={[styles.input, !isDesktopWeb && mobileUI.field]}
                 keyboardType="phone-pad"
               />
             </View>
@@ -574,7 +574,7 @@ export default function AccountSettingsScreen() {
                 value={draft.location}
                 editable={!savingProfile}
                 onChangeText={(text) => { dirtyProfileRef.current.add('location'); setDraft((prev) => ({ ...prev, location: text })); }}
-                style={[styles.input, !isDesktopWeb && { minHeight: 48, fontSize: 16, borderRadius: 15 }]}
+                style={[styles.input, !isDesktopWeb && mobileUI.field]}
               />
             </View>
             {profileError ? <Text accessibilityRole="alert" style={{ color: palette.error }}>{profileError}</Text> : null}
@@ -602,7 +602,7 @@ export default function AccountSettingsScreen() {
                 placeholderTextColor={palette.mutedText}
                 value={security.newPassword}
                 onChangeText={(text) => setSecurity((prev) => ({ ...prev, newPassword: text }))}
-                style={[styles.input, !isDesktopWeb && { minHeight: 48, fontSize: 16, borderRadius: 15 }]}
+                style={[styles.input, !isDesktopWeb && mobileUI.field]}
                 secureTextEntry
               />
             </View>
@@ -613,7 +613,7 @@ export default function AccountSettingsScreen() {
                 placeholderTextColor={palette.mutedText}
                 value={security.confirmPassword}
                 onChangeText={(text) => setSecurity((prev) => ({ ...prev, confirmPassword: text }))}
-                style={[styles.input, !isDesktopWeb && { minHeight: 48, fontSize: 16, borderRadius: 15 }]}
+                style={[styles.input, !isDesktopWeb && mobileUI.field]}
                 secureTextEntry
               />
             </View>
@@ -647,7 +647,7 @@ export default function AccountSettingsScreen() {
                 placeholderTextColor={palette.mutedText}
                 value={security.newEmail}
                 onChangeText={(text) => setSecurity((prev) => ({ ...prev, newEmail: text }))}
-                style={[styles.input, !isDesktopWeb && { minHeight: 48, fontSize: 16, borderRadius: 15 }]}
+                style={[styles.input, !isDesktopWeb && mobileUI.field]}
                 autoCapitalize="none"
                 keyboardType="email-address"
               />

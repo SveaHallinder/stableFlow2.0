@@ -1,9 +1,10 @@
+import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
 import { DataSyncStatus } from '@/components/DataSyncStatus';
 import React from 'react';
 import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { OnboardingShell } from '@/components/OnboardingShell';
-import { Card } from '@/components/Primitives';
+import { Card, mobileUI } from '@/components/Primitives';
 import { theme } from '@/components/theme';
 import { radius } from '@/design/tokens';
 import { useAppData } from '@/context/AppDataContext';
@@ -12,6 +13,7 @@ import { useToast } from '@/components/ToastProvider';
 const palette = theme.colors;
 
 export default function OnboardingStableDetails() {
+  const mobile = !useIsDesktopWeb();
   const router = useRouter();
   const toast = useToast();
   const params = useLocalSearchParams();
@@ -136,7 +138,7 @@ export default function OnboardingStableDetails() {
       <DataSyncStatus />
       {saveError && <Text accessibilityRole="alert" style={{ color: palette.error }}>{saveError}</Text>}
       {stables.length > 1 ? (
-        <Card tone="muted" style={styles.card}>
+        <Card tone="muted" style={[styles.card, mobile && mobileUI.panel]}>
           <Text style={styles.sectionTitle}>Välj stall</Text>
           <View style={styles.chipRow}>
             {stables.map((stable) => {
@@ -144,7 +146,7 @@ export default function OnboardingStableDetails() {
               return (
                 <TouchableOpacity disabled={saving}
                   key={stable.id}
-                  style={[styles.chip, active && styles.chipActive]}
+                  style={[styles.chip, mobile && mobileUI.choice, active && (mobile ? mobileUI.choiceSelected : styles.chipActive)]}
                   onPress={() => handleSelectStable(stable.id)}
                   activeOpacity={0.85}
                 >
@@ -156,28 +158,28 @@ export default function OnboardingStableDetails() {
         </Card>
       ) : null}
 
-      <Card tone="muted" style={styles.card}>
+      <Card tone="muted" style={[styles.card, mobile && mobileUI.panel]}>
         <Text style={styles.sectionTitle}>Grundinfo</Text>
         <TextInput editable={!saving}
           placeholder="Stallnamn"
           placeholderTextColor={palette.mutedText}
           value={draft.name}
           onChangeText={(text) => { dirtyFieldsRef.current.add('name'); setDraft((prev) => ({ ...prev, name: text })); }}
-          style={styles.input}
+          style={[styles.input, mobile && mobileUI.field]}
         />
         <TextInput editable={!saving}
           placeholder="Plats (valfritt)"
           placeholderTextColor={palette.mutedText}
           value={draft.location}
           onChangeText={(text) => { dirtyFieldsRef.current.add('location'); setDraft((prev) => ({ ...prev, location: text })); }}
-          style={styles.input}
+          style={[styles.input, mobile && mobileUI.field]}
         />
         <TextInput editable={!saving}
           placeholder="Beskrivning (valfritt)"
           placeholderTextColor={palette.mutedText}
           value={draft.description}
           onChangeText={(text) => { dirtyFieldsRef.current.add('description'); setDraft((prev) => ({ ...prev, description: text })); }}
-          style={[styles.input, styles.multilineInput]}
+          style={[styles.input, mobile && mobileUI.field, styles.multilineInput]}
           multiline
         />
       </Card>

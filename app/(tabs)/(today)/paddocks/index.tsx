@@ -21,7 +21,7 @@ import { theme } from '@/components/theme';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { DataSyncStatus } from '@/components/DataSyncStatus';
 import { PrivateImage } from '@/components/PrivateImage';
-import { HeaderIconButton, Card } from '@/components/Primitives';
+import { HeaderIconButton, Card, mobileUI } from '@/components/Primitives';
 import { StableSwitcher } from '@/components/StableSwitcher';
 import { color, radius, space } from '@/design/tokens';
 import { useAppData, resolveStableSettings } from '@/context/AppDataContext';
@@ -145,6 +145,8 @@ export default function PaddocksScreen() {
   const toast = useToast();
   const { state, actions, derived } = useAppData();
   const isDesktopWeb = useIsDesktopWeb();
+  // On small screens the sheet must sit above the tab bar's stacking context.
+  const WebSheet = isDesktopWeb ? React.Fragment : Modal;
   const stickyPanelStyle = isDesktopWeb ? webStickyStyle : undefined;
   const { permissions } = derived;
   const canManagePaddocks = permissions.canManagePaddocks;
@@ -806,12 +808,13 @@ export default function PaddocksScreen() {
             </ScrollView>
 
             {Platform.OS === 'web' && modalState.visible ? (
+              <WebSheet {...(isDesktopWeb ? {} : { transparent: true, onRequestClose: closeModal })}>
               <KeyboardAvoidingView
                 behavior={undefined}
                 style={[
                   styles.modalOverlay,
                   isDesktopWeb && styles.modalOverlayDesktop,
-                  webPaddockModalOverlayStyle as any,
+                  isDesktopWeb && webPaddockModalOverlayStyle as any,
                 ]}
               >
                 <TouchableOpacity style={styles.modalBackdrop} activeOpacity={1} onPress={closeModal} />
@@ -819,7 +822,7 @@ export default function PaddocksScreen() {
                   style={[
                     styles.modalSheet,
                     isDesktopWeb && styles.modalSheetDesktop,
-                    webPaddockModalSheetStyle as any,
+                    isDesktopWeb ? webPaddockModalSheetStyle as any : { maxHeight: '90%', overflow: 'scroll' },
                   ]}
                 >
                   <Text style={styles.modalTitle}>{title}</Text>
@@ -832,7 +835,7 @@ export default function PaddocksScreen() {
                       onChangeText={(value) => setDraft((prev) => ({ ...prev, name: value }))}
                       placeholder="Ex. Hage 3, Gräshage, Paddock vid ridhuset"
                       placeholderTextColor={palette.mutedText}
-                      style={styles.textInput}
+                      style={[styles.textInput, !isDesktopWeb && mobileUI.field]}
                       autoCorrect={false}
                       editable={canEditDraft}
                     />
@@ -853,7 +856,7 @@ export default function PaddocksScreen() {
                         return (
                           <TouchableOpacity
                             key={option.id}
-                            style={[styles.chip, active && styles.chipActive]}
+                            style={[styles.chip, !isDesktopWeb && mobileUI.choice, active && (isDesktopWeb ? styles.chipActive : mobileUI.choiceSelected)]}
                             onPress={
                               canEditDraft
                                 ? () => setDraft((prev) => ({ ...prev, season: option.id }))
@@ -880,17 +883,19 @@ export default function PaddocksScreen() {
                     <TouchableOpacity
                       style={[
                         styles.primaryButton,
-                        !canSave && styles.primaryButtonDisabled,
+                        !isDesktopWeb && mobileUI.primary,
+                        !canSave && (isDesktopWeb ? styles.primaryButtonDisabled : { backgroundColor: '#DCE3EC' }),
                       ]}
                       onPress={canManagePaddocks ? handleSave : undefined}
                       disabled={!canSave}
                       activeOpacity={0.85}
                     >
-                      <Text style={styles.primaryButtonLabel}>Spara</Text>
+                      <Text style={[styles.primaryButtonLabel, !isDesktopWeb && !canSave && { color: palette.secondaryText }]}>Spara</Text>
                     </TouchableOpacity>
                   </View>
                 </View>
               </KeyboardAvoidingView>
+              </WebSheet>
             ) : null}
 
         {Platform.OS !== 'web' && modalState.visible ? (
@@ -900,7 +905,7 @@ export default function PaddocksScreen() {
               style={[styles.modalOverlay, isDesktopWeb && styles.modalOverlayDesktop]}
             >
                 <TouchableOpacity style={styles.modalBackdrop} activeOpacity={1} onPress={closeModal} />
-                <View style={[styles.modalSheet, isDesktopWeb && styles.modalSheetDesktop]}>
+                <ScrollView style={{ maxHeight: '90%', flexGrow: 0 }} contentContainerStyle={styles.modalSheet} keyboardShouldPersistTaps="handled">
                   <Text style={styles.modalTitle}>{title}</Text>
                   {paddockError ? <Text accessibilityRole="alert" style={{ color: palette.error }}>{paddockError}</Text> : null}
                   {paddockPending ? <Text accessibilityLiveRegion="polite">{paddockPending === 'delete' ? 'Tar bort hagen…' : 'Sparar hagen…'}</Text> : null}
@@ -912,7 +917,7 @@ export default function PaddocksScreen() {
                       onChangeText={(value) => setDraft((prev) => ({ ...prev, name: value }))}
                       placeholder="Ex. Hage 3, Gräshage, Paddock vid ridhuset"
                       placeholderTextColor={palette.mutedText}
-                      style={styles.textInput}
+                      style={[styles.textInput, mobileUI.field]}
                       autoCorrect={false}
                       editable={canEditDraft}
                     />
@@ -935,7 +940,7 @@ export default function PaddocksScreen() {
                     return (
                       <TouchableOpacity
                         key={option.id}
-                        style={[styles.chip, active && styles.chipActive]}
+                        style={[styles.chip, mobileUI.choice, active && mobileUI.choiceSelected]}
                         onPress={
                           canEditDraft
                             ? () => setDraft((prev) => ({ ...prev, season: option.id }))
@@ -1011,16 +1016,17 @@ export default function PaddocksScreen() {
                 <TouchableOpacity
                   style={[
                     styles.primaryButton,
-                    !canSave && styles.primaryButtonDisabled,
+                    !isDesktopWeb && mobileUI.primary,
+                    !canSave && (isDesktopWeb ? styles.primaryButtonDisabled : { backgroundColor: '#DCE3EC' }),
                   ]}
                   onPress={canManagePaddocks ? handleSave : undefined}
                   disabled={!canSave}
                   activeOpacity={0.85}
                 >
-                  <Text style={styles.primaryButtonLabel}>Spara</Text>
+                  <Text style={[styles.primaryButtonLabel, !isDesktopWeb && !canSave && { color: palette.secondaryText }]}>Spara</Text>
                 </TouchableOpacity>
               </View>
-            </View>
+            </ScrollView>
             </KeyboardAvoidingView>
           </Modal>
         ) : null}
@@ -1032,7 +1038,7 @@ export default function PaddocksScreen() {
 
 const styles = StyleSheet.create({
   mobileDate: { backgroundColor: '#F3F7FB', paddingVertical: 2, borderWidth: 0 },
-  addPaddock: { backgroundColor: palette.primaryText, paddingVertical: 10, paddingHorizontal: 18, minHeight: 44, alignSelf: 'flex-end' },
+  addPaddock: { backgroundColor: color.accent, paddingVertical: 10, paddingHorizontal: 18, minHeight: 44, alignSelf: 'flex-end' },
   mobileList: { gap: 20 },
   dailyStatus: { backgroundColor: 'transparent', paddingHorizontal: 0, paddingVertical: 0, gap: 18 },
   mobileHorse: { flexDirection: 'column', gap: 10, paddingVertical: 6 },

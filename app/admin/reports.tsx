@@ -108,8 +108,8 @@ export default function ModerationReportsScreen() {
   };
 
   return (
-    <LinearGradient colors={theme.gradients.background} style={styles.background}>
-      <SafeAreaView style={styles.safeArea}>
+    <LinearGradient colors={isDesktopWeb ? theme.gradients.background : theme.gradients.mobileDashboard} style={styles.background}>
+      <SafeAreaView style={[styles.safeArea, !isDesktopWeb && { backgroundColor: 'transparent' }]}>
         {wrapDesktop(
           <>
             <ScreenHeader
@@ -118,7 +118,7 @@ export default function ModerationReportsScreen() {
               showSearch={false}
               left={
                 <HeaderIconButton accessibilityLabel="Tillbaka" onPress={() => router.back()}>
-                  <Feather name="chevron-left" size={18} color={palette.primaryText} />
+                  <Feather name={isDesktopWeb ? 'chevron-left' : 'arrow-left'} size={18} color={palette.primaryText} />
                 </HeaderIconButton>
               }
             />

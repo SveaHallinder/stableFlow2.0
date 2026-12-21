@@ -155,7 +155,7 @@ export default function OnboardingPaddocks() {
       showProgress={false}
     >
       {stables.length > 1 ? (
-        <Card tone="muted" style={styles.card}>
+        <Card tone="muted" style={[styles.card, mobile && mobileUI.panel]}>
           <Text style={styles.sectionTitle}>Välj stall</Text>
           <View style={styles.chipRow}>
             {stables.map((stable) => {
@@ -163,7 +163,7 @@ export default function OnboardingPaddocks() {
               return (
                 <TouchableOpacity
                   key={stable.id}
-                  style={[styles.chip, active && styles.chipActive]}
+                  style={[styles.chip, mobile && mobileUI.choice, active && (mobile ? mobileUI.choiceSelected : styles.chipActive)]}
                   disabled={Boolean(paddockPending)}
                   onPress={() => handleSelectStable(stable.id)}
                   activeOpacity={0.85}
@@ -176,7 +176,7 @@ export default function OnboardingPaddocks() {
         </Card>
       ) : null}
 
-      <Card tone="muted" style={styles.card}>
+      <Card tone="muted" style={[styles.card, mobile && mobileUI.panel]}>
         <Text style={styles.sectionTitle}>Ny hage</Text>
         {paddockError ? <Text accessibilityRole="alert" style={{ color: palette.error }}>{paddockError}</Text> : null}
         {paddockPending ? <Text accessibilityLiveRegion="polite">{paddockPending === 'delete' ? 'Tar bort hagen…' : 'Sparar hagen…'}</Text> : null}
@@ -189,7 +189,7 @@ export default function OnboardingPaddocks() {
           editable={!paddockPending && state.paddockLinksReady}
           value={draft.name}
           onChangeText={(text) => setDraft((prev) => ({ ...prev, name: text }))}
-          style={styles.input}
+          style={[styles.input, mobile && mobileUI.field]}
         />
         <Text style={styles.sectionHint}>Välj hästar som går tillsammans.</Text>
         <View style={styles.chipRow}>
@@ -202,7 +202,7 @@ export default function OnboardingPaddocks() {
             return (
               <TouchableOpacity
                 key={horse.id}
-                style={[styles.chip, active && styles.chipActive]}
+                style={[styles.chip, mobile && mobileUI.choice, active && (mobile ? mobileUI.choiceSelected : styles.chipActive)]}
                 disabled={Boolean(paddockPending) || !state.paddockLinksReady}
                 accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: active }}
                 {...(Platform.OS === 'web' ? { 'aria-pressed': active } : {})}
@@ -222,7 +222,7 @@ export default function OnboardingPaddocks() {
         </TouchableOpacity>
       </Card>
 
-      <Card tone="muted" style={styles.card}>
+      <Card tone="muted" style={[styles.card, mobile && mobileUI.panel]}>
         <Text style={styles.sectionTitle}>Dina hagar</Text>
         <View style={styles.list}>
           {stablePaddocks.map((paddock) => (

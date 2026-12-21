@@ -35,26 +35,23 @@ export function toggleSoftMode() {
 }
 
 function materials(dark: boolean) {
-  const canvas = dark ? '#161A22' : '#F0F2F5';
-  const surface = dark ? '#1C212B' : '#F6F8FA';
-  const control = dark ? '#232936' : '#F7F9FB';
-  const track = dark ? '#12151C' : '#EEF1F5';
+  const canvas = dark ? '#141820' : '#F2F4F7';
+  const surface = dark ? '#1C222D' : '#F8FAFC';
+  const control = dark ? '#242B38' : '#EEF2F6';
+  const track = dark ? '#10131A' : '#EAEFF4';
   const text = dark ? '#F1F5F9' : '#111827';
   const muted = dark ? '#ACB9CC' : '#5A677A';
   const link = dark ? '#69BCFF' : color.accent;
   const amber = dark ? '#FBBF24' : '#A54C08';
-  const green = dark ? '#4ADE80' : '#15703C';
+  const green = dark ? '#86EFAC' : '#166534';
   const red = dark ? '#FF9A9F' : '#AE3540';
   const line = dark ? 'rgba(210,228,255,0.10)' : 'rgba(13,39,80,0.08)';
-  const pillShadow = dark
-    ? '0px 10px 24px rgba(4,8,18,0.44), 0px 2px 6px rgba(4,8,18,0.25), inset 0px 1px 0px rgba(210,228,255,0.085), inset 0px -2px 6px rgba(4,8,18,0.18)'
-    : '-6px -6px 14px rgba(255,255,255,0.92), 5px 6px 14px rgba(13,39,80,0.06), inset -4px -4px 10px rgba(255,255,255,0.68), inset 3px 3px 8px rgba(13,39,80,0.04)';
   const cardShadow = dark
-    ? '0px 20px 36px rgba(4,8,18,0.45), 0px 6px 14px rgba(4,8,18,0.26), inset 0px 1px 0px rgba(210,228,255,0.075)'
-    : '-12px -12px 26px rgba(255,255,255,0.94), 10px 12px 26px rgba(13,39,80,0.065), 3px 4px 10px rgba(13,39,80,0.035)';
+    ? '0px 10px 24px rgba(3,6,14,0.42), 0px 2px 6px rgba(3,6,14,0.24), inset 0px 1px 0px rgba(210,228,255,0.07)'
+    : '-6px -6px 14px rgba(255,255,255,0.92), 0px 8px 20px rgba(13,39,80,0.065), 0px 2px 5px rgba(13,39,80,0.03)';
   const inset = dark
-    ? 'inset 0px 4px 12px rgba(4,8,18,0.68), inset 0px -1px 0px rgba(210,228,255,0.045)'
-    : 'inset 5px 5px 12px rgba(13,39,80,0.095), inset -5px -5px 12px rgba(255,255,255,0.86)';
+    ? 'inset 0px 3px 8px rgba(3,6,14,0.65), inset 0px -1px 0px rgba(210,228,255,0.04)'
+    : 'inset 3px 3px 7px rgba(13,39,80,0.08), inset -3px -3px 7px rgba(255,255,255,0.85)';
   const palette = {
     ...theme.colors, background: canvas, backgroundAlt: canvas, surface, surfaceMuted: track, surfaceTint: control,
     primaryText: text, secondaryText: muted, mutedText: muted, primary: link, accent: link, icon: text,
@@ -64,14 +61,13 @@ function materials(dark: boolean) {
     palette, dark, canvas, surface, control, track, text, muted, link, amber, green, red, line,
     background: [canvas, canvas, canvas, canvas] as const,
     profile: dark ? ['#172B45', '#172130', canvas, canvas] as const : ['#E2EEF9', '#EBF2F8', canvas, canvas] as const,
-    card: { backgroundColor: surface, boxShadow: cardShadow, borderWidth: 0, borderRadius: 28 },
-    pill: { backgroundColor: control, boxShadow: pillShadow, borderWidth: 0, borderRadius: 32 },
-    sunken: { backgroundColor: track, boxShadow: inset, borderWidth: 0, borderRadius: 28 },
-    dock: { backgroundColor: surface, borderRadius: 33, boxShadow: dark ? cardShadow :
-      '-8px -8px 20px rgba(255,255,255,0.88), 0px 14px 32px rgba(13,39,80,0.065), 0px 4px 10px rgba(13,39,80,0.03)' },
-    blue: { backgroundColor: color.tint, borderWidth: 0, borderRadius: 30, boxShadow: dark
-      ? '0px 7px 20px rgba(33,150,243,0.23), inset 0px 2px 3px rgba(166,221,255,0.45)'
-      : '0px 10px 24px rgba(33,150,243,0.24), -4px -4px 12px rgba(255,255,255,0.78), inset 0px 1.5px 2px rgba(255,255,255,0.48)' },
+    card: { backgroundColor: surface, boxShadow: cardShadow, borderWidth: 0, borderRadius: 22 },
+    pill: { backgroundColor: control, borderWidth: 0, borderRadius: 20 },
+    selected: { backgroundColor: dark ? control : '#FFFFFF', borderWidth: 0, borderRadius: 16 },
+    disabled: { backgroundColor: dark ? '#252C3A' : '#DCE3EC' },
+    sunken: { backgroundColor: track, boxShadow: inset, borderWidth: 0, borderRadius: 16 },
+    dock: { backgroundColor: surface, borderRadius: 20 },
+    blue: { backgroundColor: color.tint, borderWidth: 0, borderRadius: 22, boxShadow: '0px 6px 14px rgba(33,150,243,0.26)' },
   };
 }
 
@@ -102,7 +98,7 @@ function resolveStyles<T extends Record<string, object>>(sheet: T, soft: typeof 
     [color.accent]: soft.link, '#08599B': soft.link, '#28724B': soft.green, '#9A631A': soft.amber, '#BE4444': soft.red,
   };
   const fills: Record<string, string> = {
-    '#EBF8F1': soft.dark ? '#173628' : '#EBF8F1',
+    '#EBF8F1': soft.dark ? 'rgba(74,222,128,0.12)' : '#E8F5EC',
     '#E9F4FF': soft.dark ? '#1B3854' : '#E9F4FF',
     '#E5F3FF': soft.dark ? '#1B3854' : '#E5F3FF',
     '#E8F4FF': soft.dark ? '#1B3854' : '#E8F4FF',
@@ -114,6 +110,7 @@ function resolveStyles<T extends Record<string, object>>(sheet: T, soft: typeof 
   };
   const mapped = Object.fromEntries(Object.entries(sheet).map(([name, value]) => {
     const row = { ...value } as Record<string, unknown>;
+    if (typeof row.fontSize === 'number' && row.fontSize < 12) row.fontSize = 12;
     if (typeof row.color === 'string') row.color = ink[row.color] ?? row.color;
     if (typeof row.backgroundColor === 'string') row.backgroundColor = fills[row.backgroundColor] ?? row.backgroundColor;
     if (row.borderColor === color.divider) row.borderColor = soft.line;

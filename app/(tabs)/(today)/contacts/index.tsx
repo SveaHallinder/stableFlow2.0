@@ -6,7 +6,7 @@ import { Link, useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather } from '@expo/vector-icons';
-import { Card, HeaderIconButton, ItemActions } from '@/components/Primitives';
+import { Card, HeaderIconButton, ItemActions, mobileUI } from '@/components/Primitives';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { DataSyncStatus } from '@/components/DataSyncStatus';
 import { StableSwitcher } from '@/components/StableSwitcher';
@@ -202,7 +202,7 @@ export default function ContactsScreen() {
           ) : null}
 
           {editing ? (
-            <Card elevated style={styles.formCard}>
+            <Card elevated style={[styles.formCard, !isDesktopWeb && mobileUI.panel]}>
               <Text style={styles.formTitle}>{contacts.some((contact) => contact.id === editing.id) ? 'Redigera kontakt' : 'Ny kontakt'}</Text>
               <View style={styles.typeRow}>
                 {contactTypeOrder.map((type) => {
@@ -231,7 +231,7 @@ export default function ContactsScreen() {
                 onChangeText={(text) => setEditing((prev) => (prev ? { ...prev, name: text } : prev))}
                 placeholder="Namn"
                 placeholderTextColor={palette.secondaryText}
-                style={styles.input}
+                style={[styles.input, !isDesktopWeb && mobileUI.field]}
               />
               <TextInput
                 accessibilityLabel="Telefon (frivilligt)"
@@ -241,7 +241,7 @@ export default function ContactsScreen() {
                 onChangeText={(text) => setEditing((prev) => (prev ? { ...prev, phone: text } : prev))}
                 placeholder="Telefon (frivilligt)"
                 placeholderTextColor={palette.secondaryText}
-                style={styles.input}
+                style={[styles.input, !isDesktopWeb && mobileUI.field]}
               />
               <TextInput
                 accessibilityLabel="E-post (frivilligt)"
@@ -252,7 +252,7 @@ export default function ContactsScreen() {
                 onChangeText={(text) => setEditing((prev) => (prev ? { ...prev, email: text } : prev))}
                 placeholder="E-post (frivilligt)"
                 placeholderTextColor={palette.secondaryText}
-                style={styles.input}
+                style={[styles.input, !isDesktopWeb && mobileUI.field]}
               />
               <TextInput
                 accessibilityLabel="Anteckning (frivilligt)"
@@ -261,9 +261,9 @@ export default function ContactsScreen() {
                 onChangeText={(text) => setEditing((prev) => (prev ? { ...prev, note: text } : prev))}
                 placeholder="Anteckning (frivilligt)"
                 placeholderTextColor={palette.secondaryText}
-                style={styles.input}
+                style={[styles.input, !isDesktopWeb && mobileUI.field]}
               />
-              <View style={styles.formActions}>
+              <View style={[styles.formActions, !isDesktopWeb && { flexWrap: 'wrap' }]}>
                 <TouchableOpacity
                   accessibilityRole="button"
                   style={[styles.button, styles.buttonSecondary]}
@@ -275,12 +275,12 @@ export default function ContactsScreen() {
                 </TouchableOpacity>
                 <TouchableOpacity
                   accessibilityRole="button"
-                  style={[styles.button, styles.buttonPrimary]}
+                  style={[styles.button, styles.buttonPrimary, !isDesktopWeb && mobileUI.primary]}
                   disabled={pendingId !== null}
                   onPress={handleSave}
                   activeOpacity={0.85}
                 >
-                  <Text style={styles.buttonPrimaryText}>{pendingId ? 'Sparar kontakt…' : 'Spara kontakt'}</Text>
+                  <Text style={[styles.buttonPrimaryText, !isDesktopWeb && mobileUI.primaryLabel]}>{pendingId ? 'Sparar kontakt…' : 'Spara kontakt'}</Text>
                 </TouchableOpacity>
               </View>
             </Card>
@@ -383,10 +383,10 @@ export default function ContactsScreen() {
               ) : canEdit ? (
                 <TouchableOpacity
                   accessibilityRole="button"
-                  style={[styles.button, styles.buttonPrimary]}
+                  style={[styles.button, styles.buttonPrimary, !isDesktopWeb && mobileUI.primary]}
                   onPress={() => beginEdit()}
                 >
-                  <Text style={styles.buttonPrimaryText}>Lägg till kontakt</Text>
+                  <Text style={[styles.buttonPrimaryText, !isDesktopWeb && mobileUI.primaryLabel]}>Lägg till kontakt</Text>
                 </TouchableOpacity>
               ) : null}
             </Card>
@@ -400,7 +400,7 @@ export default function ContactsScreen() {
 const styles = StyleSheet.create({
   mobileSummary: { paddingHorizontal: 0, paddingVertical: 0, backgroundColor: 'transparent' },
   mobileTitle: { fontSize: 15, lineHeight: 21, color: palette.secondaryText },
-  mobileContact: { padding: 0, borderRadius: 0, borderBottomWidth: 1, borderBottomColor: palette.border, paddingVertical: 12, paddingHorizontal: 0, gap: 4 },
+  mobileContact: { padding: 16, borderRadius: 20, borderWidth: 0, gap: 6 },
   mobileDetails: { gap: 4 },
   mobileLink: { textDecorationLine: 'none' },
   mobileName: { paddingRight: 48 },

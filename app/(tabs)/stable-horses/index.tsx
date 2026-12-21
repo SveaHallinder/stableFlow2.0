@@ -181,7 +181,7 @@ export default function HorsesScreen() {
 
           {stableHorses.length ? (
             <View style={[styles.searchRow, !isDesktopWeb && styles.mobileSearch]}>
-              {!isDesktopWeb && <View pointerEvents="none" style={[styles.searchSurface, soft.sunken]} />}
+              {!isDesktopWeb && <View pointerEvents="none" style={[soft.sunken, styles.searchSurface]} />}
               <Ionicons name="search-outline" size={18} color={palette.secondaryText} />
               <TextInput
                 accessibilityLabel="Sök häst efter namn"
@@ -203,7 +203,7 @@ export default function HorsesScreen() {
           ) : null}
 
           {stableHorses.length ? (
-            <SegmentTrack index={filterOptions.findIndex(option => option.id === filter)} count={filterOptions.length} style={[styles.filterRow, !isDesktopWeb && styles.mobileTrack]}>
+            <SegmentTrack pill={!isDesktopWeb} index={filterOptions.findIndex(option => option.id === filter)} count={filterOptions.length} style={[styles.filterRow, !isDesktopWeb && styles.mobileTrack]}>
               {filterOptions.map((option) => {
                 const active = option.id === filter;
                 return (
@@ -347,12 +347,12 @@ const baseStyles = StyleSheet.create({
   mobileDeviation: { color: '#824507', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 12, overflow: 'hidden', backgroundColor: '#FFF1D8' },
   mobileContent: { paddingHorizontal: '5%', paddingTop: 16 },
   mobileSearch: { borderWidth: 0, backgroundColor: 'transparent' },
-  searchSurface: { position: 'absolute', top: 3, bottom: 3, left: 0, right: 0, borderRadius: 22, backgroundColor: palette.surface },
+  searchSurface: { position: 'absolute', top: 3, bottom: 3, left: 0, right: 0, borderRadius: radius.full },
   mobileTrack: { backgroundColor: '#ECF1F6', borderRadius: 24 },
   mobileInactive: { fontFamily: theme.fonts.regular, fontWeight: '400', color: palette.secondaryText },
   mobileName: { fontSize: 17, lineHeight: 21 },
   mobileList: { gap: 0 },
-  horseRow: { paddingHorizontal: 0, paddingVertical: 16, borderRadius: 0, backgroundColor: 'transparent', borderBottomWidth: 1, borderBottomColor: palette.border, gap: 0 },
+  horseRow: { paddingHorizontal: 0, paddingVertical: 20, borderRadius: 0, backgroundColor: 'transparent', borderBottomWidth: 1, borderBottomColor: palette.border, gap: 0 },
   mobileTop: { alignItems: 'center', gap: 12 },
   mobileAvatar: { width: 52, height: 52, borderRadius: 26 },
   mobileMeta: { fontSize: 14 },

@@ -70,7 +70,7 @@ export default function OnboardingStables() {
       onBack={handleBack}
       showProgress
     >
-      <Card tone="muted" style={styles.card}>
+      <Card tone="muted" style={[styles.card, mobile && mobileUI.panel]}>
         <Text style={styles.sectionTitle}>Stall</Text>
         {saveError ? <Text accessibilityRole="alert" style={{ color: palette.error }}>{saveError}</Text> : null}
         <View style={styles.form}>
@@ -80,7 +80,7 @@ export default function OnboardingStables() {
             editable={!saving}
             value={draft.name}
             onChangeText={(text) => setDraft((prev) => ({ ...prev, name: text }))}
-            style={styles.input}
+            style={[styles.input, mobile && mobileUI.field]}
           />
           <TextInput
             placeholder="Plats (valfritt)"
@@ -88,7 +88,7 @@ export default function OnboardingStables() {
             editable={!saving}
             value={draft.location}
             onChangeText={(text) => setDraft((prev) => ({ ...prev, location: text }))}
-            style={styles.input}
+            style={[styles.input, mobile && mobileUI.field]}
           />
           <TouchableOpacity
             style={[styles.primaryButton, mobile && mobileUI.primary, saving && styles.primaryButtonDisabled]}
