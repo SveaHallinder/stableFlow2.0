@@ -3,7 +3,7 @@ import { space } from '@/design/tokens';
 import React from 'react';
 import { Tabs, useGlobalSearchParams, usePathname } from 'expo-router';
 import { BottomTabBar } from 'expo-router/js-tabs';
-import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import { TAB_BAR_HEIGHT } from '@/hooks/useBottomInset';
 import { selectionHaptic } from '@/components/Motion';
 import { Easing, StatusBar, Text, View, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -20,7 +20,6 @@ import { useAppData } from '@/context/AppDataContext';
 import { unreadChatBadge } from '@/lib/chatReadReceipts';
 import { useAuth } from '@/context/AuthContext';
 import { useIsDesktopWeb } from '@/hooks/useIsDesktopWeb';
-import { useSoftUI } from '@/design/softUI';
 import { registerTodayHomeReset } from '@/lib/todayNavigation';
 
 const palette = theme.colors;
@@ -68,41 +67,12 @@ function resetTodayStack(navigation: TabNavigation) {
   });
 }
 
-function TabCapsule({ index }: { index: number }) {
-  const { styles } = useSoftScreen(baseStyles);
-  const soft = useSoftUI();
-  const reduced = useReducedMotion();
-  const [width, setWidth] = React.useState(0);
-  const tabWidth = (width - 8) / 5;
-  const x = useSharedValue(0);
-  const last = React.useRef({ index, width });
-  React.useEffect(() => {
-    const target = Math.max(0, index) * tabWidth;
-    const animate = !reduced && last.current.width === width && last.current.index >= 0;
-    x.value = animate ? withSpring(target, { damping: 24, stiffness: 320, mass: 0.8 }) : target;
-    last.current = { index, width };
-  }, [index, reduced, tabWidth, width, x]);
-  const slide = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
-  return (
-    <View pointerEvents="none" testID="mobile-tab-bar" style={StyleSheet.absoluteFill}
-      onLayout={event => setWidth(event.nativeEvent.layout.width)}>
-      {index >= 0 && tabWidth > 0 && (
-        <Animated.View testID="active-tab-capsule" style={[styles.capsule, slide, {
-          width: tabWidth,
-          backgroundColor: soft.dark ? 'rgba(33, 150, 243, 0.18)' : 'rgba(33, 150, 243, 0.12)',
-        }]} />
-      )}
-    </View>
-  );
-}
-
 export default function TabLayout() {
-  const { styles, palette } = useSoftScreen(baseStyles);
+  const { styles, soft } = useSoftScreen(baseStyles);
   const { session, loading } = useAuth();
   const isDesktopWeb = useIsDesktopWeb();
   const insets = useSafeAreaInsets();
   const path = usePathname();
-  const soft = useSoftUI();
   const reduced = useReducedMotion();
   const { state: appState } = useAppData();
   const unread = unreadChatBadge(appState);
@@ -114,6 +84,8 @@ export default function TabLayout() {
     : from === 'stable-horses' || from === 'calendar' || from === 'feed' || from === 'messages'
     ? from : undefined;
   const hideTabs = fromOnboarding === '1';
+  // Lists account for the dock in useBottomInset. Detail screens reserve its space in normal flow.
+  const overlayDock = ['/', '/stable-horses', '/calendar', '/feed', '/messages'].includes(path);
 
   if (loading || !session) {
     return <BrandSplash />;
@@ -127,15 +99,11 @@ export default function TabLayout() {
         const { state } = props;
         const index = state.routes[state.index].name === '(today)' && origin
           ? state.routes.findIndex((route) => route.name === origin) : -1;
-        const current = index < 0 ? state.index : index;
+        if (isDesktopWeb || hideTabs) return <BottomTabBar {...props} />;
         return (
-          <View style={{ backgroundColor: soft.canvas }}>
-            {!isDesktopWeb && !hideTabs && (
-              <View pointerEvents="none" style={[styles.barBackground, { bottom: Math.max(8, insets.bottom), backgroundColor: soft.surface }]}>
-                <TabCapsule index={current < 5 ? current : -1} />
-              </View>
-            )}
+          <View testID="mobile-tab-bar" style={[overlayDock && styles.dock, { backgroundColor: soft.surface }]}>
             <BottomTabBar {...props} state={index < 0 ? state : { ...state, index }} />
+            <View pointerEvents="none" style={[styles.divider, { backgroundColor: soft.line }]} />
           </View>
         );
       }}
@@ -158,14 +126,14 @@ export default function TabLayout() {
         sceneStyle: { backgroundColor: isDesktopWeb ? '#F6F8FB' : soft.canvas },
         tabBarStyle: hideTabs || isDesktopWeb
           ? styles.tabBarHidden
-          : [styles.tabBar, { marginBottom: Math.max(8, insets.bottom) }],
-        tabBarActiveTintColor: soft.dark ? soft.link : palette.primary,
+          : [styles.tabBar, { height: TAB_BAR_HEIGHT + insets.bottom, paddingBottom: insets.bottom }],
+        tabBarActiveTintColor: soft.dark ? soft.text : theme.brand.tint,
         tabBarInactiveTintColor: soft.muted,
         tabBarActiveBackgroundColor: 'transparent',
         tabBarItemStyle: styles.tabBarItem,
         tabBarLabelPosition: 'below-icon',
-        tabBarLabel: ({ color, children }) => (
-          <Text style={[styles.tabBarLabel, { color, fontFamily: theme.fonts.medium }]}>{children}</Text>
+        tabBarLabel: ({ focused, color, children }) => (
+          <Text style={[styles.tabBarLabel, { color, fontFamily: focused ? theme.fonts.medium : theme.fonts.regular }]}>{children}</Text>
         ),
       }}>
       <Tabs.Screen
@@ -230,12 +198,9 @@ export default function TabLayout() {
 
 const baseStyles = StyleSheet.create({
   loading: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: palette.background },
-  tabBar: {
-    marginHorizontal: 16, height: 60, borderRadius: 30, paddingHorizontal: 4, paddingTop: 4, paddingBottom: 4,
-    borderTopWidth: 0, elevation: 0, backgroundColor: 'transparent',
-  },
-  barBackground: { position: 'absolute', height: 60, borderRadius: 30, left: 16, right: 16 },
-  capsule: { position: 'absolute', top: 4, left: 4, height: 52, borderRadius: 26 },
+  dock: { position: 'absolute', bottom: 0, left: 0, right: 0 },
+  divider: { position: 'absolute', left: 0, right: 0, top: 0, height: StyleSheet.hairlineWidth },
+  tabBar: { borderTopWidth: 0, elevation: 0, backgroundColor: 'transparent' },
   tabBarItem: { minHeight: 44, minWidth: 44, paddingVertical: 0, justifyContent: 'center' },
   chatIcon: { width: 24, height: 24, alignItems: 'center', justifyContent: 'center' },
   badgeRing: { position: 'absolute', top: -6, right: -10, borderRadius: 11 },

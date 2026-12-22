@@ -37,7 +37,7 @@ import { Card, HeaderIconButton, Button } from '@/components/Primitives';
 import { Avatar } from '@/components/Avatar';
 import { PrivateImage } from '@/components/PrivateImage';
 import { ScreenHeader } from '@/components/ScreenHeader';
-import { DataSyncStatus } from '@/components/DataSyncStatus';
+import { DataSyncStatus, useStableRefresh } from '@/components/DataSyncStatus';
 import { StableSwitcher } from '@/components/StableSwitcher';
 import { color, radius, space } from '@/design/tokens';
 import { useAppData } from '@/context/AppDataContext';
@@ -103,6 +103,7 @@ export default function OverviewScreen() {
   } = state;
   const toast = useToast();
   const isDesktopWeb = useIsDesktopWeb();
+  const refresh = useStableRefresh();
   const { height, width } = useWindowDimensions();
   const compact = !isDesktopWeb && height < 820;
   const bottomInset = useBottomInset();
@@ -242,7 +243,7 @@ export default function OverviewScreen() {
   const todayIso = stockholmScheduleNow().slice(0, 10);
   const todayDateLabel = new Date().toLocaleDateString('sv-SE', {
     timeZone: 'Europe/Stockholm',
-    weekday: width < 360 ? undefined : 'short',
+    weekday: 'short',
     day: 'numeric',
     month: 'short',
   });
@@ -664,12 +665,19 @@ export default function OverviewScreen() {
     </Card>
   ) : null;
 
+  const mobileOverview = !isDesktopWeb && todayOverview.mode === 'admin';
+  const neutral = soft.dark ? soft.control : '#F3F5F7';
   const prioritySection = (
     <Card
       tone={isDesktopWeb ? 'default' : 'muted'}
-      style={[styles.priorityCard, !isDesktopWeb && styles.priorityCardMobile, isDesktopWeb && styles.desktopCardVisible]}
+      style={[styles.priorityCard, !isDesktopWeb && styles.priorityCardMobile, isDesktopWeb && styles.desktopCardVisible, mobileOverview && { backgroundColor: soft.surface, borderRadius: 16, padding: 16, gap: 16 }]}
     >
-      <View style={styles.priorityHeader}>
+      {mobileOverview ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Text accessibilityRole="header" style={{ flex: 1, fontSize: 17, fontFamily: theme.fonts.medium, color: soft.text }}>Läget i stallet</Text>
+          <Text style={{ fontSize: 12, fontFamily: theme.fonts.regular, color: soft.muted, backgroundColor: neutral, borderRadius: 10, overflow: 'hidden', paddingHorizontal: 8, paddingVertical: 4 }}>Admin</Text>
+        </View>
+      ) : <View style={styles.priorityHeader}>
         <View style={styles.priorityTitleBlock}>
           <Text style={styles.priorityEyebrow}>Idag</Text>
           <Text style={[styles.priorityTitle, !isDesktopWeb && styles.priorityTitleMobile]}>
@@ -680,7 +688,7 @@ export default function OverviewScreen() {
         <View style={styles.priorityRolePill}>
           <Text style={styles.priorityRoleText}>{roleLabel}</Text>
         </View>
-      </View>
+      </View>}
 
       {todayOverview.noStableData ? (
         <View style={styles.priorityNotice}>
@@ -696,7 +704,31 @@ export default function OverviewScreen() {
         </View>
       ) : null}
 
-      <View style={[styles.priorityGrid, isDesktopWeb && styles.priorityGridDesktop]}>
+      {mobileOverview ? (
+        <>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            {todayOverview.insights.filter(item => item.id === 'stable-status' ||
+              (['incomplete', 'horse-gaps'].includes(item.id) && Number(item.value) > 0)).map(item => (
+              <View key={item.id} style={{ flex: 1, gap: 4 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <Text style={{ color: soft.text, fontSize: 22, fontFamily: theme.fonts.medium }}>{item.value}</Text>
+                  {item.tone === 'warning' && <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: soft.amber }} />}
+                </View>
+                <Text style={{ color: soft.muted, fontSize: 12, fontFamily: theme.fonts.regular }}>{item.label}</Text>
+              </View>
+            ))}
+          </View>
+          {todayOverview.openTasksToday.length + todayOverview.importantAlerts.length + todayOverview.overdueTasks.length > 0 && (
+            <Text style={{ color: soft.muted, fontSize: 13, fontFamily: theme.fonts.regular }}>
+              {[
+                todayOverview.openTasksToday.length && `${todayOverview.openTasksToday.length} saknar ansvarig`,
+                todayOverview.overdueTasks.length && `${todayOverview.overdueTasks.length} försenade`,
+                todayOverview.importantAlerts.length && `Viktigt (${todayOverview.importantAlerts.length})`,
+              ].filter(Boolean).join(' · ')}
+            </Text>
+          )}
+        </>
+      ) : <View style={[styles.priorityGrid, isDesktopWeb && styles.priorityGridDesktop]}>
         {todayOverview.insights.filter((item) =>
           todayOverview.mode !== 'admin' || !hasTodayAssignments ||
           (item.id !== 'stable-status' && item.id !== 'open'),
@@ -717,20 +749,22 @@ export default function OverviewScreen() {
             </Text>
           </View>
         ))}
-      </View>
+      </View>}
       {todayOverview.myHorseSummaries[0] ? (
         <TouchableOpacity
-          style={styles.priorityHorseButton}
+          accessibilityRole="button"
+          style={isDesktopWeb ? styles.priorityHorseButton : { backgroundColor: neutral, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, padding: 12, borderRadius: 12 }}
           onPress={() => router.push(`/horses/${todayOverview.myHorseSummaries[0].horse.id}`)}
           activeOpacity={0.85}
         >
-          <Feather name="activity" size={15} color={palette.primary} />
-          <Text style={styles.priorityHorseButtonText}>
-            Öppna {todayOverview.myHorseSummaries[0].horse.name}
+          {isDesktopWeb && <Feather name="activity" size={15} color={palette.primary} />}
+          <Text style={isDesktopWeb ? styles.priorityHorseButtonText : { flex: 1, fontSize: 14, lineHeight: 20, fontFamily: theme.fonts.regular, color: soft.text }}>
+            {isDesktopWeb && 'Öppna '}{todayOverview.myHorseSummaries[0].horse.name}
             {todayOverview.myHorseSummaries[0].paddocks.length
               ? ` · ${todayOverview.myHorseSummaries[0].paddocks.map((paddock) => paddock.name).join(', ')}`
               : todayOverview.myHorseSummaries[0].paddockLinksUnconfirmed ? ' · Hage ej bekräftad' : ' · Ingen hage satt'}
           </Text>
+          {!isDesktopWeb && <Feather name="chevron-right" size={16} color={soft.muted} />}
         </TouchableOpacity>
       ) : null}
     </Card>
@@ -1432,9 +1466,9 @@ export default function OverviewScreen() {
     </View>
   );
   const horseStatusSection = (
-    <View style={styles.workspaceSection}>
-      <TouchableOpacity accessibilityRole="button" accessibilityLabel="Häststatus & ansvar" accessibilityState={{ expanded: horseStatusExpanded }} onPress={() => setHorseStatusExpanded(value => !value)} style={styles.workspaceDisclosure}>
-        <AppIcon name="horse" size={22} color={palette.primaryText} focused /><Text style={styles.workspaceDisclosureText}>Häststatus & ansvar</Text><Feather name={horseStatusExpanded ? 'chevron-up' : 'chevron-down'} size={18} color={palette.primaryText} />
+    <View style={isDesktopWeb ? styles.workspaceSection : styles.mobileStack}>
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel="Häststatus & ansvar" accessibilityState={{ expanded: horseStatusExpanded }} onPress={() => setHorseStatusExpanded(value => !value)} style={[styles.workspaceDisclosure, !isDesktopWeb && { paddingVertical: 16 }]}>
+        <AppIcon name="horse" size={22} color={palette.primaryText} focused /><Text style={[styles.workspaceDisclosureText, !isDesktopWeb && { fontSize: 15, lineHeight: 22 }]}>Häststatus & ansvar</Text><Feather name={horseStatusExpanded ? 'chevron-up' : 'chevron-down'} size={18} color={palette.primaryText} />
       </TouchableOpacity>
       {horseStatusExpanded ? prioritySection : null}
     </View>
@@ -1457,12 +1491,15 @@ export default function OverviewScreen() {
         >
           <View style={[styles.workspaceGreeting, !isDesktopWeb && { gap: 4 }]}>
             <Text accessibilityRole="header" accessibilityLabel="Idag" style={[styles.workspaceTitle, !isDesktopWeb && styles.mobileTitle]}>{isDesktopWeb ? greeting : 'Idag'}</Text>
-            <StableSwitcher variant="caption" date={isDesktopWeb ? todayDateLabel : todayDateLabel.replace(/\.$/, '')} />
+            {isDesktopWeb ? <StableSwitcher variant="caption" date={todayDateLabel} /> : (
+              <Text style={{ color: soft.muted, fontFamily: theme.fonts.regular, fontSize: 13 }}>{todayDateLabel.replace(/\.$/, '')}</Text>
+            )}
           </View>
         </ScreenHeader>
-        {!isDesktopWeb ? <StableSwitcher multipleOnly showLocation={false} /> : null}
-        <View style={[styles.syncStatus, isDesktopWeb && styles.pageHeaderDesktop]}><DataSyncStatus /></View>
+        {!isDesktopWeb ? <StableSwitcher variant="dropdown" /> : null}
+        {isDesktopWeb ? <View style={[styles.syncStatus, styles.pageHeaderDesktop]}><DataSyncStatus /></View> : refresh.error}
         <ScrollView
+          refreshControl={!isDesktopWeb ? refresh.control : undefined}
           style={styles.scroll}
           contentContainerStyle={[styles.scrollContent, isDesktopWeb ? styles.scrollContentDesktop : styles.mobileContent, width < 360 && styles.compactContent, { paddingBottom: bottomInset }]}
           showsVerticalScrollIndicator={false}
@@ -1495,6 +1532,7 @@ export default function OverviewScreen() {
               {eventsSection}
             </View>
           </View>
+          {!isDesktopWeb && refresh.footer}
       </ScrollView>
     </SafeAreaView>
       <QuickActionSheet
@@ -2064,8 +2102,8 @@ const baseStyles = StyleSheet.create({
   horsePlaceholder: { alignItems: 'center', justifyContent: 'center', backgroundColor: palette.surfaceTint },
   activityToggle: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
   mobileSearch: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
-  mobileStack: { gap: 24 },
-  mobileContent: { paddingTop: 12, paddingHorizontal: 16, gap: 24 },
+  mobileStack: { gap: 16 },
+  mobileContent: { paddingTop: 12, paddingHorizontal: 16, gap: 16 },
   mobileTitle: { fontSize: 20, lineHeight: 24, letterSpacing: -0.45 },
   mobileActions: { justifyContent: 'space-between', marginTop: 8 },
   mobileComplete: { flexGrow: 0, minWidth: 140, backgroundColor: 'transparent' },
@@ -2137,7 +2175,7 @@ const baseStyles = StyleSheet.create({
   workspacePassNote: { fontFamily: theme.fonts.regular, fontSize: 14, lineHeight: 23, color: palette.secondaryText },
   workspaceButton: { alignSelf: 'flex-start', minHeight: 48, paddingHorizontal: 16, paddingVertical: 8, borderRadius: radius.full, backgroundColor: palette.surface, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   workspaceButtonText: { fontFamily: theme.fonts.medium, fontSize: 14, color: palette.primaryText },
-  compactContent: { paddingHorizontal: 16, paddingTop: 12, gap: 24 },
+  compactContent: { paddingHorizontal: 16, paddingTop: 12, gap: 16 },
   compactStaffing: { gap: 8, minHeight: 52 },
 
   passDetails: { minHeight: 48, justifyContent: 'center', gap: 3 },

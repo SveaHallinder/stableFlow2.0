@@ -249,7 +249,7 @@ test('registration starts with stable choice and preserves login fields with red
   await expect(button(page, 'Logga in').last()).toBeDisabled();
 });
 
-test('the entire week fits at 393px and the swipe hint follows actual overflow at 320px', async ({ page }) => {
+test('the entire week fits at 393px and 320px with seven full touch targets', async ({ page }) => {
   await boot(page);
   await navigateTab(page, 'Schema');
   const hint = visibleText(page, 'Svep för fler dagar');
@@ -269,9 +269,8 @@ test('the entire week fits at 393px and the swipe hint follows actual overflow a
   await expect(button(page, 'Visa 2026-10-07')).toBeInViewport({ ratio: 1 });
   await expect(sunday).toHaveCSS('width', '44px');
   await expect(sunday).toHaveCSS('height', '56px');
-  await expect(hint).toBeInViewport({ ratio: 1 });
-  await button(page, 'Visa 2026-10-07').hover();
-  await page.mouse.wheel(250, 0);
+  await expect(hint).toHaveCount(0);
+  await expect(button(page, 'Visa 2026-10-05')).toBeInViewport({ ratio: 1 });
   await expect(sunday).toBeInViewport({ ratio: 1 });
   await sunday.click();
   await button(page, 'Visa hela veckan').click();
@@ -348,7 +347,9 @@ test('the mobile week stays reachable while scrolling shifts and returning to to
   await expect(button(page, 'Gå till idag')).toBeVisible();
   const before = await date.boundingBox();
   expect(before.height).toBe(56);
-  expect(before.y).toBeLessThanOrEqual(152);
+  const stable = await button(page, 'Välj stall, QA Stallet').boundingBox();
+  expect(stable.height).toBeGreaterThanOrEqual(44);
+  expect(before.y - stable.y - stable.height).toBeLessThanOrEqual(96);
   const filters = button(page, 'Planera');
   await expect(filters).toBeInViewport();
   await page.mouse.move(160, 400);
@@ -366,6 +367,7 @@ test('open shifts fit above the bottom bar on a small phone', async ({ page }) =
   await page.setViewportSize({ width: 320, height: 640 });
   await boot(page);
   await navigateTab(page, 'Schema');
+  await button(page, 'Filtrera pass').click();
   await button(page, 'Lediga').click();
   const claim = button(page, 'Ta Lunchfodring');
   await checkMobileAction(claim, 'rgb(33, 150, 243)');
@@ -438,9 +440,10 @@ test('Idag → claim and complete the same assignment → updated Today counts',
   const completedSummary = visibleText(page, 'Klara idag').locator('..');
   await expect(completedSummary.getByText('0 / 2', { exact: true })).toBeVisible();
   await button(page, 'Lediga pass').click();
-  await expect(button(page, 'Lediga')).toContainText('Lediga (1)');
+  await expect(button(page, 'Filtrera pass')).toContainText('Lediga (1)');
   await button(page, 'Ta Lunchfodring').click();
-  await expect(button(page, 'Lediga')).toContainText('Lediga (0)');
+  await expect(button(page, 'Filtrera pass')).toContainText('Lediga (0)');
+  await button(page, 'Filtrera pass').click();
   await visibleText(page, 'Mina').click();
   await expect(button(page, 'Markera Lunchfodring klart')).toContainText('Pass klart');
   await checkMobileAction(button(page, 'Markera Morgonfodring klart'), 'rgb(33, 150, 243)');
@@ -917,10 +920,12 @@ test('Idag keeps the other tabs intact while explicit shortcuts still select the
   await expect(button(page, 'Ridhus')).toHaveAttribute('aria-pressed', 'true');
   await navigateTab(page, 'Idag');
   await visibleText(page, 'Mitt schema').click();
+  await button(page, 'Filtrera pass').click();
   await expect(button(page, 'Mina')).toHaveAttribute('aria-pressed', 'true');
   await button(page, 'Lediga').click();
   await navigateTab(page, 'Idag');
   await visibleText(page, 'Hela schemat').click();
+  await button(page, 'Filtrera pass').click();
   await expect(button(page, 'Alla')).toHaveAttribute('aria-pressed', 'true');
 });
 

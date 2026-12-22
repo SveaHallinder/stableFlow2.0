@@ -96,7 +96,10 @@ test('mobile calendar keeps the colour explanation optional and week controls re
   await expect(page.getByRole('button', { name: 'Ta Lunchfodring', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Ta pass', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Stallpass', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Filtrera pass', exact: true }).click();
   await page.getByRole('button', { name: 'Mina', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Filtrera pass' })).toContainText('Mina');
+  await page.getByRole('button', { name: 'Filtrera pass', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Mina', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('button', { name: 'Alla', exact: true })).toHaveAttribute('aria-pressed', 'false');
   await page.screenshot({ path: testInfo.outputPath('calendar-compact-controls.png') });
@@ -238,3 +241,39 @@ test('owner can assign a new pass to a joined member', async ({ page }) => {
   await expect.poll(async () => (await qaAssignments(page)).find(row => row.label === 'QA tilldelat medlemspass')?.assigneeId)
     .toBe('00000000-0000-4000-8000-000000000002');
 });
+
+for (const width of [320, 393]) {
+  test(`empty day lists the week's shifts and standard shifts require confirmation at ${width}px`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: width === 320 ? 640 : 852 });
+    await page.goto('/calendar?qaDemo=1');
+    const button = name => page.getByRole('button', { name, exact: true });
+    await expect(button('Nytt pass')).toHaveCount(1);
+    await expect(page.getByRole('progressbar')).toHaveCount(0);
+    await button('Visa 2026-10-06').click();
+    await expect(visibleText(page, 'Inga pass tis 6 okt')).toBeVisible();
+    await expect(button('Öppna Morgonfodring 2026-10-07')).toBeVisible();
+    await expect(button('Öppna Kvällsfodring 2026-10-08')).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath('empty-day.png') });
+    await button('Nästa vecka').click();
+    await expect(visibleText(page, 'Inga stallpass planerade vecka 42')).toBeVisible();
+    await button('Visa 2026-10-13').click();
+    const before = await qaAssignments(page);
+    const add = button('Lägg till standardpass');
+    await expect(button('Skapa pass')).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath('empty-week.png') });
+    await add.click();
+    await expect(page.getByRole('checkbox')).toHaveCount(4);
+    await expect(page.getByText(/tisdag 13 oktober/)).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath('confirm-shifts.png'), animations: 'disabled' });
+    await button('Avbryt').click();
+    expect(await qaAssignments(page)).toEqual(before);
+    await add.click();
+    await button('Skapa 4 pass').click();
+    await expect(button('Öppna Utsläpp 2026-10-13')).toBeVisible();
+    const records = await qaAssignments(page);
+    expect(records).toHaveLength(before.length + 4);
+    expect(records.filter(row => row.date === '2026-10-13' && row.status === 'open' && row.stableId === 'qa-stable-main')
+      .map(row => row.label).sort()).toEqual(['Insläpp', 'Kvällsfodring', 'Morgonfodring', 'Utsläpp']);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  });
+}

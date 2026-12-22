@@ -140,6 +140,11 @@ test('guest has no claim, complete, release or manage buttons', async ({ page },
   await expect(page.getByText('Hantera', { exact: true })).toHaveCount(0);
   await page.getByText('Lunchfodring', { exact: true }).scrollIntoViewIfNeeded();
   await page.screenshot({ path: testInfo.outputPath('guest-read-only.png') });
+  await page.getByRole('button', { name: 'Nästa vecka' }).click();
+  await expect(page.getByText('Inga stallpass planerade vecka 42')).toBeVisible();
+  for (const name of ['Skapa pass', 'Lägg till standardpass', 'Nytt pass']) {
+    await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);
+  }
 });
 
 test('authorized assignment buttons still claim, complete, release and open the editor', async ({ page }) => {

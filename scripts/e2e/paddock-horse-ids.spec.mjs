@@ -147,7 +147,7 @@ test('renaming a Horse retains every paddock link in list, profile, Today, searc
   await page.getByLabel('Öppna hästlistan').click();
   await page.getByRole('tab', { name: 'Idag', exact: true }).click();
   await page.getByText('Häststatus & ansvar', { exact: true }).click();
-  const todayLink = page.getByText('Öppna Nova · Östra hagen, Västra hagen', { exact: true });
+  const todayLink = page.getByText('Nova · Östra hagen, Västra hagen', { exact: true });
   await expect(todayLink).toBeVisible();
   expect(await todayLink.evaluate(element => element.getBoundingClientRect().right <= globalThis.innerWidth)).toBe(true);
   await page.getByLabel('Sök', { exact: true }).click();

@@ -23,9 +23,9 @@ import { Feather, Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { theme } from '@/components/theme';
-import { Card, Pill, Button, mobileUI } from '@/components/Primitives';
+import { Card, Pill, Button, HeaderActionButton, mobileUI } from '@/components/Primitives';
 import { ScreenHeader } from '@/components/ScreenHeader';
-import { DataSyncStatus } from '@/components/DataSyncStatus';
+import { DataSyncStatus, useStableRefresh } from '@/components/DataSyncStatus';
 import { StableSwitcher } from '@/components/StableSwitcher';
 import { radius, space } from '@/design/tokens';
 import { useAppData, resolveStableSettings, stripAssignmentNoteMetadata } from '@/context/AppDataContext';
@@ -58,6 +58,8 @@ import {
   toISODate,
 } from '@/lib/schedule';
 import { stockholmScheduleNow } from '@/lib/seasonSchedule';
+import { MobileSheet } from '@/components/MobileSheet';
+import { StandardPassSheet } from '@/components/StandardPassSheet';
 import { NewAssignmentModal } from '@/components/NewAssignmentModal';
 import { RecurringSeriesModal } from '@/components/RecurringSeriesModal';
 import { arenaClosureConflict } from '@/lib/arenaClosure';
@@ -311,6 +313,7 @@ export default function CalendarScreen() {
     returnTo?: string | string[];
   }>();
   const isDesktopWeb = useIsDesktopWeb();
+  const refresh = useStableRefresh();
   const bottomInset = useBottomInset();
   const { permissions } = derived;
   const canManageOnboarding = permissions.canManageOnboarding;
@@ -376,6 +379,10 @@ export default function CalendarScreen() {
   const viewParam = Array.isArray(view) ? view[0] : view;
   const [activeFilter, setActiveFilter] = React.useState<Filter>(resolvedFilter ?? 'Pass');
   const [passView, setPassView] = React.useState<PassView>(() => resolvePassView(view));
+  const [filterOpen, setFilterOpen] = React.useState(false);
+  const [standardDate, setStandardDate] = React.useState<string>();
+  const membership = users[currentUserId]?.membership.find(entry => entry.stableId === currentStableId);
+  const canAddStandard = canManageAssignments && (membership?.role === 'admin' || membership?.access === 'owner');
   const [planningOpen, setPlanningOpen] = React.useState(false);
   const [legendExpanded, setLegendExpanded] = React.useState(false);
   const [showMonthView, setShowMonthView] = React.useState(false);
@@ -396,6 +403,8 @@ export default function CalendarScreen() {
     setDetailLoadError(null);
     openedAssignmentParam.current = undefined;
     setSelectedAgendaDate(focusDate ?? todayIso);
+    setStandardDate(undefined);
+    setFilterOpen(false);
   }, [currentStableId, currentUserId, focusDate, todayIso]);
 
   React.useEffect(() => {
@@ -951,6 +960,19 @@ export default function CalendarScreen() {
     return selectedAgendaDate ? regularDays.filter(day => day.id === selectedAgendaDate) : regularDays;
   }, [passView, regularDays, selectedAgendaDate]);
 
+  const mobileAgenda = !isDesktopWeb && activeFilter === 'Pass' && passView === 'all';
+  const selectedDay = mobileAgenda && selectedAgendaDate ? visibleRegularDays[0] : undefined;
+  const emptyWeek = mobileAgenda && !hydrating && regularDays.length > 0 && regularDays.every(day => !day.slots.length);
+  const emptyDay = !emptyWeek && selectedDay && !selectedDay.slots.length;
+  const defaultDate = selectedAgendaDate ?? activeDays.find(day => day.isoDate === todayIso)?.isoDate ?? activeDays[0]?.isoDate;
+  const agendaDays = React.useMemo(() => {
+    if (emptyWeek) return visibleRegularDays.filter(day => day.events.length);
+    if (!emptyDay || !selectedDay) return visibleRegularDays;
+    const scheduled = regularDays.filter(day => day.slots.length);
+    const upcoming = scheduled.filter(day => day.id >= todayIso);
+    // Keep visits and arena notices on the selected day, even without shifts.
+    return [...(selectedDay.events.length ? [selectedDay] : []), ...(upcoming.length ? upcoming : scheduled)];
+  }, [emptyDay, emptyWeek, regularDays, selectedDay, todayIso, visibleRegularDays]);
   const selectedCategory = competitionCategories[categoryIndex];
   const weekRangeLabel = activeWeek ? formatWeekRange(activeWeek.start, activeWeek.end) : '';
   const weekNumber = activeWeek ? getISOWeekNumber(activeWeek.start) : undefined;
@@ -1018,8 +1040,8 @@ export default function CalendarScreen() {
   }, []);
 
   const handleCreateSlot = React.useCallback(() => {
-    setAssignmentModal({ visible: true, mode: 'create', date: selectedAgendaDate ?? undefined });
-  }, [selectedAgendaDate]);
+    setAssignmentModal({ visible: true, mode: 'create', date: selectedAgendaDate ?? (isDesktopWeb ? undefined : defaultDate) });
+  }, [defaultDate, isDesktopWeb, selectedAgendaDate]);
 
   const openRecurringModal = React.useCallback(() => {
     setRecurringForm(buildRecurringDefaults());
@@ -1260,7 +1282,7 @@ export default function CalendarScreen() {
 
   const passFilters = (
     <View style={[styles.passViewGroup, !isDesktopWeb && styles.mobileFilters]}>
-      {passViewOptions.map(option => <TouchableOpacity key={option.id} onPress={() => selectPassView(option.id)}
+      {passViewOptions.map(option => <TouchableOpacity key={option.id} onPress={() => { setFilterOpen(false); selectPassView(option.id); }}
         style={[styles.passViewButton, !isDesktopWeb && styles.mobilePassButton, isDesktopWeb && option.id === passView && styles.passViewButtonActive]} activeOpacity={0.8}
         accessibilityRole="button" accessibilityLabel={option.label} accessibilityState={{ selected: option.id === passView }}
         {...(Platform.OS === 'web' ? { 'aria-pressed': option.id === passView } : {})}>
@@ -1331,10 +1353,28 @@ export default function CalendarScreen() {
       {!isDesktopWeb && legend}
     </View>
   );
+  const filterLabel = passViewOptions.find(option => option.id === passView)?.label;
   const planningRow = (
     <View style={[styles.planningRow, !isDesktopWeb && styles.planningRowMobile]}>
       {isDesktopWeb ? fixedPasses : <>
-        {passFilters}
+        {emptyDay && selectedDay && (
+          <Text style={{ marginRight: 'auto', fontFamily: theme.fonts.regular, fontSize: 14, color: soft.muted }}>
+            Inga pass {new Date(`${selectedDay.id}T12:00:00`).toLocaleDateString('sv-SE', { weekday: 'short', day: 'numeric', month: 'short' }).replace(/\./g, '')}
+          </Text>
+        )}
+        {selectedDay && selectedDay.slots.length > 0 && (
+          <View style={{ flex: 1 }}>
+            <Text style={styles.mobileDayTitle}>{selectedDay.day} {selectedDay.date}</Text>
+            <Text style={styles.weekSubtitle}>{selectedDay.openSlots ? `${selectedDay.openSlots} ${selectedDay.openSlots === 1 ? 'ledigt' : 'lediga'}` : 'Alla pass täckta'}</Text>
+          </View>
+        )}
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Filtrera pass"
+          accessibilityValue={{ text: filterLabel }}
+          accessibilityState={{ expanded: filterOpen }} onPress={() => setFilterOpen(true)} style={styles.recurringButton}>
+          <Text style={styles.recurringButtonText}>{filterLabel}{passView === 'open' ? ` (${openPassCount})` : ''}</Text>
+          <Feather name="chevron-down" size={15} color={palette.primary} />
+        </TouchableOpacity>
+        {filterOpen && <MobileSheet title="Filtrera pass" onClose={() => setFilterOpen(false)}>{passFilters}</MobileSheet>}
         <TouchableOpacity accessibilityRole="button" accessibilityLabel="Planera"
           accessibilityState={{ expanded: planningOpen }} aria-expanded={planningOpen}
           onPress={() => setPlanningOpen(value => !value)}
@@ -1604,8 +1644,7 @@ export default function CalendarScreen() {
             compact={!isDesktopWeb}
             style={[styles.pageHeader, isDesktopWeb && styles.pageHeaderDesktop]}
             showLogo={false}
-            meta={!isDesktopWeb ? <StableSwitcher variant="caption" /> : null}
-            title="Schema"
+              title="Schema"
           />
           <View style={styles.loadingContainer}>
             <ActivityIndicator color={palette.primary} />
@@ -1633,7 +1672,7 @@ export default function CalendarScreen() {
     </ScrollView>
   );
   const weekRow = (
-    <View style={[styles.weekRow, !isDesktopWeb && styles.mobileWeek, !isDesktopWeb && !spaciousDay && { gap: 4 }]}>
+    <View style={[styles.weekRow, !isDesktopWeb && styles.mobileWeek, !isDesktopWeb && !spaciousDay && { gap: 0, marginHorizontal: -8 }]}>
       <TouchableOpacity
         style={[styles.weekButton, !isDesktopWeb && styles.mobileWeekButton, !canGoPreviousWeek && styles.weekButtonDisabled]}
         onPress={handlePrevWeek}
@@ -1648,6 +1687,7 @@ export default function CalendarScreen() {
         <Text style={[styles.weekTitle, !isDesktopWeb && { fontSize: 14, lineHeight: 18 }]}>
           {weekNumber ? `Vecka ${weekNumber}` : 'Veckoschema'}
         </Text>
+        {!isDesktopWeb && width >= 390 && selectedAgendaDate === todayIso && <Text style={styles.weekSubtitle}>·</Text>}
         {weekRangeLabel ? <Text style={[styles.weekSubtitle, !isDesktopWeb && { textAlign: 'center' }]}>{weekRangeLabel}</Text> : null}
       </View>
       <TouchableOpacity
@@ -1668,15 +1708,13 @@ export default function CalendarScreen() {
       )}
       {!isDesktopWeb ? (
         <TouchableOpacity style={[styles.textControl, !isDesktopWeb && { minWidth: 44, justifyContent: 'center' }]} onPress={() => setSelectedAgendaDate(null)} accessibilityRole="button" accessibilityLabel="Visa hela veckan">
-          {width < 360 && selectedAgendaDate !== todayIso
-            ? <Feather name="calendar" size={18} color={soft.link} />
-            : <Text style={styles.recurringButtonText}>Hela veckan</Text>}
+          <Text style={styles.recurringButtonText}>Hela veckan</Text>
         </TouchableOpacity>
       ) : null}
     </View>
   );
   const datePanel = (
-    <View style={[styles.datePanel, !isDesktopWeb && [soft.field, styles.datePanelMobile]]}>
+    <View style={[styles.datePanel, !isDesktopWeb && [soft.field, styles.datePanelMobile, width < 348 && { marginHorizontal: -10, paddingHorizontal: 0 }]]}>
       <ScrollView ref={dateStrip} horizontal showsHorizontalScrollIndicator={false}
         onLayout={event => setDateStripWidth(event.nativeEvent.layout.width)}
         onContentSizeChange={revealSelectedDay} contentContainerStyle={[styles.dateStrip, !isDesktopWeb && { justifyContent: 'space-between' }, !isDesktopWeb && canScrollDates && { gap: 4 }]}>
@@ -1686,12 +1724,10 @@ export default function CalendarScreen() {
             onPress={() => setSelectedAgendaDate(day.isoDate)} activeOpacity={0.8}
             accessibilityRole="button" accessibilityLabel={`Visa ${day.isoDate}`} accessibilityState={{ selected: active }}
               {...(!isDesktopWeb && Platform.OS === 'web' ? { 'aria-pressed': active } : {})}>
-            <View pointerEvents="none" style={[styles.dateSurface, !isDesktopWeb && styles.mobileDate, active && styles.dateButtonActive, active && !isDesktopWeb && { backgroundColor: theme.brand.tint, borderRadius: 22 }]}>
-              {active && !isDesktopWeb && <BlueFill radius={22} />}
-            </View>
+            <View pointerEvents="none" style={[styles.dateSurface, !isDesktopWeb && styles.mobileDate, active && styles.dateButtonActive, active && !isDesktopWeb && { backgroundColor: theme.brand.tint, borderRadius: 22 }]} />
             <Text style={[styles.dateWeekday, active && styles.dateActiveText, active && !isDesktopWeb && { color: palette.inverseText }]}>{formatShortWeekday(day.date)}</Text>
             <Text style={[styles.dateNumber, !isDesktopWeb && styles.mobileNumber, active && styles.dateActiveText, active && !isDesktopWeb && { color: palette.inverseText }]}>{day.date.getDate()}</Text>
-            <View style={[styles.dateDot, !isDesktopWeb && { marginTop: 4 }, day.assignments.length > 0 && (active ? styles.dateDotSelected : styles.dateDotScheduled), active && !isDesktopWeb && day.assignments.length > 0 && { backgroundColor: '#86C8FF' }]} />
+            <View style={[styles.dateDot, !isDesktopWeb && { marginTop: 4 }, day.assignments.length > 0 && (active ? styles.dateDotSelected : styles.dateDotScheduled), active && !isDesktopWeb && day.assignments.length > 0 && { backgroundColor: '#FFFFFF' }]} />
           </TouchableOpacity>;
         })}
       </ScrollView>
@@ -1716,13 +1752,20 @@ export default function CalendarScreen() {
           compact={!isDesktopWeb}
           style={[styles.pageHeader, isDesktopWeb && styles.pageHeaderDesktop]}
           showLogo={false}
-          meta={!isDesktopWeb ? <StableSwitcher variant="caption" /> : null}
           title="Schema"
+          primaryAction={!isDesktopWeb && activeFilter === 'Pass' ? headerAction && (
+            <HeaderActionButton compact label={headerAction.label} onPress={headerAction.onPress}
+              style={{ flexDirection: 'row', gap: 4, paddingHorizontal: 10, minHeight: 44 }}>
+              <Feather name="plus" size={16} color={soft.link} />
+              <Text style={{ color: soft.link, fontFamily: theme.fonts.medium, fontSize: 14 }}>{headerAction.label}</Text>
+            </HeaderActionButton>
+          ) : undefined}
           primaryActionLabel={headerAction?.label}
           onPressPrimaryAction={headerAction?.onPress}
           primaryActionDisabled={headerAction?.disabled}
         />
-        {!isDesktopWeb ? <StableSwitcher multipleOnly showLocation={false} /> : null}
+        {!isDesktopWeb ? <StableSwitcher variant="dropdown" /> : null}
+        {!isDesktopWeb && refresh.error}
         {showOnboardingBack ? (
           <TouchableOpacity
             style={styles.onboardingBackButton}
@@ -1742,12 +1785,13 @@ export default function CalendarScreen() {
           </View>
         )}
         <ScrollView
+          refreshControl={!isDesktopWeb ? refresh.control : undefined}
           ref={agendaList}
           style={styles.scroll}
           contentContainerStyle={[styles.content, isDesktopWeb ? styles.contentDesktop : [styles.contentMobile, mobileGutter], { paddingBottom: bottomInset }]}
           showsVerticalScrollIndicator={false}
         >
-          <DataSyncStatus />
+          {isDesktopWeb && <DataSyncStatus />}
           {detailLoadError ? <Text accessibilityRole="alert" style={styles.detailLoadError}>{detailLoadError}</Text> : null}
           {noticeSaveError && !dayEventModalVisible && !arenaStatusModalVisible && <Text accessibilityRole="alert" style={{ color: palette.error }}>{noticeSaveError}</Text>}
           {noticeSaving && !dayEventModalVisible && !arenaStatusModalVisible && <Text style={styles.modalHint}>Sparar…</Text>}
@@ -1907,7 +1951,7 @@ export default function CalendarScreen() {
                 </Text>
               </View>
               <TouchableOpacity
-                style={styles.listHeaderAction}
+                style={[styles.listHeaderAction, !isDesktopWeb && { minHeight: 44 }]}
                 onPress={() => selectPassView('all')}
                 activeOpacity={0.85}
               >
@@ -1931,9 +1975,28 @@ export default function CalendarScreen() {
 
           {activeFilter === 'Pass' && (!isDesktopWeb || !showMonthView || passView !== 'all') && (
             <View style={[styles.scheduleList, isDesktopWeb ? styles.scheduleListDesktop : { paddingTop: spaciousDay ? 12 : 0 }]}>
-              {visibleRegularDays.map((day) => (
+              {emptyWeek && (
+                <View style={{ padding: 16, gap: 12, borderRadius: 16, backgroundColor: soft.surface }}>
+                  <Text accessibilityRole="header" style={{ fontSize: 18, lineHeight: 24, fontFamily: theme.fonts.medium, color: soft.text }}>
+                    Inga stallpass planerade vecka {weekNumber}
+                  </Text>
+                  <Text style={{ fontSize: 14, lineHeight: 20, fontFamily: theme.fonts.regular, color: soft.muted }}>
+                    {canManageAssignments ? 'Välj en dag och skapa veckans första pass.' : 'Här ser du passen när de har lagts till i schemat.'}
+                  </Text>
+                  {canManageAssignments && <TouchableOpacity accessibilityRole="button" onPress={handleCreateSlot}
+                    style={[styles.emptyAction, { backgroundColor: theme.brand.tint }]}>
+                    <Text style={[styles.emptyLabel, { color: '#FFFFFF' }]}>Skapa pass</Text>
+                  </TouchableOpacity>}
+                  {canAddStandard && defaultDate && <TouchableOpacity accessibilityRole="button" onPress={() => setStandardDate(defaultDate)}
+                    style={[styles.emptyAction, { backgroundColor: soft.dark ? soft.control : '#F3F5F7' }]}>
+                    <Text style={[styles.emptyLabel, { color: soft.text }]}>Lägg till standardpass</Text>
+                  </TouchableOpacity>}
+                </View>
+              )}
+              {agendaDays.map((day) => (
                 <RegularDayCard
                   key={day.id}
+                  hideHeader={selectedDay === day && !emptyWeek}
                   isDesktopWeb={isDesktopWeb}
                   spacious={spaciousDay}
                   day={day.day}
@@ -1968,7 +2031,7 @@ export default function CalendarScreen() {
                   onCompleteAssignment={canCompleteAssignments && day.id <= todayIso ? (id) => handleAssignmentStatus(id, 'complete') : undefined}
                 />
               ))}
-              {visibleRegularDays.length === 0 ? (
+              {!emptyWeek && agendaDays.length === 0 ? (
                 <EmptyStateCard
                   title={passEmptyState.title}
                   body={passEmptyState.body}
@@ -2419,6 +2482,7 @@ export default function CalendarScreen() {
           )}
 
           {activeFilter === 'Vård' && <CareEventsSection />}
+          {!isDesktopWeb && refresh.footer}
         </ScrollView>
       </SafeAreaView>
       <Modal
@@ -3087,6 +3151,15 @@ export default function CalendarScreen() {
           </Card>
         </View>
       </Modal>
+      {mobileAgenda && canAddStandard && standardDate && (
+        <StandardPassSheet key={dateTimeScope} date={standardDate} stableId={currentStableId}
+          onClose={() => setStandardDate(undefined)}
+          onSaved={() => {
+            setSelectedAgendaDate(standardDate);
+            setStandardDate(undefined);
+            toast.showToast('Standardpassen har lagts till.', 'success');
+          }} />
+      )}
       <NewAssignmentModal
         scopeKey={JSON.stringify([dateTimeScope, assignmentModal.mode, assignmentModal.assignmentId])}
         visible={assignmentModal.visible}
@@ -3155,6 +3228,7 @@ export default function CalendarScreen() {
 }
 
 const RegularDayCard = React.memo(function RegularDayCard({
+  hideHeader,
   isDesktopWeb,
   spacious,
   day,
@@ -3176,6 +3250,7 @@ const RegularDayCard = React.memo(function RegularDayCard({
   onDeclineAssignment,
   onCompleteAssignment,
 }: {
+  hideHeader?: boolean;
   isDesktopWeb: boolean;
   spacious: boolean;
   day: string;
@@ -3219,11 +3294,23 @@ const RegularDayCard = React.memo(function RegularDayCard({
     });
   };
 
-  const showFooter = mode !== 'mine' && openSlots === 0 && Boolean(onCreateAssignment);
+  const showFooter = isDesktopWeb && mode !== 'mine' && openSlots === 0 && Boolean(onCreateAssignment);
+
+  const eventsAfterSlots = !isDesktopWeb && !spacious;
+  const dayEvents = events.length ? (
+    <View style={[styles.dayEventRow, !isDesktopWeb && styles.mobileEvents]}>
+      {events.map((event) => (
+        <View key={event.id} style={styles.dayEventChip}>
+          <View style={[styles.legendDot, { backgroundColor: event.color }]} />
+          <Text style={[styles.dayEventText, spacious && { fontSize: 13, lineHeight: 18 }]}>{event.label}</Text>
+        </View>
+      ))}
+    </View>
+  ) : null;
 
   return (
     <Card padded={false} style={[styles.dayCard, !isDesktopWeb && styles.mobileDay, spacious && { gap: 8 }, slots.length === 0 && styles.dayCardEmpty]}>
-      <View style={[styles.dayHeader, !isDesktopWeb && styles.mobileDayHeader]}>
+      {!hideHeader && <View style={[styles.dayHeader, !isDesktopWeb && styles.mobileDayHeader]}>
         <View style={[styles.dayBadge, !isDesktopWeb && !spacious && { paddingVertical: 0 }, selected && isDesktopWeb ? styles.dayBadgeActive : styles.dayBadgeInactive]}>
           <Text style={[styles.dayBadgeText, selected ? styles.dayBadgeTextActive : undefined, !isDesktopWeb && styles.mobileDayTitle]}>
             {day} {date}
@@ -3257,17 +3344,8 @@ const RegularDayCard = React.memo(function RegularDayCard({
             </TouchableOpacity>
           ) : null}
         </View>
-      </View>
-      {events.length ? (
-        <View style={[styles.dayEventRow, !isDesktopWeb && styles.mobileEvents]}>
-          {events.map((event) => (
-            <View key={event.id} style={styles.dayEventChip}>
-              <View style={[styles.legendDot, { backgroundColor: event.color }]} />
-              <Text style={[styles.dayEventText, spacious && { fontSize: 13, lineHeight: 18 }]}>{event.label}</Text>
-            </View>
-          ))}
-        </View>
-      ) : null}
+      </View>}
+      {!eventsAfterSlots && dayEvents}
       {visibleSlots.length > 0 ? <View style={[styles.daySlots, !isDesktopWeb && styles.mobileSlots, !isDesktopWeb && !spacious && [soft.card, { paddingHorizontal: 16, paddingVertical: 16, gap: 12 }]]}>
         {visibleSlots.map((slot, index) => (
           <ScheduleIcon
@@ -3314,6 +3392,7 @@ const RegularDayCard = React.memo(function RegularDayCard({
           />
         ))}
       </View> : null}
+      {eventsAfterSlots && dayEvents}
       {showFooter && slots.length > 0 ? (
         <View style={styles.dayFooterRow}>
           <TouchableOpacity
@@ -3925,20 +4004,20 @@ const baseStyles = StyleSheet.create({
   mobileRaceStatus: { fontSize: 13, fontFamily: theme.fonts.medium, color: palette.primary, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 16, overflow: 'hidden', backgroundColor: palette.surfaceTint },
   mobileTools: { flexDirection: 'column', alignItems: 'stretch', gap: 0, borderRadius: 18, backgroundColor: '#F6F8FB', padding: 8 },
   mobileNumber: { fontSize: 16 },
-  mobileFilters: { backgroundColor: 'transparent', paddingHorizontal: 0, gap: 8 },
+  mobileFilters: { backgroundColor: 'transparent', flexDirection: 'column', paddingHorizontal: 0, gap: 8 },
   mobileActiveFilter: { position: 'absolute', top: 4, bottom: 4, left: 0, right: 0, borderRadius: 18 },
   mobileTarget: { backgroundColor: 'transparent', borderWidth: 0 },
   mobileButtonSurface: { position: 'absolute', top: 4, bottom: 4, left: 0, right: 0, borderRadius: 20 },
   mobileButtonLabel: { fontSize: 13 },
   mobileWeekButton: { width: 44, height: 44 },
   pinnedWeek: { gap: 4, paddingTop: 10 },
-  mobileWeekTitle: { minWidth: 72, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 8 },
+  mobileWeekTitle: { minWidth: 72, alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 8 },
   mobileWeek: { gap: 4, paddingHorizontal: 0, flexWrap: 'wrap' },
   mobilePill: { borderRadius: radius.full },
   mobileDate: { backgroundColor: 'transparent', left: 0, right: 0, borderRadius: 22 },
   mobileDay: { marginTop: 0, boxShadow: 'none', borderRadius: 0, backgroundColor: 'transparent', shadowOpacity: 0, elevation: 0, gap: 4 },
   mobileDayHeader: { paddingHorizontal: 0, paddingTop: 0 },
-  mobileDayTitle: { fontSize: 16, lineHeight: 22, color: palette.primaryText, textTransform: 'capitalize' },
+  mobileDayTitle: { fontFamily: theme.fonts.medium, fontSize: 16, lineHeight: 22, color: palette.primaryText, textTransform: 'capitalize' },
   mobileEvents: { paddingHorizontal: 0, gap: 8, paddingBottom: 4 },
   mobileSlots: { paddingHorizontal: 0, gap: 12 },
   mobileSlot: { paddingHorizontal: 16, paddingVertical: 16, borderBottomWidth: 0 },
@@ -3959,8 +4038,8 @@ const baseStyles = StyleSheet.create({
   categoryText: { fontFamily: theme.fonts.regular, fontSize: 14, color: palette.secondaryText },
   categoryTextActive: { fontFamily: theme.fonts.medium, color: palette.primaryText },
   planningRow: { flexDirection: 'row', alignItems: 'center' },
-  planningRowMobile: { justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 },
-  mobilePassButton: { paddingHorizontal: 8, minWidth: 44, alignItems: 'center' },
+  planningRowMobile: { justifyContent: 'flex-end', flexWrap: 'wrap', gap: 8 },
+  mobilePassButton: { paddingHorizontal: 8, minWidth: 44, minHeight: 48, flex: 0, alignItems: 'center' },
   recurringMobile: { paddingHorizontal: 8 },
   datePanel: { gap: 8 },
   datePanelMobile: { gap: 4, overflow: 'hidden', padding: 4, borderRadius: 26 },
@@ -4452,6 +4531,8 @@ const baseStyles = StyleSheet.create({
     width: '100%',
     alignSelf: 'flex-start',
   },
+  emptyAction: { borderRadius: 24, minHeight: 48, paddingHorizontal: 12, justifyContent: 'center', alignItems: 'center' },
+  emptyLabel: { fontSize: 15, fontFamily: theme.fonts.medium, textAlign: 'center' },
   emptyStateCard: {
     padding: 20,
     gap: 10,

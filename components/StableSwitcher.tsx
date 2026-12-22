@@ -1,3 +1,5 @@
+import { Feather } from '@expo/vector-icons';
+import { MobileSheet } from '@/components/MobileSheet';
 import { useSoftScreen } from '@/design/softUI';
 import React from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
@@ -14,7 +16,7 @@ const palette = theme.colors;
 type StableSwitcherProps = {
   style?: StyleProp<ViewStyle>;
   inverse?: boolean;
-  variant?: 'block' | 'inline' | 'caption';
+  variant?: 'block' | 'inline' | 'caption' | 'dropdown';
   date?: string;
   multipleOnly?: boolean;
   showLocation?: boolean;
@@ -32,7 +34,8 @@ export function StableSwitcher({
   showAccess = false,
   disabled = false,
 }: StableSwitcherProps) {
-  const { styles } = useSoftScreen(baseStyles);
+  const { styles, soft } = useSoftScreen(baseStyles);
+  const [open, setOpen] = React.useState(false);
   const desktop = useIsDesktopWeb();
   const { width, fontScale } = useWindowDimensions();
   const { state, actions } = useAppData();
@@ -67,6 +70,32 @@ export function StableSwitcher({
   const currentStable =
     stablesToShow.find((stable) => stable.id === currentStableId) ??
     stables.find((stable) => stable.id === currentStableId);
+  if (variant === 'dropdown') {
+    return (
+      <View style={{ marginTop: 12, paddingHorizontal: 16 }}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Välj stall, ${currentStable?.name ?? 'Inget valt'}`}
+          accessibilityState={{ expanded: open, disabled }} disabled={disabled} onPress={() => setOpen(true)}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 }}>
+          <Text style={{ fontFamily: theme.fonts.regular, fontSize: 13, color: soft.muted }}>Stall</Text>
+          <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: theme.fonts.medium, fontSize: 14, color: soft.text }}>
+            {currentStable?.name ?? 'Välj stall'}
+          </Text>
+          <Feather name="chevron-down" size={16} color={soft.muted} />
+        </TouchableOpacity>
+        {open && <MobileSheet title="Välj stall" onClose={() => setOpen(false)}>
+          {stablesToShow.map(stable => (
+            <TouchableOpacity key={stable.id} accessibilityRole="button" accessibilityLabel={`Byt till ${stable.name}`}
+              accessibilityState={{ selected: stable.id === currentStableId }} aria-pressed={stable.id === currentStableId} disabled={disabled}
+              style={{ flexDirection: 'row', alignItems: 'center', minHeight: 48, gap: 12, paddingVertical: 8 }}
+              onPress={() => { setOpen(false); actions.setCurrentStable(stable.id); }}>
+              <Text style={{ flex: 1, color: soft.text, fontSize: 16, fontFamily: theme.fonts.regular }}>{stable.name}</Text>
+              {stable.id === currentStableId && <Feather name="check" size={20} color={theme.brand.tint} />}
+            </TouchableOpacity>
+          ))}
+        </MobileSheet>}
+      </View>
+    );
+  }
   const membership = currentUser?.membership?.find((entry) => entry.stableId === currentStableId);
   const rolePillLabel =
     membership?.access === 'owner'

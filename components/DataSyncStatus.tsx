@@ -1,12 +1,44 @@
 import { useSoftScreen } from '@/design/softUI';
 import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Platform, RefreshControl, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useAppData } from '@/context/AppDataContext';
 import { isQaDemoMode } from '@/lib/qaDemo';
 import { theme } from '@/components/theme';
 
 const palette = theme.colors;
+
+// Keep automatic background sync separate from the user's pull gesture.
+export function useStableRefresh() {
+  const { actions, hydrating, refreshing, refreshError, lastRefreshedAt } = useAppData();
+  const { styles, palette } = useSoftScreen(baseStyles);
+  const [pulling, setPulling] = React.useState(false);
+  const [error, setError] = React.useState<string>();
+  React.useEffect(() => setError(undefined), [lastRefreshedAt]);
+  const refresh = async () => {
+    if (pulling || hydrating || refreshing) return;
+    setPulling(true);
+    setError(undefined);
+    try {
+      const result = await actions.refreshData();
+      if (!result.success) setError(result.reason);
+    } finally {
+      setPulling(false);
+    }
+  };
+  return {
+    control: <RefreshControl refreshing={pulling} onRefresh={refresh} tintColor={theme.brand.tint} />,
+    error: (error || refreshError) && <Text accessibilityRole="alert" style={[styles.error, { paddingHorizontal: 16 }]}>{error || refreshError}</Text>,
+    // React Native Web doesn't implement the native pull gesture.
+    footer: Platform.OS === 'web' && !isQaDemoMode && (
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel="Uppdatera stalldata" disabled={hydrating || refreshing || pulling}
+        onPress={refresh} style={[styles.button, { alignSelf: 'center' }]}>
+        <Feather name="refresh-cw" size={16} color={palette.primary} />
+        <Text style={styles.buttonText}>{pulling ? 'Uppdaterar' : 'Uppdatera'}</Text>
+      </TouchableOpacity>
+    ),
+  };
+}
 
 export function DataSyncStatus() {
   const { styles, palette } = useSoftScreen(baseStyles);

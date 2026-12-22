@@ -100,9 +100,14 @@ test('the stable switcher exposes the current stable when local selection change
   const second = page.getByRole('button', { name: 'Byt till QA Andra stallet', exact: true });
   await expect(first).toHaveAttribute('aria-pressed', 'false');
   await expect(second).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('tab', { name: 'Schema', exact: true }).click();
+  await page.getByRole('button', { name: 'Välj stall, QA Andra stallet' }).click();
+  await expect(second).toHaveAttribute('aria-pressed', 'true');
   // The existing qaDemo refresh intentionally restores its single-stable seed.
   // Render the alternate selection locally, then exercise the real return action.
   await first.click();
+  await expect(page.getByRole('button', { name: 'Välj stall, QA Stallet' })).toBeVisible();
+  await page.getByRole('tab', { name: 'Chatt', exact: true }).click();
   await expect(first).toHaveAttribute('aria-pressed', 'true');
   await expect(second).toHaveCount(0);
 });
@@ -164,7 +169,9 @@ for (const width of [320, 393]) {
     const mode = page.getByRole('switch', { name: 'Mörkt läge' });
     await mode.click();
     await expect(mode).toHaveAttribute('aria-checked', 'true');
-    await expect(page.getByTestId('active-tab-capsule')).toHaveCSS('background-color', 'rgba(33, 150, 243, 0.18)');
+    await expect(page.getByTestId('active-tab-capsule')).toHaveCount(0);
+    await expect(page.getByTestId('mobile-tab-bar')).toHaveCSS('background-color', 'rgb(23, 32, 43)');
+    await expect(page.getByTestId('mobile-tab-bar')).toHaveCSS('box-shadow', 'none');
     const account = page.getByRole('button', { name: /Kontoinställningar/ });
     if (width === 320) await account.scrollIntoViewIfNeeded();
     await expect(account).toBeInViewport({ ratio: 1 });
@@ -193,16 +200,12 @@ for (const width of [320, 393]) {
       expect(bar.height).toBe(60);
       expect(slot.height).toBeGreaterThanOrEqual(44);
       expect(slot.width).toBeGreaterThanOrEqual(44);
-      await expect(capsule).toHaveCSS('border-radius', '26px');
-      await expect(capsule).toHaveCSS('height', '52px');
-      await expect(capsule).toHaveCSS('background-color', 'rgba(33, 150, 243, 0.12)');
-      await expect.poll(async () => {
-        const mark = await capsule.boundingBox();
-        return Math.abs(mark.x + mark.width / 2 - slot.x - slot.width / 2);
-      }).toBeLessThan(0.5);
-      const mark = await capsule.boundingBox();
-      expect(mark.width).toBeCloseTo((bar.width - 8) / 5, 1);
-      expect(mark.y).toBeCloseTo(bar.y + 4, 1);
+      await expect(capsule).toHaveCount(0);
+      expect(bar.x).toBe(0);
+      expect(bar.width).toBe(width);
+      expect(bar.y + bar.height).toBe(844);
+      expect(slot.width).toBeCloseTo(width / 5, 0);
+      await expect(tab(name).getByText(name, { exact: true })).toHaveCSS('color', 'rgb(33, 150, 243)');
       await expect.poll(async () => Math.abs((await heading(name).boundingBox()).y - top)).toBeLessThan(2);
     }
     const last = await tab('Chatt').boundingBox();

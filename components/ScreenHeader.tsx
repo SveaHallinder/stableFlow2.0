@@ -52,15 +52,13 @@ function AccountShortcut() {
         }
         router.push('/menu');
       }}
-      style={[styles.accountButton, { borderRadius: 22 }]}
+      style={styles.accountButton}
       activeOpacity={0.8}
     >
       {user?.avatar ? <Avatar source={user.avatar} style={styles.avatar} /> : (
         <Text style={styles.initials}>{user?.name?.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toLocaleUpperCase('sv-SE') || '·'}</Text>
       )}
-      <View style={[styles.accountIndicator, { backgroundColor: soft.control }]}>
-        <Ionicons name="chevron-down" size={14} color={soft.text} />
-      </View>
+      <Text style={{ color: soft.muted, fontFamily: systemFonts.regular, fontSize: 12, lineHeight: 16 }}>Meny</Text>
     </TouchableOpacity>
   );
 }
@@ -104,7 +102,7 @@ export const ScreenHeader = ({
     <View style={[styles.header, isDesktopWeb && styles.desktopHeader, style, isNarrow && styles.headerNarrow, compact && styles.compactHeader, compact && isNarrow && { minHeight: 44, paddingHorizontal: 16, paddingVertical: 0 }, !isDesktopWeb && { minHeight: 48, paddingHorizontal: 16, paddingVertical: 0, marginTop: isNarrow ? 12 : 16 }]}>
       <View style={[styles.leading, isNarrow && styles.leadingNarrow, mobileTab && { gap: isNarrow ? 8 : 12 }]}>
         {resolvedLeft}
-        <View style={[styles.titleStack, mobileTab && { gap: 4 }]}>
+        <View style={[styles.titleStack, mobileTab && { gap: 4 }, showAccount && !meta && !children && !subtitle && { paddingBottom: 20 }]}>
           {children ?? <>
             <Text accessibilityRole="header" numberOfLines={1} style={[styles.title, isDesktopWeb && styles.titleDesktop, isNarrow && styles.titleNarrow, compact && styles.compactTitle, inverse && styles.inverseTitle]}>{title}</Text>
             {subtitle ? <Text style={[styles.subtitle, inverse && styles.inverseSubtitle]}>{subtitle}</Text> : null}
@@ -112,7 +110,10 @@ export const ScreenHeader = ({
           </>}
         </View>
       </View>
-      <View style={[styles.actions, mobileTab && isNarrow && { gap: 4 }]}>{resolvedRight}{showAccount ? <AccountShortcut /> : null}</View>
+      <View style={[styles.actions, mobileTab && isNarrow && { gap: 4 }]}>
+        {showAccount && resolvedRight ? <View style={{ paddingBottom: 20 }}>{resolvedRight}</View> : resolvedRight}
+        {showAccount ? <AccountShortcut /> : null}
+      </View>
     </View>
   );
 };
@@ -161,20 +162,19 @@ const baseStyles = StyleSheet.create({
     minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 2,
+    gap: 4,
   },
   avatar: { width: 36, height: 36, borderRadius: 18 },
   initials: {
-    width: 28,
-    height: 28,
-    lineHeight: 28,
+    width: 36,
+    height: 36,
+    lineHeight: 36,
     textAlign: 'center',
-    borderRadius: 14,
+    borderRadius: 18,
     overflow: 'hidden',
     backgroundColor: systemPalette.surfaceAlt,
     color: systemPalette.textPrimary,
     fontFamily: systemFonts.medium,
     fontSize: 12,
   },
-  accountIndicator: { position: 'absolute', right: 0, bottom: 1, backgroundColor: systemPalette.surface, width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
 });

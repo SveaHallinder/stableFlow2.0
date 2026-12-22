@@ -108,7 +108,7 @@ test('weather: a long forecast fits a narrow header and remains readable in the 
   await setFixtureLocation(page, 'Åkersberga', false, stable);
   const weather = page.getByRole('button', { name: /Prognos för Åkersberga.*Kraftigt snöblandat regn/ });
   await expect(weather).toBeInViewport({ ratio: 1 });
-  for (const name of [`Byt till ${stable}`, 'Sök', 'Öppna mer']) {
+  for (const name of [`Välj stall, ${stable}`, 'Sök', 'Öppna mer']) {
     const target = page.getByRole('button', { name, exact: true });
     await expect(target).toBeInViewport({ ratio: 1 });
     expect((await target.boundingBox()).height).toBeGreaterThanOrEqual(44);

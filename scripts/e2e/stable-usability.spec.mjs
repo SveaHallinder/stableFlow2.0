@@ -98,7 +98,10 @@ test('mobile calendar categories can be scrolled and selected without page overf
     expect(offsets.every(value => value === 0)).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   }
+  await page.getByRole('button', { name: 'Filtrera pass', exact: true }).click();
   await page.getByRole('button', { name: 'Lediga', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Filtrera pass' })).toContainText('Lediga');
+  await page.getByRole('button', { name: 'Filtrera pass', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Stallpass', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('button', { name: 'Lediga', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await page.screenshot({ path: testInfo.outputPath('calendar-mobile-categories.png') });
